@@ -26,6 +26,7 @@ import FlowItemComponent from '../view/FlowItemComponent';
  */
 @Component
 export default struct WaterFlowComponent {
+  @StorageLink('bottomRectHeight') bottomRectHeight: number = 0;
   private datasource: WaterFlowDataSource = new WaterFlowDataSource();
 
   aboutToAppear() {
@@ -37,6 +38,7 @@ export default struct WaterFlowComponent {
       LazyForEach(this.datasource, (item: ProductItem) => {
         FlowItem() {
           FlowItemComponent({ item: item })
+
         }
       }, (item: ProductItem) => JSON.stringify(item))
     }
@@ -57,5 +59,9 @@ export default struct WaterFlowComponent {
         .height($r('app.float.footer_text_height'))
         .textAlign(TextAlign.Center)
     }
+    .margin({
+      top: $r('app.float.water_flow_row_gap'),
+      bottom: this.getUIContext().px2vp(this.bottomRectHeight)
+    })
   }
 }

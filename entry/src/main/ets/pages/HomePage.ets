@@ -27,6 +27,8 @@ import WaterFlowComponent from '../view/WaterFlowComponent';
 @Entry
 @Component
 struct HomePage {
+  @StorageLink('topRectHeight') topRectHeight: number = 0;
+
   build() {
     Stack({ alignContent: Alignment.Top }) {
       Image($r('app.media.ic_app_background'))
@@ -41,7 +43,8 @@ struct HomePage {
       }
       .padding({
         left: $r('app.float.home_margin_left'),
-        right: $r('app.float.home_margin_right')
+        right: $r('app.float.home_margin_right'),
+        top: this.getUIContext().px2vp(this.topRectHeight)
       })
     }
     .backgroundColor($r('app.color.home_background_color'))

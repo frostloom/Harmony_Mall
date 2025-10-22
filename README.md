@@ -4,7 +4,7 @@
 
 基于WaterFlow容器，实现瀑布流布局。
 
-![waterflow](./screenshots/device/waterflow.gif)
+<img src='./screenshots/device/waterflow.webp' width=320>
 
 ### 相关概念
 

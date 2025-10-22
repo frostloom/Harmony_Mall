@@ -15,6 +15,7 @@
 
 import { UIAbility } from '@kit.AbilityKit';
 import { window } from '@kit.ArkUI';
+import { BusinessError } from '@kit.BasicServicesKit';
 import Logger from '../common/utils/Logger';
 
 /**
@@ -29,6 +30,30 @@ export default class EntryAbility extends UIAbility {
         return;
       }
       Logger.info('Succeeded in loading the content. Data: %{public}s', JSON.stringify(data) ?? '');
+
+      try {
+        let windowClass: window.Window = windowStage.getMainWindowSync();
+        let isLayoutFullScreen = true;
+        windowClass.setWindowLayoutFullScreen(isLayoutFullScreen).then(() => {
+          Logger.info('EntryAbility', 'Succeeded in setting the window layout to full-screen mode.');
+        }).catch((err: BusinessError) => {
+          Logger.error('EntryAbility',
+            `Failed to set the window layout to full-screen mode. Code is ${err.code}, message is ${err.message}`);
+        });
+
+        let type = window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR;
+        let avoidArea = windowClass.getWindowAvoidArea(type);
+        let bottomRectHeight = avoidArea.bottomRect.height;
+        AppStorage.setOrCreate('bottomRectHeight', bottomRectHeight);
+
+        type = window.AvoidAreaType.TYPE_SYSTEM;
+        avoidArea = windowClass.getWindowAvoidArea(type);
+        let topRectHeight = avoidArea.topRect.height;
+        AppStorage.setOrCreate('topRectHeight', topRectHeight);
+      } catch (error) {
+        Logger.error('EntryAbility',
+          `Failed to set the window layout to full-screen mode. Code is ${err.code}, message is ${err.message}`);
+      }
     });
   }
 }
