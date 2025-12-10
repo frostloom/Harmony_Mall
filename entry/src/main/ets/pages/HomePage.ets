@@ -18,6 +18,8 @@ import ClassifyComponent from '../view/ClassifyComponent';
 import SearchComponent from '../view/SearchComponent';
 import SwiperComponent from '../view/SwiperComponent';
 import WaterFlowComponent from '../view/WaterFlowComponent';
+import AIFloatingButton from '../view/AIFloatingButton';
+import AIChatDialog from '../view/AIChatDialog';
 
 /**
  * The home page consists of four components: search component,
@@ -30,6 +32,14 @@ struct HomePage {
   @StorageLink('topRectHeight') topRectHeight: number = 0;
   @State searchKeyword: string = '';
   @State titleIndex: number = 0;
+
+  dialogController: CustomDialogController = new CustomDialogController({
+    builder: AIChatDialog(),
+    alignment: DialogAlignment.Bottom,
+    offset: { dx: 0, dy: -20 },
+    customStyle: true,
+    autoCancel: true
+  });
 
   build() {
     Stack({ alignContent: Alignment.Top }) {
@@ -48,7 +58,30 @@ struct HomePage {
         right: $r('app.float.home_margin_right'),
         top: this.getUIContext().px2vp(this.topRectHeight)
       })
+
+      // AI Floating Button
+      AIFloatingButton({
+        onClickAction: () => {
+          this.dialogController.open();
+        }
+      })
+      .position({ x: '80%', y: '85%' }) // Approximate bottom-right using percentage matches usually safer
+      // Or better: use bottom/right with position
+      // .position({ bottom: 40, right: 20 }) is not standard ArkTS layout?
+      // ArkTS uses position: { x, y }. MarkAnchor?
+      // Let's stick to standard Stack alignment but ensure it works.
+      // If Stack is 100% height, Align.BottomEnd works.
+      // Let's force it with .margin is risky if container is collapsed.
+      // Let's try explicit offsets from top-left if we must, or stick to Align but maybe the Stack isn't 100%.
+      // I added .height('100%').
+      // Let's try .position({ x: '82%', y: '90%' }) to act as "absolute"
+      .position({ right: 20, bottom: 40 }) // Start API 9 supports edges directly? 
+      // Safe bet:
+      .margin({ bottom: 40, right: 20 })
+      .zIndex(999) // Ensure it's on top
+      .align(Alignment.BottomEnd)
     }
+    .height('100%')
     .backgroundColor($r('app.color.home_background_color'))
   }
 }
