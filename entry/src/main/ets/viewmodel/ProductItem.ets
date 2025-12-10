@@ -42,7 +42,16 @@ export interface IProductItem {
   /**
    * Product bonus points.
    */
+  /**
+   * Product bonus points.
+   */
   bonus_points: string;
+
+  /**
+   * Product category id.
+   * 0: All, 1: Phone, 2: Computer, 3: Food, 4: Men, 5: Fresh, 6: Furniture
+   */
+  categoryId: number;
 }
 
 /**
@@ -55,6 +64,7 @@ export default class ProductItem implements IProductItem {
   price: string;
   promotion: string;
   bonus_points: string;
+  categoryId: number;
 
   constructor(props: ProductItem) {
     this.image_url = props.image_url;
@@ -63,5 +73,6 @@ export default class ProductItem implements IProductItem {
     this.price = props.price;
     this.promotion = props.promotion;
     this.bonus_points = props.bonus_points;
+    this.categoryId = props.categoryId;
   }
 }

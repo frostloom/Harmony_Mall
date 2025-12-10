@@ -48,7 +48,8 @@ const waterFlowData: IProductItem[] = [
     discount: '',
     price: '¥4088',
     promotion: '',
-    bonus_points: ''
+    bonus_points: '',
+    categoryId: 1
   },
   {
     image_url: $r('app.media.ic_holder_xs2'),
@@ -56,7 +57,8 @@ const waterFlowData: IProductItem[] = [
     discount: '',
     price: '¥9999',
     promotion: '限时',
-    bonus_points: ''
+    bonus_points: '',
+    categoryId: 1
   },
   {
     image_url: $r('app.media.ic_holder_computer'),
@@ -64,7 +66,8 @@ const waterFlowData: IProductItem[] = [
     discount: '限时省200',
     price: '¥10099',
     promotion: '商品',
-    bonus_points: ''
+    bonus_points: '',
+    categoryId: 2
   },
   {
     image_url: $r('app.media.ic_holder_mouse'),
@@ -72,7 +75,8 @@ const waterFlowData: IProductItem[] = [
     discount: '限时省200',
     price: '¥199',
     promotion: '',
-    bonus_points: ''
+    bonus_points: '',
+    categoryId: 2
   },
   {
     image_url: $r('app.media.ic_holder_pad'),
@@ -80,7 +84,8 @@ const waterFlowData: IProductItem[] = [
     discount: '',
     price: '¥3499',
     promotion: '',
-    bonus_points: ''
+    bonus_points: '',
+    categoryId: 2
   },
   {
     image_url: $r('app.media.ic_holder_mate50'),
@@ -88,7 +93,8 @@ const waterFlowData: IProductItem[] = [
     discount: '',
     price: '¥5499',
     promotion: '',
-    bonus_points: ''
+    bonus_points: '',
+    categoryId: 1
   },
   {
     image_url: $r('app.media.ic_holder_60pro'),
@@ -96,7 +102,8 @@ const waterFlowData: IProductItem[] = [
     discount: '限时省200',
     price: '¥1299',
     promotion: '限时',
-    bonus_points: ''
+    bonus_points: '',
+    categoryId: 1
   },
   {
     image_url: $r('app.media.ic_holder_50e'),
@@ -104,7 +111,8 @@ const waterFlowData: IProductItem[] = [
     discount: '',
     price: '¥4088',
     promotion: '',
-    bonus_points: ''
+    bonus_points: '',
+    categoryId: 1
   },
   {
     image_url: $r('app.media.ic_holder_xs2'),
@@ -112,7 +120,8 @@ const waterFlowData: IProductItem[] = [
     discount: '限时省200',
     price: '¥9999',
     promotion: '限时',
-    bonus_points: ''
+    bonus_points: '',
+    categoryId: 1
   },
   {
     image_url: $r('app.media.ic_holder_computer'),
@@ -120,7 +129,8 @@ const waterFlowData: IProductItem[] = [
     discount: '限时省200',
     price: '¥10099',
     promotion: '商品',
-    bonus_points: ''
+    bonus_points: '',
+    categoryId: 2
   },
   {
     image_url: $r('app.media.ic_holder_mouse'),
@@ -128,7 +138,8 @@ const waterFlowData: IProductItem[] = [
     discount: '限时省200',
     price: '¥199',
     promotion: '限时',
-    bonus_points: '赠送积分'
+    bonus_points: '赠送积分',
+    categoryId: 2
   },
   {
     image_url: $r('app.media.ic_holder_pad'),
@@ -136,7 +147,8 @@ const waterFlowData: IProductItem[] = [
     discount: '限时省200',
     price: '¥3499',
     promotion: '',
-    bonus_points: '赠送积分'
+    bonus_points: '赠送积分',
+    categoryId: 2
   },
   {
     image_url: $r('app.media.ic_holder_mate50'),
@@ -144,7 +156,8 @@ const waterFlowData: IProductItem[] = [
     discount: '',
     price: '¥5499',
     promotion: '',
-    bonus_points: ''
+    bonus_points: '',
+    categoryId: 1
   },
   {
     image_url: $r('app.media.ic_holder_60pro'),
@@ -153,6 +166,7 @@ const waterFlowData: IProductItem[] = [
     price: '¥1299',
     promotion: '限时',
     bonus_points: '',
+    categoryId: 1
   }
 ];
 

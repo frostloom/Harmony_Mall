@@ -29,15 +29,26 @@ import FlowItemComponent from '../view/FlowItemComponent';
 export default struct WaterFlowComponent {
   @StorageLink('bottomRectHeight') bottomRectHeight: number = 0;
   @Link @Watch('onSearchUpdated') searchKeyword: string;
+  @Link @Watch('onSearchUpdated') titleIndex: number;
   private datasource: WaterFlowDataSource = new WaterFlowDataSource();
 
   onSearchUpdated() {
     let filteredData = waterFlowData;
+    // 1. Filter by Keyword
     if (this.searchKeyword) {
-      filteredData = waterFlowData.filter((item) => {
+      filteredData = filteredData.filter((item) => {
         return item.name.toLowerCase().includes(this.searchKeyword.toLowerCase());
       });
     }
+    
+    // 2. Filter by Category (Real)
+    // Index 0 is "All", other indexes show subset based on categoryId
+    if (this.titleIndex > 0) {
+       filteredData = filteredData.filter((item) => {
+          return item.categoryId === this.titleIndex; 
+       });
+    }
+
     this.datasource.setDataArray(filteredData);
     this.datasource.notifyDataReload();
   }

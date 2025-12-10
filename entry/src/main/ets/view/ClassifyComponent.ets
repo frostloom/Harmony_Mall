@@ -22,7 +22,7 @@ import { CommonConstants as Const } from '../common/constants/CommonConstants';
  */
 @Component
 export default struct ClassifyComponent {
-  @State titleIndex: number = 0;
+  @Link titleIndex: number;
 
   build() {
     Flex({ justifyContent: FlexAlign.SpaceBetween }) {
