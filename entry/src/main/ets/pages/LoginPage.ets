@@ -1,0 +1,174 @@
+/*
+ * Copyright (c) 2023 Huawei Device Co., Ltd.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import router from '@ohos.router';
+import { UserManager } from '../common/utils/UserManager';
+import { CommonConstants as Const } from '../common/constants/CommonConstants';
+import promptAction from '@ohos.promptAction';
+import { common } from '@kit.AbilityKit';
+
+/**
+ * Login page.
+ */
+@Entry
+@Component
+struct LoginPage {
+  @State username: string = '';
+  @State password: string = '';
+  @State isLoading: boolean = false;
+
+  build() {
+    Column() {
+      // Logo and Title
+      Column() {
+        Image($r('app.media.icon'))
+          .width(100)
+          .height(100)
+          .margin({ top: 80, bottom: 20 })
+          .borderRadius(20)
+
+        Text('鸿蒙商城')
+          .fontSize(28)
+          .fontWeight(FontWeight.Bold)
+          .fontColor($r('app.color.focus_color'))
+          .margin({ bottom: 10 })
+
+        Text('欢迎使用')
+          .fontSize(16)
+          .fontColor(Color.Gray)
+      }
+
+      // Login Form
+      Column() {
+        // Username Input
+        Column() {
+          TextInput({ placeholder: $r('app.string.username_placeholder') })
+            .width(Const.FULL_WIDTH)
+            .height(50)
+            .fontSize(16)
+            .backgroundColor(Color.White)
+            .borderRadius(8)
+            .padding({ left: 16, right: 16 })
+            .onChange((value: string) => {
+              this.username = value;
+            })
+        }
+        .margin({ bottom: 16 })
+        .alignItems(HorizontalAlign.Start)
+
+        // Password Input
+        Column() {
+          TextInput({ placeholder: $r('app.string.password_placeholder') })
+            .width(Const.FULL_WIDTH)
+            .height(50)
+            .fontSize(16)
+            .type(InputType.Password)
+            .backgroundColor(Color.White)
+            .borderRadius(8)
+            .padding({ left: 16, right: 16 })
+            .onChange((value: string) => {
+              this.password = value;
+            })
+        }
+        .margin({ bottom: 32 })
+        .alignItems(HorizontalAlign.Start)
+
+        // Login Button
+        Button(this.isLoading ? '登录中...' : $r('app.string.login_button'))
+          .width(Const.FULL_WIDTH)
+          .height(50)
+          .fontSize(18)
+          .fontColor(Color.White)
+          .backgroundColor($r('app.color.focus_color'))
+          .borderRadius(25)
+          .enabled(!this.isLoading)
+          .opacity(this.isLoading ? 0.6 : 1)
+          .onClick(() => {
+            this.handleLogin();
+          })
+
+        // Register Link
+        Row() {
+          Text($r('app.string.no_account'))
+            .fontSize(14)
+            .fontColor(Color.Gray)
+          Text($r('app.string.register_now'))
+            .fontSize(14)
+            .fontColor($r('app.color.focus_color'))
+            .fontWeight(FontWeight.Medium)
+            .margin({ left: 4 })
+            .onClick(() => {
+              router.pushUrl({ url: 'pages/RegisterPage' });
+            })
+        }
+        .margin({ top: 24 })
+        .justifyContent(FlexAlign.Center)
+
+        // Tips
+        Column() {
+          Text('提示：首次使用请先注册账号')
+            .fontSize(12)
+            .fontColor('#999999')
+            .margin({ top: 40 })
+        }
+      }
+      .width(Const.FULL_WIDTH)
+      .padding({ left: 32, right: 32 })
+      .margin({ top: 40 })
+    }
+    .width(Const.FULL_WIDTH)
+    .height(Const.FULL_HEIGHT)
+    .backgroundColor($r('app.color.home_background_color'))
+  }
+
+  /**
+   * Handle login action.
+   */
+  handleLogin(): void {
+    // Validate input
+    if (this.username.trim() === '' || this.password.trim() === '') {
+      promptAction.showToast({
+        message: '用户名和密码不能为空',
+        duration: 2000
+      });
+      return;
+    }
+
+    this.isLoading = true;
+
+    UserManager.login(this.username, this.password).then((success: boolean) => {
+      this.isLoading = false;
+
+      if (success) {
+        // 简单的页面跳转
+        router.replaceUrl({
+          url: 'pages/HomePage'
+        });
+      } else {
+        promptAction.showToast({
+          message: '❌ 用户名或密码错误',
+          duration: 2000
+        });
+      }
+    }).catch((err: BusinessError) => {
+      this.isLoading = false;
+      promptAction.showToast({
+        message: '❌ 登录失败，请重试',
+        duration: 2000
+      });
+    });
+  }
+}
+
