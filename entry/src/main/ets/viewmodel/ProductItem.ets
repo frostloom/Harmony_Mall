@@ -15,6 +15,11 @@
 
 export interface IProductItem {
   /**
+   * Product ID.
+   */
+  id?: string;
+
+  /**
    * Product image url.
    */
   image_url: Resource;
@@ -58,6 +63,7 @@ export interface IProductItem {
  * Water flow item.
  */
 export default class ProductItem implements IProductItem {
+  id?: string;
   image_url: Resource;
   name: string;
   discount: string;
@@ -67,6 +73,7 @@ export default class ProductItem implements IProductItem {
   categoryId: number;
 
   constructor(props: ProductItem) {
+    this.id = props.id;
     this.image_url = props.image_url;
     this.name = props.name;
     this.discount = props.discount;

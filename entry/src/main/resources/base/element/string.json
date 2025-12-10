@@ -10,7 +10,11 @@
     },
     {
       "name": "EntryAbility_label",
-      "value": "WaterFlow"
+      "value": "鸿蒙商城"
+    },
+    {
+      "name": "app_name",
+      "value": "鸿蒙商城"
     },
     {
       "name": "title_bar_homepage",
@@ -51,6 +55,122 @@
     {
       "name": "footer_text",
       "value": "It's been to the end."
+    },
+    {
+      "name": "username_label",
+      "value": "用户名"
+    },
+    {
+      "name": "username_placeholder",
+      "value": "请输入用户名"
+    },
+    {
+      "name": "password_label",
+      "value": "密码"
+    },
+    {
+      "name": "password_placeholder",
+      "value": "请输入密码"
+    },
+    {
+      "name": "confirm_password_label",
+      "value": "确认密码"
+    },
+    {
+      "name": "confirm_password_placeholder",
+      "value": "请再次输入密码"
+    },
+    {
+      "name": "email_label",
+      "value": "邮箱（可选）"
+    },
+    {
+      "name": "email_placeholder",
+      "value": "请输入邮箱"
+    },
+    {
+      "name": "phone_label",
+      "value": "手机号（可选）"
+    },
+    {
+      "name": "phone_placeholder",
+      "value": "请输入手机号"
+    },
+    {
+      "name": "login_button",
+      "value": "登录"
+    },
+    {
+      "name": "register_button",
+      "value": "注册"
+    },
+    {
+      "name": "register_title",
+      "value": "注册账号"
+    },
+    {
+      "name": "no_account",
+      "value": "还没有账号？"
+    },
+    {
+      "name": "register_now",
+      "value": "立即注册"
+    },
+    {
+      "name": "logout_button",
+      "value": "退出登录"
+    },
+    {
+      "name": "welcome_text",
+      "value": "欢迎，"
+    },
+    {
+      "name": "input_empty_error",
+      "value": "用户名和密码不能为空"
+    },
+    {
+      "name": "password_mismatch_error",
+      "value": "两次输入的密码不一致"
+    },
+    {
+      "name": "password_length_error",
+      "value": "密码长度不能少于6位"
+    },
+    {
+      "name": "login_success",
+      "value": "登录成功"
+    },
+    {
+      "name": "login_failed",
+      "value": "用户名或密码错误"
+    },
+    {
+      "name": "login_error",
+      "value": "登录失败，请重试"
+    },
+    {
+      "name": "register_success",
+      "value": "注册成功，请登录"
+    },
+    {
+      "name": "register_failed",
+      "value": "用户名已存在"
+    },
+    {
+      "name": "register_error",
+      "value": "注册失败，请重试"
+    },
+    {
+      "name": "logout_confirm",
+      "value": "确定要退出登录吗？"
+    },
+    {
+      "name": "confirm",
+      "value": "确定"
+    },
+    {
+      "name": "cancel",
+      "value": "取消"
     }
   ]
 }

@@ -1,0 +1,279 @@
+/*
+ * Copyright (c) 2023 Huawei Device Co., Ltd.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { preferences } from '@kit.ArkData';
+import User, { IUser } from '../../viewmodel/User';
+import Logger from './Logger';
+
+/**
+ * Current user interface (without password).
+ */
+export interface CurrentUser {
+  username: string;
+  email?: string;
+  phone?: string;
+  avatar?: string;
+}
+
+/**
+ * User manager for handling user authentication and storage.
+ */
+export class UserManager {
+  private static readonly PREFERENCE_NAME = 'userPreferences';
+  private static readonly KEY_USERS = 'users';
+  private static readonly KEY_CURRENT_USER = 'currentUser';
+  private static dataPreferences: preferences.Preferences | null = null;
+
+  /**
+   * Initialize preferences.
+   */
+  static async init(context: Context): Promise<void> {
+    try {
+      UserManager.dataPreferences = await preferences.getPreferences(context, UserManager.PREFERENCE_NAME);
+      Logger.info('UserManager', 'Preferences initialized successfully');
+    } catch (err) {
+      Logger.error('UserManager', `Failed to initialize preferences: ${JSON.stringify(err)}`);
+    }
+  }
+
+  /**
+   * Get all registered usernames (for debugging).
+   */
+  static async getAllUsernames(): Promise<string[]> {
+    if (!UserManager.dataPreferences) {
+      return [];
+    }
+
+    try {
+      const usersJson = await UserManager.dataPreferences.get(UserManager.KEY_USERS, '[]') as string;
+      const users: IUser[] = JSON.parse(usersJson);
+      return users.map(user => user.username);
+    } catch (err) {
+      Logger.error('UserManager', `Failed to get usernames: ${JSON.stringify(err)}`);
+      return [];
+    }
+  }
+
+  /**
+   * Clear all user data (for debugging/testing).
+   */
+  static async clearAllData(): Promise<void> {
+    if (!UserManager.dataPreferences) {
+      Logger.warn('UserManager', 'Preferences not initialized');
+      return;
+    }
+
+    try {
+      await UserManager.dataPreferences.clear();
+      await UserManager.dataPreferences.flush();
+      Logger.info('UserManager', 'All user data cleared');
+    } catch (err) {
+      Logger.error('UserManager', `Failed to clear data: ${JSON.stringify(err)}`);
+    }
+  }
+
+  /**
+   * Register a new user.
+   */
+  static async register(user: IUser): Promise<boolean> {
+    try {
+      if (!UserManager.dataPreferences) {
+        Logger.error('UserManager', 'Preferences not initialized');
+        return false;
+      }
+
+      // Get existing users
+      const usersJson = await UserManager.dataPreferences.get(UserManager.KEY_USERS, '[]') as string;
+      const users: IUser[] = JSON.parse(usersJson);
+
+      // Check if username already exists
+      const existingUser = users.find(u => u.username === user.username);
+      if (existingUser) {
+        Logger.warn('UserManager', 'Username already exists');
+        return false;
+      }
+
+      // Add new user
+      users.push(user);
+      await UserManager.dataPreferences.put(UserManager.KEY_USERS, JSON.stringify(users));
+      await UserManager.dataPreferences.flush();
+
+      Logger.info('UserManager', 'User registered successfully');
+      return true;
+    } catch (err) {
+      Logger.error('UserManager', `Failed to register user: ${JSON.stringify(err)}`);
+      return false;
+    }
+  }
+
+  /**
+   * Login user.
+   */
+  static async login(username: string, password: string): Promise<boolean> {
+    try {
+      if (!UserManager.dataPreferences) {
+        Logger.error('UserManager', 'Preferences not initialized');
+        return false;
+      }
+
+      // Get existing users
+      const usersJson = await UserManager.dataPreferences.get(UserManager.KEY_USERS, '[]') as string;
+      const users: IUser[] = JSON.parse(usersJson);
+
+      // Find user with matching credentials
+      const user = users.find(u => u.username === username && u.password === password);
+      if (!user) {
+        Logger.warn('UserManager', 'Invalid username or password');
+        return false;
+      }
+
+      // Save current user (without password for security)
+      const currentUser: CurrentUser = {
+        username: user.username,
+        email: user.email,
+        phone: user.phone
+      };
+      await UserManager.dataPreferences.put(UserManager.KEY_CURRENT_USER, JSON.stringify(currentUser));
+      await UserManager.dataPreferences.flush();
+
+      Logger.info('UserManager', 'User logged in successfully');
+      return true;
+    } catch (err) {
+      Logger.error('UserManager', `Failed to login: ${JSON.stringify(err)}`);
+      return false;
+    }
+  }
+
+  /**
+   * Logout current user.
+   */
+  static async logout(): Promise<void> {
+    try {
+      if (!UserManager.dataPreferences) {
+        Logger.error('UserManager', 'Preferences not initialized');
+        return;
+      }
+
+      await UserManager.dataPreferences.delete(UserManager.KEY_CURRENT_USER);
+      await UserManager.dataPreferences.flush();
+      Logger.info('UserManager', 'User logged out successfully');
+    } catch (err) {
+      Logger.error('UserManager', `Failed to logout: ${JSON.stringify(err)}`);
+    }
+  }
+
+  /**
+   * Check if user is logged in.
+   */
+  static async isLoggedIn(): Promise<boolean> {
+    try {
+      if (!UserManager.dataPreferences) {
+        return false;
+      }
+
+      const currentUser = await UserManager.dataPreferences.get(UserManager.KEY_CURRENT_USER, '') as string;
+      return currentUser !== '';
+    } catch (err) {
+      Logger.error('UserManager', `Failed to check login status: ${JSON.stringify(err)}`);
+      return false;
+    }
+  }
+
+  /**
+   * Get current logged in user.
+   */
+  static async getCurrentUser(): Promise<CurrentUser | null> {
+    try {
+      if (!UserManager.dataPreferences) {
+        return null;
+      }
+
+      const currentUserJson = await UserManager.dataPreferences.get(UserManager.KEY_CURRENT_USER, '') as string;
+      if (currentUserJson === '') {
+        return null;
+      }
+
+      return JSON.parse(currentUserJson) as CurrentUser;
+    } catch (err) {
+      Logger.error('UserManager', `Failed to get current user: ${JSON.stringify(err)}`);
+      return null;
+    }
+  }
+
+  /**
+   * Update user profile information.
+   */
+  static async updateUserProfile(updates: Partial<CurrentUser>): Promise<boolean> {
+    try {
+      if (!UserManager.dataPreferences) {
+        Logger.error('UserManager', 'Preferences not initialized');
+        return false;
+      }
+
+      // Get current user
+      const currentUser = await UserManager.getCurrentUser();
+      if (!currentUser) {
+        Logger.error('UserManager', 'No user is currently logged in');
+        return false;
+      }
+
+      // Get all users
+      const usersJson = await UserManager.dataPreferences.get(UserManager.KEY_USERS, '[]') as string;
+      const users: IUser[] = JSON.parse(usersJson);
+
+      // Find and update the user
+      const userIndex = users.findIndex(u => u.username === currentUser.username);
+      if (userIndex === -1) {
+        Logger.error('UserManager', 'User not found in database');
+        return false;
+      }
+
+      // Update user data
+      if (updates.username !== undefined) {
+        users[userIndex].username = updates.username;
+      }
+      if (updates.email !== undefined) {
+        users[userIndex].email = updates.email;
+      }
+      if (updates.phone !== undefined) {
+        users[userIndex].phone = updates.phone;
+      }
+      if (updates.avatar !== undefined) {
+        users[userIndex].avatar = updates.avatar;
+      }
+
+      // Save updated users
+      await UserManager.dataPreferences.put(UserManager.KEY_USERS, JSON.stringify(users));
+      await UserManager.dataPreferences.flush();
+
+      // Update current user
+      const updatedCurrentUser: CurrentUser = {
+        username: users[userIndex].username,
+        email: users[userIndex].email,
+        phone: users[userIndex].phone,
+        avatar: users[userIndex].avatar
+      };
+      await UserManager.dataPreferences.put(UserManager.KEY_CURRENT_USER, JSON.stringify(updatedCurrentUser));
+      await UserManager.dataPreferences.flush();
+
+      Logger.info('UserManager', 'User profile updated successfully');
+      return true;
+    } catch (err) {
+      Logger.error('UserManager', `Failed to update user profile: ${JSON.stringify(err)}`);
+      return false;
+    }
+  }
+}
+

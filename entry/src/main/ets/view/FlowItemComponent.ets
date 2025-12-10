@@ -16,6 +16,8 @@
 import { CommonConstants as Const } from '../common/constants/CommonConstants';
 import ProductItem from '../viewmodel/ProductItem';
 import { waterFlowData } from '../viewmodel/HomeViewModel';
+import { FavoritesManager } from '../common/utils/FavoritesManager';
+import { UserManager } from '../common/utils/UserManager';
 
 /**
  * Flow item component.
@@ -24,17 +26,69 @@ import { waterFlowData } from '../viewmodel/HomeViewModel';
 @Component
 export default struct FlowItemComponent {
   item: ProductItem = waterFlowData[0];
+  @State isFavorited: boolean = false;
+  @State currentUsername: string = '';
+
+  async aboutToAppear(): Promise<void> {
+    const user = await UserManager.getCurrentUser();
+    if (user && this.item.id) {
+      this.currentUsername = user.username;
+      this.isFavorited = await FavoritesManager.isFavorited(this.item.id, user.username);
+    }
+  }
+
+  async toggleFavorite(): Promise<void> {
+    if (!this.currentUsername || !this.item.id) {
+      console.log('User not logged in or product has no ID');
+      return;
+    }
+
+    // Convert Resource to string for storage
+    const imageUrl = JSON.stringify(this.item.image_url);
+
+    if (this.isFavorited) {
+      const success = await FavoritesManager.removeFavorite(this.item.id, this.currentUsername);
+      if (success) {
+        this.isFavorited = false;
+        console.log('Removed from favorites');
+      }
+    } else {
+      const success = await FavoritesManager.addFavorite(
+        this.item.id,
+        this.item.name,
+        this.item.price,
+        imageUrl,
+        this.currentUsername
+      );
+      if (success) {
+        this.isFavorited = true;
+        console.log('Added to favorites');
+      }
+    }
+  }
 
   build() {
     Column() {
-      Image(this.item?.image_url)
-        .width($r('app.float.product_image_size'))
-        .height($r('app.float.product_image_size'))
-        .objectFit(ImageFit.Contain)
-        .margin({
-          top: $r('app.float.water_flow_image_top'),
-          bottom: $r('app.float.water_flow_image_bottom')
-        })
+      Stack({ alignContent: Alignment.TopEnd }) {
+        Image(this.item?.image_url)
+          .width($r('app.float.product_image_size'))
+          .height($r('app.float.product_image_size'))
+          .objectFit(ImageFit.Contain)
+          .margin({
+            top: $r('app.float.water_flow_image_top'),
+            bottom: $r('app.float.water_flow_image_bottom')
+          })
+
+        // Favorite star icon
+        Text(this.isFavorited ? '★' : '☆')
+          .fontSize(24)
+          .fontColor(this.isFavorited ? '#FFD700' : '#CCCCCC')
+          .margin({ top: 8, right: 8 })
+          .onClick(() => {
+            this.toggleFavorite();
+          })
+      }
+      .width($r('app.float.product_image_size'))
       Text(this.item?.name)
         .fontSize($r('app.float.small_font_size'))
         .fontColor(Color.Black)

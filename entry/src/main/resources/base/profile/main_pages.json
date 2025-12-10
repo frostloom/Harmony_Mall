@@ -1,6 +1,10 @@
 {
   "src": [
+    "pages/LoginPage",
+    "pages/RegisterPage",
     "pages/HomePage",
-    "pages/ProductDetailPage"
+    "pages/ProductDetailPage",
+    "pages/ProfilePage",
+    "pages/FavoritesPage"
   ]
 }

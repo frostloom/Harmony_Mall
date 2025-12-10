@@ -43,6 +43,7 @@ const swiperImage: Resource[] = [
  */
 const waterFlowData: IProductItem[] = [
   {
+    id: 'product_001',
     image_url: $r('app.media.ic_holder_50e'),
     name: 'XXX50E',
     discount: '',
@@ -52,6 +53,7 @@ const waterFlowData: IProductItem[] = [
     categoryId: 1
   },
   {
+    id: 'product_002',
     image_url: $r('app.media.ic_holder_xs2'),
     name: 'XXXPadMate Xs 2 \n8GB+256GB （雅黑）',
     discount: '',
@@ -61,6 +63,7 @@ const waterFlowData: IProductItem[] = [
     categoryId: 1
   },
   {
+    id: 'product_003',
     image_url: $r('app.media.ic_holder_computer'),
     name: 'XX设备  新品优惠！新品优惠！机不可失！失不再来！快来购买！快来购买！',
     discount: '限时省200',
@@ -70,6 +73,7 @@ const waterFlowData: IProductItem[] = [
     categoryId: 2
   },
   {
+    id: 'product_004',
     image_url: $r('app.media.ic_holder_mouse'),
     name: '送给亲人  快速购买！',
     discount: '限时省200',
@@ -79,6 +83,7 @@ const waterFlowData: IProductItem[] = [
     categoryId: 2
   },
   {
+    id: 'product_005',
     image_url: $r('app.media.ic_holder_pad'),
     name: 'XXXPad Pro',
     discount: '',
@@ -88,6 +93,7 @@ const waterFlowData: IProductItem[] = [
     categoryId: 2
   },
   {
+    id: 'product_006',
     image_url: $r('app.media.ic_holder_mate50'),
     name: 'XXXMate 50 8GB+256GB',
     discount: '',
@@ -97,6 +103,7 @@ const waterFlowData: IProductItem[] = [
     categoryId: 1
   },
   {
+    id: 'product_007',
     image_url: $r('app.media.ic_holder_60pro'),
     name: 'XXX60 Pro 新品上市！\n你值得拥有！\n限时折扣！\n速速购买！',
     discount: '限时省200',
@@ -106,6 +113,7 @@ const waterFlowData: IProductItem[] = [
     categoryId: 1
   },
   {
+    id: 'product_008',
     image_url: $r('app.media.ic_holder_50e'),
     name: 'XXX50E',
     discount: '',
@@ -115,6 +123,7 @@ const waterFlowData: IProductItem[] = [
     categoryId: 1
   },
   {
+    id: 'product_009',
     image_url: $r('app.media.ic_holder_xs2'),
     name: 'XXXPadMate Xs 2 \n8GB+256GB （雅黑）',
     discount: '限时省200',
@@ -124,6 +133,7 @@ const waterFlowData: IProductItem[] = [
     categoryId: 1
   },
   {
+    id: 'product_010',
     image_url: $r('app.media.ic_holder_computer'),
     name: 'XX设备  新品优惠！新品优惠！',
     discount: '限时省200',
@@ -133,6 +143,7 @@ const waterFlowData: IProductItem[] = [
     categoryId: 2
   },
   {
+    id: 'product_011',
     image_url: $r('app.media.ic_holder_mouse'),
     name: '送给亲人  快速购买！',
     discount: '限时省200',
@@ -142,6 +153,7 @@ const waterFlowData: IProductItem[] = [
     categoryId: 2
   },
   {
+    id: 'product_012',
     image_url: $r('app.media.ic_holder_pad'),
     name: 'XXXPad Pro\n限时折扣！\n速速购买！\n机不可失！失不再来！',
     discount: '限时省200',
@@ -151,6 +163,7 @@ const waterFlowData: IProductItem[] = [
     categoryId: 2
   },
   {
+    id: 'product_013',
     image_url: $r('app.media.ic_holder_mate50'),
     name: 'XXXMate 50 \n8GB+256GB',
     discount: '',
@@ -160,6 +173,7 @@ const waterFlowData: IProductItem[] = [
     categoryId: 1
   },
   {
+    id: 'product_014',
     image_url: $r('app.media.ic_holder_60pro'),
     name: 'XXX60 Pro',
     discount: '限时省200',
