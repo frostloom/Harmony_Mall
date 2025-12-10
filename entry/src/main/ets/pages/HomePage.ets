@@ -28,6 +28,7 @@ import WaterFlowComponent from '../view/WaterFlowComponent';
 @Component
 struct HomePage {
   @StorageLink('topRectHeight') topRectHeight: number = 0;
+  @State searchKeyword: string = '';
 
   build() {
     Stack({ alignContent: Alignment.Top }) {
@@ -36,10 +37,10 @@ struct HomePage {
         .height($r('app.float.image_background_height'))
         .objectFit(ImageFit.Cover)
       Column() {
-        SearchComponent()
+        SearchComponent({ searchKeyword: $searchKeyword })
         ClassifyComponent()
         SwiperComponent()
-        WaterFlowComponent()
+        WaterFlowComponent({ searchKeyword: $searchKeyword })
       }
       .padding({
         left: $r('app.float.home_margin_left'),

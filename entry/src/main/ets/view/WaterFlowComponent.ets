@@ -14,6 +14,7 @@
  */
 
 import ProductItem from '../viewmodel/ProductItem';
+import router from '@ohos.router';
 import { WaterFlowDataSource } from '../viewmodel/WaterFlowDataSource';
 import { CommonConstants as Const } from '../common/constants/CommonConstants';
 import { waterFlowData } from '../viewmodel/HomeViewModel';
@@ -27,10 +28,21 @@ import FlowItemComponent from '../view/FlowItemComponent';
 @Component
 export default struct WaterFlowComponent {
   @StorageLink('bottomRectHeight') bottomRectHeight: number = 0;
+  @Link @Watch('onSearchUpdated') searchKeyword: string;
   private datasource: WaterFlowDataSource = new WaterFlowDataSource();
 
+  onSearchUpdated() {
+    let filteredData = waterFlowData;
+    if (this.searchKeyword) {
+      filteredData = waterFlowData.filter((item) => {
+        return item.name.toLowerCase().includes(this.searchKeyword.toLowerCase());
+      });
+    }
+    this.datasource.setDataArray(filteredData);
+    this.datasource.notifyDataReload();
+  }
   aboutToAppear() {
-    this.datasource.setDataArray(waterFlowData);
+    this.onSearchUpdated();
   }
 
   build() {
@@ -38,6 +50,14 @@ export default struct WaterFlowComponent {
       LazyForEach(this.datasource, (item: ProductItem) => {
         FlowItem() {
           FlowItemComponent({ item: item })
+            .onClick(() => {
+              router.pushUrl({
+                url: 'pages/ProductDetailPage',
+                params: {
+                  product: item
+                }
+              });
+            })
 
         }
       }, (item: ProductItem) => JSON.stringify(item))

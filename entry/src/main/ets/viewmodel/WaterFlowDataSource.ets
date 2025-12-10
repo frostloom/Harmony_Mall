@@ -70,4 +70,12 @@ export class WaterFlowDataSource implements IDataSource {
       this.listeners.splice(pos, 1);
     }
   }
+  /**
+   * Reload data.
+   */
+  public notifyDataReload(): void {
+    this.listeners.forEach(listener => {
+      listener.onDataReloaded();
+    })
+  }
 }
