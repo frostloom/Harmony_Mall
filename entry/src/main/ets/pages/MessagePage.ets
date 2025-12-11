@@ -13,6 +13,7 @@ export struct MessagePage {
   @State currentUsername: string = '';
   @State isLoading: boolean = true;
   @StorageLink('messagePageRefresh') refreshFlag: number = 0;
+  @StorageLink('topRectHeight') topRectHeight: number = 0;
   private refreshTimer: number = -1;
   @State isEditMode: boolean = false;
   @State selectedConversations: Set<string> = new Set();
@@ -113,6 +114,10 @@ export struct MessagePage {
     await this.loadConversations();
   }
 
+  private getSafeTop(): number {
+    return this.getUIContext().px2vp(this.topRectHeight || 0);
+  }
+
   async openChat(otherUsername: string): Promise<void> {
     await router.pushUrl({
       url: 'pages/ChatPage',
@@ -140,6 +145,7 @@ export struct MessagePage {
           .onChange((value: boolean) => {
             this.toggleSelectConversation(conversation.conversationId);
           })
+          .selectedColor('#4AA3FF')
           .margin({ right: 12 })
       }
 
@@ -149,7 +155,7 @@ export struct MessagePage {
         Image($r('app.media.ic_tab_message'))
           .width(50)
           .height(50)
-          .fillColor('#AAAAAA')
+          .fillColor('#C9D7FF')
           .objectFit(ImageFit.Contain)
 
         // User avatar image (if exists)
@@ -204,7 +210,7 @@ export struct MessagePage {
             Text(conversation.unreadCount > 99 ? '99+' : conversation.unreadCount.toString())
               .fontSize(12)
               .fontColor(Color.White)
-              .backgroundColor(Color.Red)
+              .backgroundColor('#FF6B9D')
               .borderRadius(10)
               .padding({ left: 6, right: 6, top: 2, bottom: 2 })
               .constraintSize({ minWidth: 20 })
@@ -225,8 +231,10 @@ export struct MessagePage {
       })
     }
     .width('100%')
-    .padding(12)
+    .padding({ left: 14, right: 14, top: 12, bottom: 12 })
     .backgroundColor(Color.White)
+    .borderRadius(16)
+    .shadow({ color: 'rgba(0,0,0,0.05)', radius: 10, offsetY: 6 })
     .gesture(
       LongPressGesture({ repeat: false })
         .onAction(() => {
@@ -240,41 +248,53 @@ export struct MessagePage {
 
   build() {
     Column() {
-      // Header
-      Row() {
-        if (this.isEditMode) {
-          Text('取消')
-            .fontSize(16)
-            .fontColor('#007DFF')
-            .onClick(() => {
-              this.isEditMode = false;
-              this.selectedConversations = new Set();
-            })
-            .padding({ left: 16, right: 16 })
-        }
+      // Header (reuse pastel style)
+      Column() {
+        Blank().height(this.getSafeTop() + 4)
+        Row() {
+          if (this.isEditMode) {
+            Text('取消')
+              .fontSize(16)
+              .fontColor('#5A3E5E')
+              .onClick(() => {
+                this.isEditMode = false;
+                this.selectedConversations = new Set();
+              })
+              .padding({ left: 16, right: 12 })
+          } else {
+            Text('消息')
+              .fontSize(20)
+              .fontWeight(FontWeight.Bold)
+              .fontColor('#5A3E5E')
+              .padding({ left: 16 })
+          }
 
-        Text(this.isEditMode ? '管理会话' : '消息')
-          .fontSize(24)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(Color.Black)
-          .layoutWeight(1)
-          .textAlign(this.isEditMode ? TextAlign.Center : TextAlign.Start)
-          .padding({ left: this.isEditMode ? 0 : 16 })
+          Blank()
 
-        if (this.isEditMode) {
-          Text('全选')
-            .fontSize(16)
-            .fontColor('#007DFF')
-            .onClick(() => {
-              this.selectAll();
-            })
-            .padding({ left: 16, right: 16 })
+          if (this.isEditMode) {
+            Text('全选')
+              .fontSize(16)
+              .fontColor('#5A3E5E')
+              .onClick(() => {
+                this.selectAll();
+              })
+              .padding({ left: 12, right: 16 })
+          }
         }
+        .width(Const.FULL_WIDTH)
+        .height(48)
+        .alignItems(VerticalAlign.Center)
+        .padding({ bottom: 12 })
       }
       .width(Const.FULL_WIDTH)
-      .height(56)
-      .backgroundColor('#FFFFFF')
-      .shadow({ radius: 2, color: 'rgba(0,0,0,0.05)', offsetY: 2 })
+      .linearGradient({
+        angle: 135,
+        colors: [
+          ['#FFE5F1', 0],
+          ['#FFF6E6', 1]
+        ]
+      })
+      .borderRadius({ bottomLeft: 24, bottomRight: 24 })
 
       // Conversations List
       if (this.isLoading) {
@@ -309,12 +329,18 @@ export struct MessagePage {
           Image($r('app.media.ic_tab_message'))
             .width(80)
             .height(80)
-            .opacity(0.3)
+            .opacity(0.18)
+            .fillColor('#FF6B9D')
             .margin({ bottom: 16 })
 
           Text('暂无消息')
             .fontSize(16)
-            .fontColor(Color.Gray)
+            .fontColor('#888888')
+            .margin({ bottom: 8 })
+
+          Text('去找找好友聊聊天吧~')
+            .fontSize(14)
+            .fontColor('#AAAAAA')
         }
         .width('100%')
         .layoutWeight(1)
@@ -338,7 +364,7 @@ export struct MessagePage {
         Button('删除')
           .width('90%')
           .height(50)
-          .backgroundColor(this.selectedConversations.size > 0 ? Color.Red : '#CCCCCC')
+          .backgroundColor(this.selectedConversations.size > 0 ? '#FF6B9D' : '#CCCCCC')
           .enabled(this.selectedConversations.size > 0)
           .fontSize(16)
           .fontColor(Color.White)
@@ -350,7 +376,7 @@ export struct MessagePage {
     }
     .width(Const.FULL_WIDTH)
     .height(Const.FULL_HEIGHT)
-    .backgroundColor('#F1F3F5')
+    .backgroundColor('#F7F8FA')
   }
 }
 

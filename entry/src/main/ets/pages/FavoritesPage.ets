@@ -14,6 +14,7 @@ import ProductItem from '../viewmodel/ProductItem';
 struct FavoritesPage {
   @State favorites: IFavorite[] = [];
   @State currentUsername: string = '';
+  @StorageLink('topRectHeight') topRectHeight: number = 0;
 
   async aboutToAppear(): Promise<void> {
     const user = await UserManager.getCurrentUser();
@@ -49,32 +50,61 @@ struct FavoritesPage {
     }
   }
 
+  private getSafeTop(): number {
+    return this.getUIContext().px2vp(this.topRectHeight || 0);
+  }
+
+  private resolveImage(img: string): Resource | string {
+    // Favorites may store Resource serialized as JSON string; try to parse back.
+    if (!img) {
+      return '';
+    }
+    try {
+      const parsed: Resource = JSON.parse(img) as Resource;
+      return parsed;
+    } catch (e) {
+      return img;
+    }
+  }
+
   build() {
     Column() {
       // Navigation Bar
-      Row() {
-        Text('←')
-          .fontSize(28)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(Color.White)
-          .width(40)
-          .height(40)
-          .textAlign(TextAlign.Center)
-          .onClick(() => {
-            router.back();
-          })
-          .margin({ left: 8 })
+      Column() {
+        Blank().height(this.getSafeTop() + 4)
+        Row() {
+          Text('←')
+            .fontSize(26)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#5A3E5E')
+            .width(40)
+            .height(40)
+            .textAlign(TextAlign.Center)
+            .onClick(() => {
+              router.back();
+            })
+            .margin({ left: 8 })
 
-        Text('我的收藏')
-          .fontSize(20)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(Color.White)
-          .margin({ left: 8 })
+          Text('我的收藏')
+            .fontSize(20)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#5A3E5E')
+            .margin({ left: 8 })
+        }
+        .width(Const.FULL_WIDTH)
+        .height(48)
+        .alignItems(VerticalAlign.Center)
+        .padding({ left: 8, bottom: 12 })
       }
       .width(Const.FULL_WIDTH)
-      .height(56)
-      .backgroundColor($r('app.color.focus_color'))
-      .alignItems(VerticalAlign.Center)
+      .linearGradient({
+        angle: 135,
+        colors: [
+          ['#FFE5F1', 0],
+          ['#FFF6E6', 1]
+        ]
+      })
+      .borderRadius({ bottomLeft: 24, bottomRight: 24 })
 
       // Favorites List
       if (this.favorites.length > 0) {
@@ -84,16 +114,16 @@ struct FavoritesPage {
               Column() {
                 // Clickable product area
                 Row() {
-                  Image(favorite.imageUrl)
-                    .width(80)
-                    .height(80)
+                  Image(this.resolveImage(favorite.imageUrl))
+                    .width(90)
+                    .height(90)
                     .objectFit(ImageFit.Contain)
                     .borderRadius(8)
-                    .backgroundColor('#F5F5F5')
+                    .backgroundColor('#F6F6F6')
 
                   Column() {
                     Text(favorite.productName)
-                      .fontSize(16)
+                      .fontSize(15)
                       .fontWeight(FontWeight.Bold)
                       .fontColor('#333333')
                       .maxLines(2)
@@ -101,7 +131,7 @@ struct FavoritesPage {
 
                     Text(favorite.price)
                       .fontSize(18)
-                      .fontColor($r('app.color.focus_color'))
+                      .fontColor('#FF6B9D')
                       .fontWeight(FontWeight.Bold)
                       .margin({ top: 8 })
                   }
@@ -117,10 +147,11 @@ struct FavoritesPage {
                 // Remove favorite button
                 Row() {
                   Text('取消收藏')
-                    .fontSize(14)
-                    .fontColor('#FF6B6B')
+                    .fontSize(13)
+                    .fontColor('#FF6B9D')
                     .padding({ left: 12, right: 12, top: 6, bottom: 6 })
-                    .border({ width: 1, color: '#FF6B6B', radius: 4 })
+                    .backgroundColor('#FFE7F1')
+                    .borderRadius(12)
                     .onClick(() => {
                       this.handleRemoveFavorite(favorite.productId);
                     })
@@ -130,10 +161,11 @@ struct FavoritesPage {
                 .margin({ top: 12 })
               }
               .width(Const.FULL_WIDTH)
-              .padding(16)
+              .padding({ left: 16, right: 16, top: 14, bottom: 14 })
               .backgroundColor(Color.White)
-              .borderRadius(8)
-              .margin({ bottom: 12, left: 16, right: 16 })
+              .borderRadius(16)
+              .shadow({ color: 'rgba(0,0,0,0.05)', radius: 10, offsetY: 6 })
+              .margin({ bottom: 14, left: 16, right: 16 })
             }
           }, (favorite: IFavorite) => favorite.productId + favorite.timestamp)
         }
@@ -142,18 +174,30 @@ struct FavoritesPage {
         .margin({ top: 12 })
       } else {
         Column() {
+          Image($r('app.media.ic_favorite'))
+            .width(90)
+            .height(90)
+            .fillColor('#FF6B9D')
+            .opacity(0.2)
+            .margin({ bottom: 16 })
+
           Text('暂无收藏')
             .fontSize(16)
-            .fontColor('#999999')
-            .margin({ top: 100 })
+            .fontColor('#888888')
+            .margin({ bottom: 8 })
+
+          Text('去逛逛，收藏心动好物吧～')
+            .fontSize(14)
+            .fontColor('#AAAAAA')
         }
         .width(Const.FULL_WIDTH)
         .layoutWeight(1)
+        .justifyContent(FlexAlign.Center)
+        .alignItems(HorizontalAlign.Center)
       }
     }
     .width(Const.FULL_WIDTH)
     .height(Const.FULL_HEIGHT)
-    .backgroundColor('#F1F3F5')
+    .backgroundColor('#F7F8FA')
   }
 }
-

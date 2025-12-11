@@ -9,6 +9,7 @@ import { IMessage } from '../common/bean/Message';
 import Message from '../common/bean/Message';
 import { CommonConstants as Const } from '../common/constants/CommonConstants';
 import promptAction from '@ohos.promptAction';
+import { CommonConstants as Consts } from '../common/constants/CommonConstants';
 
 @Entry
 @Component
@@ -19,8 +20,13 @@ export struct ChatPage {
   @State inputMessage: string = '';
   @State conversationId: string = '';
   @State otherUserAvatar: string = '';
+  @StorageLink('topRectHeight') topRectHeight: number = 0;
   
   private scroller: Scroller = new Scroller();
+
+  private getSafeTop(): number {
+    return this.getUIContext().px2vp(this.topRectHeight || 0);
+  }
 
   async aboutToAppear(): Promise<void> {
     // Get parameters
@@ -107,16 +113,20 @@ export struct ChatPage {
     return `${month}-${day} ${h}:${m}`;
   }
 
+  private isMine(message: IMessage): boolean {
+    return message.senderUsername === this.currentUsername;
+  }
+
   @Builder
   MessageBubble(message: IMessage) {
     Row() {
-      if (message.senderUsername === this.currentUsername) {
+      if (this.isMine(message)) {
         Blank()
       }
 
       Column() {
         // Username (only for received messages)
-        if (message.senderUsername !== this.currentUsername) {
+        if (!this.isMine(message)) {
           Text(message.senderUsername)
             .fontSize(12)
             .fontColor('#999999')
@@ -125,11 +135,12 @@ export struct ChatPage {
 
         // Message bubble
         Text(message.content)
-          .fontSize(16)
-          .fontColor(message.senderUsername === this.currentUsername ? Color.White : '#333333')
-          .padding(12)
-          .backgroundColor(message.senderUsername === this.currentUsername ? '#007DFF' : '#F0F0F0')
-          .borderRadius(8)
+          .fontSize(15)
+          .fontColor(this.isMine(message) ? Color.White : '#444444')
+          .padding({ left: 14, right: 14, top: 10, bottom: 10 })
+          .backgroundColor(this.isMine(message) ? '#4AA3FF' : '#FFE7F1')
+          .borderRadius(14)
+          .shadow({ color: 'rgba(0,0,0,0.04)', radius: 8, offsetY: 4 })
 
         // Time
         Text(this.formatTime(message.timestamp))
@@ -137,94 +148,76 @@ export struct ChatPage {
           .fontColor('#AAAAAA')
           .margin({ top: 4 })
       }
-      .alignItems(message.senderUsername === this.currentUsername ? HorizontalAlign.End : HorizontalAlign.Start)
+      .alignItems(this.isMine(message) ? HorizontalAlign.End : HorizontalAlign.Start)
 
-      if (message.senderUsername !== this.currentUsername) {
+      if (!this.isMine(message)) {
         Blank()
       }
     }
     .width('100%')
-    .padding({ left: 12, right: 12, top: 8, bottom: 8 })
-    .justifyContent(message.senderUsername === this.currentUsername ? FlexAlign.End : FlexAlign.Start)
+    .padding({ left: 14, right: 14, top: 10, bottom: 10 })
+    .justifyContent(this.isMine(message) ? FlexAlign.End : FlexAlign.Start)
   }
 
   build() {
     Column() {
       // Navigation bar
-      Row() {
-        Text('←')
-          .fontSize(28)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(Color.White)
-          .width(40)
-          .height(40)
-          .textAlign(TextAlign.Center)
-          .onClick(() => {
-            // Trigger message list refresh when going back
-            const currentFlag = AppStorage.get<number>('messagePageRefresh') || 0;
-            AppStorage.set<number>('messagePageRefresh', currentFlag + 1);
-            router.back();
-          })
-          .margin({ left: 8 })
-
-        // Avatar and username
+      Column() {
+        Blank().height(this.getSafeTop() + 4)
         Row() {
-          // Avatar - 使用默认图标而不是首字母
-          if (this.otherUserAvatar) {
-            Image(this.otherUserAvatar)
-              .width(36)
-              .height(36)
-              .borderRadius(18)
-              .objectFit(ImageFit.Cover)
-              .margin({ right: 8 })
-              .gesture(
-                TapGesture()
-                  .onAction(() => {
-                    console.log('Avatar clicked in ChatPage for:', this.otherUsername);
-                    router.pushUrl({
-                      url: 'pages/UserProfilePage',
-                      params: {
-                        username: this.otherUsername
-                      }
-                    }).catch((err: Error) => {
-                      console.log('Navigation error:', err.message);
-                    });
-                  })
-              )
-          } else {
-            Image($r('app.media.ic_tab_message'))
-              .width(36)
-              .height(36)
-              .fillColor('#FFFFFF')
-              .objectFit(ImageFit.Contain)
-              .margin({ right: 8 })
-              .gesture(
-                TapGesture()
-                  .onAction(() => {
-                    console.log('Avatar (default) clicked in ChatPage for:', this.otherUsername);
-                    router.pushUrl({
-                      url: 'pages/UserProfilePage',
-                      params: {
-                        username: this.otherUsername
-                      }
-                    }).catch((err: Error) => {
-                      console.log('Navigation error:', err.message);
-                    });
-                  })
-              )
-          }
-
-          Text(this.otherUsername)
-            .fontSize(20)
+          Text('←')
+            .fontSize(26)
             .fontWeight(FontWeight.Bold)
-            .fontColor(Color.White)
+            .fontColor('#5A3E5E')
+            .width(40)
+            .height(40)
+            .textAlign(TextAlign.Center)
+            .onClick(() => {
+              const currentFlag = AppStorage.get<number>('messagePageRefresh') || 0;
+              AppStorage.set<number>('messagePageRefresh', currentFlag + 1);
+              router.back();
+            })
+            .margin({ left: 8 })
+
+          // Avatar and username
+          Row() {
+            if (this.otherUserAvatar) {
+              Image(this.otherUserAvatar)
+                .width(36)
+                .height(36)
+                .borderRadius(18)
+                .objectFit(ImageFit.Cover)
+                .margin({ right: 8 })
+            } else {
+              Image($r('app.media.ic_tab_message'))
+                .width(36)
+                .height(36)
+                .fillColor('#C9D7FF')
+                .objectFit(ImageFit.Contain)
+                .margin({ right: 8 })
+            }
+
+            Text(this.otherUsername)
+              .fontSize(20)
+              .fontWeight(FontWeight.Bold)
+              .fontColor('#5A3E5E')
+          }
+          .layoutWeight(1)
         }
-        .layoutWeight(1)
+        .width('100%')
+        .height(48)
+        .alignItems(VerticalAlign.Center)
+        .padding({ bottom: 12 })
       }
       .width('100%')
-      .height(56)
-      .backgroundColor($r('app.color.focus_color'))
-      .alignItems(VerticalAlign.Center)
+      .linearGradient({
+        angle: 135,
+        colors: [
+          ['#FFE5F1', 0],
+          ['#FFF6E6', 1]
+        ]
+      })
+      .borderRadius({ bottomLeft: 24, bottomRight: 24 })
 
       // Messages area
       Scroll(this.scroller) {
@@ -253,7 +246,7 @@ export struct ChatPage {
       }
       .layoutWeight(1)
       .scrollBar(BarState.Auto)
-      .backgroundColor('#F5F5F5')
+      .backgroundColor('#F7F8FA')
       .align(Alignment.Top)
 
       // Input area
@@ -261,7 +254,7 @@ export struct ChatPage {
         TextInput({ placeholder: '说点什么...', text: this.inputMessage })
           .layoutWeight(1)
           .height(40)
-          .backgroundColor(Color.White)
+          .backgroundColor('#F6F6F6')
           .borderRadius(20)
           .padding({ left: 16, right: 16 })
           .onChange((value: string) => {
@@ -274,7 +267,8 @@ export struct ChatPage {
         Button('发送')
           .fontSize(14)
           .height(40)
-          .backgroundColor($r('app.color.focus_color'))
+          .backgroundColor('#FF6B9D')
+          .fontColor(Color.White)
           .margin({ left: 12 })
           .onClick(() => {
             this.sendMessage();
@@ -287,6 +281,6 @@ export struct ChatPage {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor('#F5F5F5')
+    .backgroundColor('#F7F8FA')
   }
 }
