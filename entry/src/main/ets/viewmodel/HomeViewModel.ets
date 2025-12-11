@@ -44,17 +44,10 @@ const swiperImage: Resource[] = [
 const waterFlowData: IProductItem[] = [
   {
     id: 'product_001',
-<<<<<<< HEAD
-    image_url: $r('app.media.ic_holder_70plus'),
-    name: 'HUAWEI/华为Pura70E 5G手机2025年新款智能游戏学生老人备用华为手机官方旗舰正品店官网70plus',
-    discount: '',
-    price: '¥1399',
-=======
     image_url: $r('app.media.ic_holder_50e'),
     name: 'HUAWEI Mate 50E',
     discount: '',
     price: '¥3988',
->>>>>>> 16e3e338d47a7ec6753a9cea629fb1fc6b3f78ab
     promotion: '',
     bonus_points: '',
     categoryId: 1,
@@ -64,15 +57,10 @@ const waterFlowData: IProductItem[] = [
   },
   {
     id: 'product_002',
-<<<<<<< HEAD
-    image_url: $r('app.media.ic_holder_mate80'),
-    name: 'HUAWEI Mate 80 手机新品华为官方授权专卖新款huawei mate80系列）',
-=======
     image_url: $r('app.media.ic_holder_xs2'),
     name: 'HUAWEI Mate Xs 2 折叠屏手机',
->>>>>>> 16e3e338d47a7ec6753a9cea629fb1fc6b3f78ab
     discount: '',
-    price: '¥5499',
+    price: '¥9999',
     promotion: '限时',
     bonus_points: '',
     categoryId: 1,
@@ -82,17 +70,10 @@ const waterFlowData: IProductItem[] = [
   },
   {
     id: 'product_003',
-<<<<<<< HEAD
-    image_url: $r('app.media.ic_holder_xiaoxin'),
-    name: 'Lenovo/联想 小新 Pro16酷睿i5独显手提办公轻薄本笔记本电脑学生',
-    discount: '限时省200',
-    price: '¥2857.4',
-=======
     image_url: $r('app.media.ic_holder_computer'),
     name: 'HUAWEI MateBook 14 2023 笔记本电脑',
     discount: '限时省200',
     price: '¥5499',
->>>>>>> 16e3e338d47a7ec6753a9cea629fb1fc6b3f78ab
     promotion: '商品',
     bonus_points: '',
     categoryId: 2,
@@ -102,17 +83,10 @@ const waterFlowData: IProductItem[] = [
   },
   {
     id: 'product_004',
-<<<<<<< HEAD
-    image_url: $r('app.media.ic_holder_huipu'),
-    name: 'HP惠普 星book14/15 可选酷睿i7处理器男女生办公学习轻薄笔记本电脑惠普官方旗舰正品',
-    discount: '限时省200',
-    price: '¥2898',
-=======
     image_url: $r('app.media.ic_holder_mouse'),
     name: 'HUAWEI 蓝牙鼠标 (第二代)',
     discount: '限时省20',
     price: '¥179',
->>>>>>> 16e3e338d47a7ec6753a9cea629fb1fc6b3f78ab
     promotion: '',
     bonus_points: '',
     categoryId: 2,
@@ -122,15 +96,10 @@ const waterFlowData: IProductItem[] = [
   },
   {
     id: 'product_005',
-<<<<<<< HEAD
-    image_url: $r('app.media.ic_holder_huashuo'),
-    name: '华硕天选6Pro 酷睿版5060 5070锐龙游戏本笔记本电脑',
-=======
     image_url: $r('app.media.ic_holder_pad'),
     name: 'HUAWEI MatePad Pro 11英寸',
->>>>>>> 16e3e338d47a7ec6753a9cea629fb1fc6b3f78ab
     discount: '',
-    price: '¥7199',
+    price: '¥3499',
     promotion: '',
     bonus_points: '',
     categoryId: 2,
@@ -140,17 +109,10 @@ const waterFlowData: IProductItem[] = [
   },
   {
     id: 'product_006',
-<<<<<<< HEAD
-    image_url: $r('app.media.ic_holder_50e'),
-    name: 'Huawei/华为 Pura X 折叠手机 官方正品鸿蒙系统5新款全网智能商务大屏',
-    discount: '',
-    price: '¥7599',
-=======
     image_url: $r('app.media.ic_holder_mate50'),
     name: 'HUAWEI Mate 50',
     discount: '',
     price: '¥4999',
->>>>>>> 16e3e338d47a7ec6753a9cea629fb1fc6b3f78ab
     promotion: '',
     bonus_points: '',
     categoryId: 1,
@@ -160,19 +122,11 @@ const waterFlowData: IProductItem[] = [
   },
   {
     id: 'product_007',
-<<<<<<< HEAD
-    image_url: $r('app.media.ic_holder_harmony'),
-    name: 'Huawei/华为 Pura 80 Ultra 手机官方旗舰店官网正品鸿蒙智能手机北斗卫星智能手机',
-    discount: '限时省200',
-    price: '¥8699',
-    promotion: '限时',
-=======
     image_url: $r('app.media.ic_holder_60pro'),
     name: 'HUAWEI Mate 60 Pro',
     discount: '',
     price: '¥6999',
     promotion: '新品',
->>>>>>> 16e3e338d47a7ec6753a9cea629fb1fc6b3f78ab
     bonus_points: '',
     categoryId: 1,
     description: '卫星通话，遥遥领先。玄武架构，超可靠。全焦段超清影像，随手一拍即大片。方舟引擎，丝滑流畅。',
@@ -181,17 +135,10 @@ const waterFlowData: IProductItem[] = [
   },
   {
     id: 'product_008',
-<<<<<<< HEAD
-    image_url: $r('app.media.ic_holder_70X'),
-    name: 'Huawei/华为畅享70X 活力版华为新款手机数码手机正品官方旗舰店',
-    discount: '',
-    price: '¥1099',
-=======
     image_url: $r('app.media.ic_holder_50e'),
     name: 'HUAWEI Mate 50E (促销版)',
     discount: '',
     price: '¥3788',
->>>>>>> 16e3e338d47a7ec6753a9cea629fb1fc6b3f78ab
     promotion: '',
     bonus_points: '',
     categoryId: 1,
@@ -201,17 +148,10 @@ const waterFlowData: IProductItem[] = [
   },
   {
     id: 'product_009',
-<<<<<<< HEAD
-    image_url: $r('app.media.ic_holder_Pura80'),
-    name: '自营 HUAWEI Pura 80 丝绒直屏红枫原色影像全新鸿蒙AI）',
-    discount: '限时省200',
-    price: '¥3868.56',
-=======
     image_url: $r('app.media.ic_holder_xs2'),
     name: 'HUAWEI Mate Xs 2 典藏版',
     discount: '限时省500',
     price: '¥12999',
->>>>>>> 16e3e338d47a7ec6753a9cea629fb1fc6b3f78ab
     promotion: '限时',
     bonus_points: '',
     categoryId: 1,
@@ -221,17 +161,10 @@ const waterFlowData: IProductItem[] = [
   },
   {
     id: 'product_010',
-<<<<<<< HEAD
-    image_url: $r('app.media.ic_holder_leishen'),
-    name: 'THUNDEROBOT雷神ZERO18Pro【RTX5080】18英寸2025新品设计AI编程！',
-    discount: '限时省200',
-    price: '¥14999',
-=======
     image_url: $r('app.media.ic_holder_computer'),
     name: 'HUAWEI MateStation X 一体机',
     discount: '限时省1000',
     price: '¥11999',
->>>>>>> 16e3e338d47a7ec6753a9cea629fb1fc6b3f78ab
     promotion: '商品',
     bonus_points: '',
     categoryId: 2,
@@ -241,17 +174,10 @@ const waterFlowData: IProductItem[] = [
   },
   {
     id: 'product_011',
-<<<<<<< HEAD
-    image_url: $r('app.media.ic_holder_alien'),
-    name: 'alienware 笔记本 x16外星人X17R1R2高端电竞游戏笔记本i7/3070',
-    discount: '限时省200',
-    price: '¥5939',
-=======
     image_url: $r('app.media.ic_holder_mouse'),
     name: 'HUAWEI 无线鼠标 GT',
     discount: '限时省50',
     price: '¥599',
->>>>>>> 16e3e338d47a7ec6753a9cea629fb1fc6b3f78ab
     promotion: '限时',
     bonus_points: '赠送积分',
     categoryId: 2,
@@ -262,15 +188,9 @@ const waterFlowData: IProductItem[] = [
   {
     id: 'product_012',
     image_url: $r('app.media.ic_holder_pad'),
-<<<<<<< HEAD
-    name: '华为智选WIKO Hi Matebook D 14 2025全新酷睿鸿蒙智选',
-    discount: '限时省200',
-    price: '¥4098.4',
-=======
     name: 'HUAWEI MatePad Air',
     discount: '限时省100',
     price: '¥2799',
->>>>>>> 16e3e338d47a7ec6753a9cea629fb1fc6b3f78ab
     promotion: '',
     bonus_points: '赠送积分',
     categoryId: 2,
@@ -281,11 +201,7 @@ const waterFlowData: IProductItem[] = [
   {
     id: 'product_013',
     image_url: $r('app.media.ic_holder_mate50'),
-<<<<<<< HEAD
-    name: '华为Mate 50 \n8GB+256GB',
-=======
     name: 'HUAWEI Mate 50 RS 保时捷设计',
->>>>>>> 16e3e338d47a7ec6753a9cea629fb1fc6b3f78ab
     discount: '',
     price: '¥12999',
     promotion: '',
@@ -298,105 +214,6 @@ const waterFlowData: IProductItem[] = [
   {
     id: 'product_014',
     image_url: $r('app.media.ic_holder_60pro'),
-<<<<<<< HEAD
-    name: '华为60 Pro',
-    discount: '限时省200',
-    price: '¥1299',
-    promotion: '限时',
-    bonus_points: '',
-    categoryId: 1
-  },
-  {
-    id: 'product_015',
-    image_url: $r('app.media.ic_holder_bread'),
-    name: '碧翠园全麦面包果仁车轮坚果枣仁大列巴整箱早餐粗粮吐司代餐零食',
-    discount: '限时省5',
-    price: '¥15.9',
-    promotion: '限时',
-    bonus_points: '',
-    categoryId: 3
-  },
-  {
-    id: 'product_016',
-    image_url: $r('app.media.ic_holder_beast'),
-    name: '轻食兽低GI饼干早晚餐代餐粗粮全麦饱腹无糖精办公室休闲小零食品',
-    discount: '限时省4.3',
-    price: '¥25.3',
-    promotion: '限时',
-    bonus_points: '',
-    categoryId: 3
-  },
-  {
-    id: 'product_017',
-    image_url: $r('app.media.ic_holder_yum'),
-    name: '泡面先生&露思推荐】养养泰国泡面冬阴功海鲜方便面进口袋装速食',
-    discount: '',
-    price: '¥11.3',
-    promotion: '限时',
-    bonus_points: '',
-    categoryId: 3
-  },
-  {
-    id: 'product_018',
-    image_url: $r('app.media.ic_holder_cloth1'),
-    name: '[王一博同款]蕉内热皮502++男女款圆领长袖机能保暖t恤打底衫内搭',
-    discount: '',
-    price: '¥199',
-    promotion: '',
-    bonus_points: '',
-    categoryId: 4
-  },
-  {
-    id: 'product_019',
-    image_url: $r('app.media.ic_holder_cloth2'),
-    name: 'HECHTER赫仕特三合一户外冲锋衣男士防水防风夹克外套运动上衣',
-    discount: '',
-    price: '¥1059',
-    promotion: '',
-    bonus_points: '',
-    categoryId: 4
-  },
-  {
-    id: 'product_020',
-    image_url: $r('app.media.ic_holder_fish'),
-    name: '生态金头鲷 活缔 放血 刺身级 新鲜发货 免费帮切 顺丰空运金鲷鱼',
-    discount: '',
-    price: '¥48',
-    promotion: '',
-    bonus_points: '',
-    categoryId: 5
-  },
-  {
-    id: 'product_021',
-    image_url: $r('app.media.ic_holder_shrip'),
-    name: '免浆河虾仁高邮大号2斤鲜冻手剥免浆淡水河虾仁水晶虾仁无冰',
-    discount: '10',
-    price: '¥67.6',
-    promotion: '限时',
-    bonus_points: '',
-    categoryId: 5
-  },
-  {
-    id: 'product_022',
-    image_url: $r('app.media.ic_holder_bowl'),
-    name: '意驰拉篮L8pro碗碟拉篮厨房橱柜304不锈钢抽屉式双层碗篮调味拉篮',
-    discount: '109',
-    price: '¥397.2',
-    promotion: '限时',
-    bonus_points: '',
-    categoryId: 6
-  },
-  {
-    id: 'product_023',
-    image_url: $r('app.media.ic_holder_cooker'),
-    name: '德国厨房置物架岩板切菜桌操作台落地家用多层微波炉储物柜双层桌',
-    discount: '236.6',
-    price: '¥547.4',
-    promotion: '限时',
-    bonus_points: '',
-    categoryId: 6
-  },
-=======
     name: 'HUAWEI Mate 60',
     discount: '',
     price: '¥5999',
@@ -407,7 +224,6 @@ const waterFlowData: IProductItem[] = [
     colors: ['雅川青', '白沙银', '南糯紫', '雅丹黑'],
     capacities: ['12GB+256GB', '12GB+512GB', '12GB+1TB']
   }
->>>>>>> 16e3e338d47a7ec6753a9cea629fb1fc6b3f78ab
 ];
 
 export { classifyTitle, swiperImage, waterFlowData };

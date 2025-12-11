@@ -8,7 +8,6 @@
     "pages/FavoritesPage",
     "pages/CartPage",
     "pages/MainPage",
-    "pages/MessagePage",
-    "pages/ChatPage"
+    "pages/MessagePage"
   ]
 }

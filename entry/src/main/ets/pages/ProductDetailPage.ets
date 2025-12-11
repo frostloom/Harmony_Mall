@@ -18,7 +18,7 @@ import { CommonConstants as Const } from '../common/constants/CommonConstants';
 import ProductItem from '../viewmodel/ProductItem';
 import { CommentManager } from '../common/utils/CommentManager';
 import { UserManager } from '../common/utils/UserManager';
-import Comment, { IComment } from '../common/bean/Comment';
+import Comment, { IComment, IReply } from '../common/bean/Comment';
 import promptAction from '@ohos.promptAction';
 import { BusinessError } from '@kit.BasicServicesKit';
 import AIFloatingButton from '../view/AIFloatingButton';
@@ -33,12 +33,22 @@ struct ProductDetailPage {
   @State comments: IComment[] = [];
   @State commentInput: string = '';
   @State currentUsername: string = '';
+  @State currentUserAvatar: string = '';
   @State selectedColorIndex: number = 0;
   @State selectedCapacityIndex: number = 0;
   @State buyQuantity: number = 1;
 
   // New State for Favorite
   @State isFavorite: boolean = false;
+
+  // Reply states
+  @State replyingToCommentId: string = '';
+  @State replyingToUsername: string = '';
+  @State replyInput: string = '';
+  @State showReplyInput: boolean = false;
+
+  // Force refresh counter - increment this to force UI update
+  @State refreshCounter: number = 0;
 
   async aboutToAppear(): Promise<void> {
     const params = router.getParams() as Record<string, Object>;
@@ -51,7 +61,8 @@ struct ProductDetailPage {
     const user = await UserManager.getCurrentUser();
     if (user) {
       this.currentUsername = user.username;
-      
+      this.currentUserAvatar = user.avatar || '';
+
       // Check favorite status
       if (this.product && this.product.id) {
          this.isFavorite = await FavoritesManager.isFavorited(this.product.id, this.currentUsername);
@@ -96,7 +107,9 @@ struct ProductDetailPage {
 
   async loadComments(): Promise<void> {
     if (this.product && this.product.id) {
-      this.comments = await CommentManager.getCommentsByProductId(this.product.id);
+      const newComments = await CommentManager.getCommentsByProductId(this.product.id);
+      // Assign directly, no need for slice since it's already a new array from database
+      this.comments = newComments;
       console.log('Loaded comments:', this.comments.length);
     }
   }
@@ -118,40 +131,400 @@ struct ProductDetailPage {
       return;
     }
 
+    // 1. 立即创建新评论对象并添加到本地状态
+    const newComment: IComment = {
+      id: Date.now().toString(),
+      productId: this.product.id,
+      username: this.currentUsername,
+      avatar: this.currentUserAvatar,
+      content: this.commentInput,
+      timestamp: Date.now(),
+      likes: 0,
+      dislikes: 0,
+      likedBy: [],
+      dislikedBy: [],
+      replies: []
+    };
+
+    // 2. 立即更新UI（添加到数组开头，最新评论在上面）
+    const temp: IComment[] = [newComment];
+    for (let i = 0; i < this.comments.length; i++) {
+      temp.push(this.comments[i]);
+    }
+    this.comments = temp;
+    this.refreshCounter++;
+
+    // 3. 清空输入框
+    const commentContent = this.commentInput;
+    this.commentInput = '';
+
+    // 4. 显示成功提示
+    promptAction.showToast({
+      message: '✅ 评论成功',
+      duration: 1500
+    });
+
+    // 5. 后台保存到数据库
     const success = await CommentManager.addComment(
       this.product.id,
       this.currentUsername,
-      this.commentInput
+      commentContent,
+      this.currentUserAvatar
     );
 
-    if (success) {
+    if (!success) {
+      // 如果保存失败，从列表中移除
+      this.comments = this.comments.filter(c => c.id !== newComment.id);
       promptAction.showToast({
-        message: '✅ 评论成功',
-        duration: 1500
-      });
-      this.commentInput = '';
-      await this.loadComments();
-    } else {
-      promptAction.showToast({
-        message: '❌ 评论失败',
+        message: '❌ 评论失败，请重试',
         duration: 2000
       });
     }
   }
 
-  handleDeleteComment(commentId: string): void {
-    console.log('ProductDetailPage: Delete button clicked for comment:', commentId);
+  async handleDeleteComment(commentId: string): Promise<void> {
+    // 1. 立即从本地状态中删除
+    this.comments = this.comments.filter(c => c.id !== commentId);
 
-    // 直接删除，不使用 Promise 的 then
-    CommentManager.deleteComment(commentId).then((success: boolean) => {
-      console.log('ProductDetailPage: Delete result:', success);
+    // 2. 显示成功提示
+    promptAction.showToast({ message: '删除成功' });
 
-      if (success) {
-        console.log('ProductDetailPage: Reloading comments...');
-        // 直接重新加载评论列表
-        this.loadComments();
+    // 3. 后台从数据库删除
+    const success = await CommentManager.deleteComment(commentId);
+
+    if (!success) {
+      // 如果删除失败，重新加载评论
+      await this.loadComments();
+      promptAction.showToast({ message: '删除失败，请重试' });
+    }
+  }
+
+  async handleLikeComment(commentId: string): Promise<void> {
+    console.log('handleLikeComment called for:', commentId);
+
+    // Find the comment index
+    const commentIndex = this.comments.findIndex(c => c.id === commentId);
+    if (commentIndex === -1) {
+      console.log('Comment not found');
+      return;
+    }
+
+    // Get the comment
+    const comment = this.comments[commentIndex];
+    console.log('Current likes:', comment.likes, 'likedBy:', comment.likedBy);
+
+    // Initialize arrays if undefined
+    if (!comment.likedBy) comment.likedBy = [];
+    if (!comment.dislikedBy) comment.dislikedBy = [];
+
+    // Remove from dislike if exists
+    const dislikeIndex = comment.dislikedBy.indexOf(this.currentUsername);
+    if (dislikeIndex > -1) {
+      comment.dislikedBy.splice(dislikeIndex, 1);
+      comment.dislikes = Math.max(0, (comment.dislikes || 0) - 1);
+    }
+
+    // Toggle like
+    const likeIndex = comment.likedBy.indexOf(this.currentUsername);
+    if (likeIndex > -1) {
+      // Remove like (撤销点赞)
+      comment.likedBy.splice(likeIndex, 1);
+      comment.likes = Math.max(0, (comment.likes || 0) - 1);
+      console.log('Removed like, new likes:', comment.likes);
+    } else {
+      // Add like (点赞)
+      comment.likedBy.push(this.currentUsername);
+      comment.likes = (comment.likes || 0) + 1;
+      console.log('Added like, new likes:', comment.likes);
+    }
+
+    // Force UI update by incrementing refresh counter
+    this.refreshCounter++;
+
+    console.log('UI updated, new likes:', this.comments[commentIndex].likes, 'refreshCounter:', this.refreshCounter);
+
+    // Save to database in background
+    await CommentManager.toggleLike(commentId, this.currentUsername);
+  }
+
+  async handleDislikeComment(commentId: string): Promise<void> {
+    console.log('handleDislikeComment called for:', commentId);
+
+    // Find the comment index
+    const commentIndex = this.comments.findIndex(c => c.id === commentId);
+    if (commentIndex === -1) {
+      console.log('Comment not found');
+      return;
+    }
+
+    // Get the comment
+    const comment = this.comments[commentIndex];
+    console.log('Current dislikes:', comment.dislikes, 'dislikedBy:', comment.dislikedBy);
+
+    // Initialize arrays if undefined
+    if (!comment.likedBy) comment.likedBy = [];
+    if (!comment.dislikedBy) comment.dislikedBy = [];
+
+    // Remove from like if exists
+    const likeIndex = comment.likedBy.indexOf(this.currentUsername);
+    if (likeIndex > -1) {
+      comment.likedBy.splice(likeIndex, 1);
+      comment.likes = Math.max(0, (comment.likes || 0) - 1);
+    }
+
+    // Toggle dislike
+    const dislikeIndex = comment.dislikedBy.indexOf(this.currentUsername);
+    if (dislikeIndex > -1) {
+      // Remove dislike (撤销点踩)
+      comment.dislikedBy.splice(dislikeIndex, 1);
+      comment.dislikes = Math.max(0, (comment.dislikes || 0) - 1);
+      console.log('Removed dislike, new dislikes:', comment.dislikes);
+    } else {
+      // Add dislike (点踩)
+      comment.dislikedBy.push(this.currentUsername);
+      comment.dislikes = (comment.dislikes || 0) + 1;
+      console.log('Added dislike, new dislikes:', comment.dislikes);
+    }
+
+    // Force UI update by incrementing refresh counter
+    this.refreshCounter++;
+
+    console.log('UI updated, new dislikes:', this.comments[commentIndex].dislikes, 'refreshCounter:', this.refreshCounter);
+
+    // Save to database in background
+    await CommentManager.toggleDislike(commentId, this.currentUsername);
+  }
+
+  handleReplyToComment(commentId: string, username: string): void {
+    this.replyingToCommentId = commentId;
+    this.replyingToUsername = username;
+    this.showReplyInput = true;
+    this.replyInput = '';
+  }
+
+  async handleSendReply(): Promise<void> {
+    if (!this.replyInput.trim()) {
+      promptAction.showToast({ message: '请输入回复内容' });
+      return;
+    }
+
+    // 1. 找到要回复的评论
+    const comment = this.comments.find(c => c.id === this.replyingToCommentId);
+    if (!comment) {
+      promptAction.showToast({ message: '评论不存在' });
+      return;
+    }
+
+    // 2. 立即创建新回复对象
+    const newReply: IReply = {
+      id: Date.now().toString(),
+      commentId: this.replyingToCommentId,
+      username: this.currentUsername,
+      avatar: this.currentUserAvatar,
+      content: this.replyInput,
+      timestamp: Date.now(),
+      replyToUsername: this.replyingToUsername,
+      likes: 0,
+      dislikes: 0,
+      likedBy: [],
+      dislikedBy: []
+    };
+
+    // 3. 立即添加到本地状态 - 创建新的 replies 数组
+    if (!comment.replies) {
+      comment.replies = [];
+    }
+
+    // 创建新的 replies 数组引用
+    const newReplies: IReply[] = [];
+    for (let i = 0; i < comment.replies.length; i++) {
+      newReplies.push(comment.replies[i]);
+    }
+    newReplies.push(newReply);
+    comment.replies = newReplies;
+
+    // 4. 触发UI更新
+    this.refreshCounter++;
+
+    console.log('Reply added, total replies:', comment.replies.length, 'refreshCounter:', this.refreshCounter);
+
+    // 5. 保存输入内容并清空状态
+    const replyContent = this.replyInput;
+    const replyingToCommentId = this.replyingToCommentId;
+    const replyingToUsername = this.replyingToUsername;
+
+    this.replyInput = '';
+    this.showReplyInput = false;
+    this.replyingToCommentId = '';
+    this.replyingToUsername = '';
+
+    // 6. 显示成功提示
+    promptAction.showToast({ message: '回复成功' });
+
+    // 7. 后台保存到数据库
+    const success = await CommentManager.addReply(
+      replyingToCommentId,
+      this.currentUsername,
+      replyContent,
+      this.currentUserAvatar,
+      replyingToUsername
+    );
+
+    if (!success) {
+      // 如果保存失败，从列表中移除
+      const comment = this.comments.find(c => c.id === replyingToCommentId);
+      if (comment && comment.replies) {
+        comment.replies = comment.replies.filter(r => r.id !== newReply.id);
+        this.refreshCounter++;
       }
-    });
+      promptAction.showToast({ message: '回复失败，请重试' });
+    }
+  }
+
+  handleCancelReply(): void {
+    this.showReplyInput = false;
+    this.replyingToCommentId = '';
+    this.replyingToUsername = '';
+    this.replyInput = '';
+  }
+
+  async handleDeleteReply(commentId: string, replyId: string): Promise<void> {
+    // 1. 找到评论
+    const comment = this.comments.find(c => c.id === commentId);
+    if (!comment || !comment.replies) return;
+
+    // 2. 立即从本地状态中删除回复
+    comment.replies = comment.replies.filter(r => r.id !== replyId);
+
+    // 3. 触发UI更新
+    this.refreshCounter++;
+
+    // 4. 显示成功提示
+    promptAction.showToast({ message: '删除成功' });
+
+    // 5. 后台从数据库删除
+    const success = await CommentManager.deleteReply(commentId, replyId);
+
+    if (!success) {
+      // 如果删除失败，重新加载评论
+      await this.loadComments();
+      promptAction.showToast({ message: '删除失败，请重试' });
+    }
+  }
+
+  async handleLikeReply(commentId: string, replyId: string): Promise<void> {
+    console.log('handleLikeReply called for comment:', commentId, 'reply:', replyId);
+
+    // Find the comment index
+    const commentIndex = this.comments.findIndex(c => c.id === commentId);
+    if (commentIndex === -1 || !this.comments[commentIndex].replies) {
+      console.log('Comment or replies not found');
+      return;
+    }
+
+    const comment = this.comments[commentIndex];
+    const replyIndex = comment.replies.findIndex(r => r.id === replyId);
+    if (replyIndex === -1) {
+      console.log('Reply not found');
+      return;
+    }
+
+    const reply = comment.replies[replyIndex];
+    console.log('Current reply likes:', reply.likes, 'likedBy:', reply.likedBy);
+
+    // Initialize arrays if undefined
+    if (!reply.likedBy) reply.likedBy = [];
+    if (!reply.dislikedBy) reply.dislikedBy = [];
+
+    // Remove from dislike if exists
+    const dislikeIndex = reply.dislikedBy.indexOf(this.currentUsername);
+    if (dislikeIndex > -1) {
+      reply.dislikedBy.splice(dislikeIndex, 1);
+      reply.dislikes = Math.max(0, (reply.dislikes || 0) - 1);
+    }
+
+    // Toggle like
+    const likeIndex = reply.likedBy.indexOf(this.currentUsername);
+    if (likeIndex > -1) {
+      // Remove like (撤销点赞)
+      reply.likedBy.splice(likeIndex, 1);
+      reply.likes = Math.max(0, (reply.likes || 0) - 1);
+      console.log('Removed reply like, new likes:', reply.likes);
+    } else {
+      // Add like (点赞)
+      reply.likedBy.push(this.currentUsername);
+      reply.likes = (reply.likes || 0) + 1;
+      console.log('Added reply like, new likes:', reply.likes);
+    }
+
+    // Force UI update
+    this.refreshCounter++;
+
+    console.log('UI updated, new reply likes:', this.comments[commentIndex].replies[replyIndex].likes, 'refreshCounter:', this.refreshCounter);
+
+    // Save to database in background
+    await CommentManager.toggleReplyLike(commentId, replyId, this.currentUsername);
+  }
+
+  async handleDislikeReply(commentId: string, replyId: string): Promise<void> {
+    console.log('handleDislikeReply called for comment:', commentId, 'reply:', replyId);
+
+    // Find the comment index
+    const commentIndex = this.comments.findIndex(c => c.id === commentId);
+    if (commentIndex === -1 || !this.comments[commentIndex].replies) {
+      console.log('Comment or replies not found');
+      return;
+    }
+
+    const comment = this.comments[commentIndex];
+    const replyIndex = comment.replies.findIndex(r => r.id === replyId);
+    if (replyIndex === -1) {
+      console.log('Reply not found');
+      return;
+    }
+
+    const reply = comment.replies[replyIndex];
+    console.log('Current reply dislikes:', reply.dislikes, 'dislikedBy:', reply.dislikedBy);
+
+    // Initialize arrays if undefined
+    if (!reply.likedBy) reply.likedBy = [];
+    if (!reply.dislikedBy) reply.dislikedBy = [];
+
+    // Remove from like if exists
+    const likeIndex = reply.likedBy.indexOf(this.currentUsername);
+    if (likeIndex > -1) {
+      reply.likedBy.splice(likeIndex, 1);
+      reply.likes = Math.max(0, (reply.likes || 0) - 1);
+    }
+
+    // Toggle dislike
+    const dislikeIndex = reply.dislikedBy.indexOf(this.currentUsername);
+    if (dislikeIndex > -1) {
+      // Remove dislike (撤销点踩)
+      reply.dislikedBy.splice(dislikeIndex, 1);
+      reply.dislikes = Math.max(0, (reply.dislikes || 0) - 1);
+      console.log('Removed reply dislike, new dislikes:', reply.dislikes);
+    } else {
+      // Add dislike (点踩)
+      reply.dislikedBy.push(this.currentUsername);
+      reply.dislikes = (reply.dislikes || 0) + 1;
+      console.log('Added reply dislike, new dislikes:', reply.dislikes);
+    }
+
+    // Force UI update
+    this.refreshCounter++;
+
+    console.log('UI updated, new reply dislikes:', this.comments[commentIndex].replies[replyIndex].dislikes, 'refreshCounter:', this.refreshCounter);
+
+    // Save to database in background
+    await CommentManager.toggleReplyDislike(commentId, replyId, this.currentUsername);
+  }
+
+  handleReplyToReply(commentId: string, replyUsername: string): void {
+    this.replyingToCommentId = commentId;
+    this.replyingToUsername = replyUsername;
+    this.showReplyInput = true;
+    this.replyInput = '';
   }
 
   formatTimestamp(timestamp: number): string {
@@ -367,84 +740,362 @@ struct ProductDetailPage {
               .alignItems(HorizontalAlign.Start)
               .backgroundColor(Color.White)
   
-              // Comments Section
+              // Comments Section - Taobao Style
               Column() {
+                // Header
                 Row() {
                   Text('商品评论')
                     .fontSize(18)
                     .fontWeight(FontWeight.Bold)
+                    .fontColor('#333333')
                   Text(`(${this.comments.length})`)
                     .fontSize(16)
-                    .fontColor(Color.Gray)
+                    .fontColor('#999999')
                     .margin({ left: 8 })
                 }
                 .width(Const.FULL_WIDTH)
-                .padding(16)
-  
+                .padding({ left: 16, right: 16, top: 16, bottom: 12 })
+                .backgroundColor(Color.White)
+
+                // Comment Input Box
+                Row() {
+                  Image(this.currentUserAvatar || $r('app.media.icon'))
+                    .width(36)
+                    .height(36)
+                    .borderRadius(18)
+                    .margin({ right: 8 })
+
+                  TextInput({
+                    placeholder: '说点什么吧...',
+                    text: this.commentInput
+                  })
+                    .layoutWeight(1)
+                    .height(40)
+                    .backgroundColor('#F5F5F5')
+                    .borderRadius(20)
+                    .padding({ left: 16, right: 16 })
+                    .onChange((value: string) => {
+                      this.commentInput = value;
+                    })
+
+                  Button('发送')
+                    .fontSize(14)
+                    .height(40)
+                    .backgroundColor($r('app.color.focus_color'))
+                    .margin({ left: 8 })
+                    .onClick(() => {
+                      this.handleAddComment();
+                    })
+                }
+                .width('100%')
+                .padding({ left: 16, right: 16, top: 8, bottom: 12 })
+                .backgroundColor(Color.White)
+                .border({ width: { bottom: 0.5 }, color: '#E8E8E8' })
+
                 // Comment List
                 if (this.comments.length > 0) {
                   ForEach(this.comments, (comment: IComment) => {
                     Column() {
+                      // Main Comment
                       Row() {
-                        Text(comment.username)
-                          .fontSize(14)
-                          .fontWeight(FontWeight.Bold)
-                          .fontColor('#007DFF')
-                          .onClick(() => {
-                            // Navigate to chat page when clicking username
-                            if (comment.username !== this.currentUsername) {
-                              router.pushUrl({
-                                url: 'pages/ChatPage',
-                                params: {
-                                  otherUsername: comment.username
-                                }
-                              });
+                        // Avatar
+                        Image(comment.avatar || $r('app.media.icon'))
+                          .width(40)
+                          .height(40)
+                          .borderRadius(20)
+                          .margin({ right: 12 })
+
+                        // Comment Content
+                        Column() {
+                          // Username and Time
+                          Row() {
+                            Text(comment.username)
+                              .fontSize(14)
+                              .fontWeight(FontWeight.Medium)
+                              .fontColor('#333333')
+                            Blank()
+                            Text(this.formatTimestamp(comment.timestamp))
+                              .fontSize(12)
+                              .fontColor('#999999')
+                          }
+                          .width('100%')
+                          .margin({ bottom: 6 })
+
+                          // Comment Text
+                          Text(comment.content)
+                            .fontSize(14)
+                            .fontColor('#666666')
+                            .lineHeight(20)
+                            .width('100%')
+                            .margin({ bottom: 10 })
+
+                          // Action Bar (Like, Dislike, Reply, Delete)
+                          Row() {
+                            // Like Button
+                            Row({ space: 4 }) {
+                              Text(comment.likedBy && comment.likedBy.includes(this.currentUsername) ? '👍' : '👍🏻')
+                                .fontSize(14)
+                              Text(comment.likes > 0 ? `${comment.likes}` : '赞')
+                                .fontSize(12)
+                                .fontColor(comment.likedBy && comment.likedBy.includes(this.currentUsername) ? '#FF6B00' : '#999999')
                             }
-                          })
-                        Blank()
-                        Text(this.formatTimestamp(comment.timestamp))
-                          .fontSize(12)
-                          .fontColor(Color.Gray)
-  
-                        // Delete button - only show for current user's comments
-                        if (comment.username === this.currentUsername) {
-                          Text('删除')
-                            .fontSize(12)
-                            .fontColor('#FF6B6B')
-                            .margin({ left: 12 })
                             .padding({ left: 8, right: 8, top: 4, bottom: 4 })
-                            .border({ width: 1, color: '#FF6B6B', radius: 4 })
+                            .borderRadius(12)
+                            .backgroundColor('#F5F5F5')
                             .onClick(() => {
-                              this.handleDeleteComment(comment.id);
+                              this.handleLikeComment(comment.id);
                             })
+
+                            // Dislike Button
+                            Row({ space: 4 }) {
+                              Text(comment.dislikedBy && comment.dislikedBy.includes(this.currentUsername) ? '👎' : '👎🏻')
+                                .fontSize(14)
+                              if (comment.dislikes > 0) {
+                                Text(`${comment.dislikes}`)
+                                  .fontSize(12)
+                                  .fontColor('#999999')
+                              }
+                            }
+                            .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+                            .borderRadius(12)
+                            .backgroundColor('#F5F5F5')
+                            .margin({ left: 8 })
+                            .onClick(() => {
+                              this.handleDislikeComment(comment.id);
+                            })
+
+                            // Reply Button
+                            Text('回复')
+                              .fontSize(12)
+                              .fontColor('#999999')
+                              .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+                              .borderRadius(12)
+                              .backgroundColor('#F5F5F5')
+                              .margin({ left: 8 })
+                              .onClick(() => {
+                                this.handleReplyToComment(comment.id, comment.username);
+                              })
+
+                            Blank()
+
+                            // Delete Button (only for own comments)
+                            if (comment.username === this.currentUsername) {
+                              Text('删除')
+                                .fontSize(12)
+                                .fontColor('#FF6B6B')
+                                .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+                                .borderRadius(12)
+                                .backgroundColor('#FFF0F0')
+                                .onClick(() => {
+                                  this.handleDeleteComment(comment.id);
+                                })
+                            }
+                          }
+                          .width('100%')
                         }
+                        .layoutWeight(1)
                       }
-                      .width(Const.FULL_WIDTH)
-                      .margin({ bottom: 8 })
-  
-                      Text(comment.content)
-                        .fontSize(14)
-                        .fontColor('#666666')
-                        .width(Const.FULL_WIDTH)
+                      .width('100%')
+                      .alignItems(VerticalAlign.Top)
+
+                      // Replies (楼中楼)
+                      if (comment.replies && comment.replies.length > 0) {
+                        Column() {
+                          ForEach(comment.replies, (reply: IReply) => {
+                            Row() {
+                              // Reply Avatar
+                              Image(reply.avatar || $r('app.media.icon'))
+                                .width(28)
+                                .height(28)
+                                .borderRadius(14)
+                                .margin({ right: 8 })
+
+                              Column() {
+                                // Reply Header
+                                Row() {
+                                  Text(reply.username)
+                                    .fontSize(13)
+                                    .fontWeight(FontWeight.Medium)
+                                    .fontColor('#333333')
+                                  if (reply.replyToUsername) {
+                                    Text(' 回复 ')
+                                      .fontSize(12)
+                                      .fontColor('#999999')
+                                    Text(reply.replyToUsername)
+                                      .fontSize(13)
+                                      .fontWeight(FontWeight.Medium)
+                                      .fontColor('#333333')
+                                  }
+                                  Blank()
+                                  Text(this.formatTimestamp(reply.timestamp))
+                                    .fontSize(11)
+                                    .fontColor('#999999')
+                                }
+                                .width('100%')
+                                .margin({ bottom: 4 })
+
+                                // Reply Content
+                                Text(reply.content)
+                                  .fontSize(13)
+                                  .fontColor('#666666')
+                                  .lineHeight(18)
+                                  .width('100%')
+                                  .margin({ bottom: 8 })
+
+                                // Reply Action Bar (Like, Dislike, Reply, Delete)
+                                Row() {
+                                  // Like Button
+                                  Row({ space: 4 }) {
+                                    Text(reply.likedBy && reply.likedBy.includes(this.currentUsername) ? '👍' : '👍🏻')
+                                      .fontSize(12)
+                                    Text(reply.likes > 0 ? `${reply.likes}` : '赞')
+                                      .fontSize(11)
+                                      .fontColor(reply.likedBy && reply.likedBy.includes(this.currentUsername) ? '#FF6B00' : '#999999')
+                                  }
+                                  .padding({ left: 6, right: 6, top: 3, bottom: 3 })
+                                  .borderRadius(10)
+                                  .backgroundColor('#F5F5F5')
+                                  .onClick(() => {
+                                    this.handleLikeReply(comment.id, reply.id);
+                                  })
+
+                                  // Dislike Button
+                                  Row({ space: 4 }) {
+                                    Text(reply.dislikedBy && reply.dislikedBy.includes(this.currentUsername) ? '👎' : '👎🏻')
+                                      .fontSize(12)
+                                    if (reply.dislikes > 0) {
+                                      Text(`${reply.dislikes}`)
+                                        .fontSize(11)
+                                        .fontColor('#999999')
+                                    }
+                                  }
+                                  .padding({ left: 6, right: 6, top: 3, bottom: 3 })
+                                  .borderRadius(10)
+                                  .backgroundColor('#F5F5F5')
+                                  .margin({ left: 6 })
+                                  .onClick(() => {
+                                    this.handleDislikeReply(comment.id, reply.id);
+                                  })
+
+                                  // Reply to Reply Button
+                                  Text('回复')
+                                    .fontSize(11)
+                                    .fontColor('#999999')
+                                    .padding({ left: 6, right: 6, top: 3, bottom: 3 })
+                                    .borderRadius(10)
+                                    .backgroundColor('#F5F5F5')
+                                    .margin({ left: 6 })
+                                    .onClick(() => {
+                                      this.handleReplyToReply(comment.id, reply.username);
+                                    })
+
+                                  Blank()
+
+                                  // Delete Reply Button
+                                  if (reply.username === this.currentUsername) {
+                                    Text('删除')
+                                      .fontSize(11)
+                                      .fontColor('#FF6B6B')
+                                      .padding({ left: 6, right: 6, top: 3, bottom: 3 })
+                                      .borderRadius(10)
+                                      .backgroundColor('#FFF0F0')
+                                      .onClick(() => {
+                                        this.handleDeleteReply(comment.id, reply.id);
+                                      })
+                                  }
+                                }
+                                .width('100%')
+                              }
+                              .layoutWeight(1)
+                            }
+                            .width('100%')
+                            .padding({ top: 8, bottom: 8 })
+                            .alignItems(VerticalAlign.Top)
+                          }, (reply: IReply) => reply.id + '_' + this.refreshCounter)
+                        }
+                        .width('100%')
+                        .padding({ left: 52, top: 8, bottom: 8 })
+                        .backgroundColor('#F8F8F8')
+                        .borderRadius(8)
+                        .margin({ top: 8 })
+                      }
+
+                      // Reply Input (show when replying to this comment)
+                      if (this.showReplyInput && this.replyingToCommentId === comment.id) {
+                        Column() {
+                          Row() {
+                            Text(`回复 ${this.replyingToUsername}`)
+                              .fontSize(13)
+                              .fontColor('#666666')
+                            Blank()
+                            Text('取消')
+                              .fontSize(13)
+                              .fontColor('#FF6B00')
+                              .onClick(() => {
+                                this.handleCancelReply();
+                              })
+                          }
+                          .width('100%')
+                          .padding({ left: 12, right: 12, top: 8, bottom: 8 })
+                          .backgroundColor('#FFF8F0')
+
+                          Row() {
+                            Image(this.currentUserAvatar || $r('app.media.icon'))
+                              .width(32)
+                              .height(32)
+                              .borderRadius(16)
+                              .margin({ right: 8 })
+
+                            TextInput({
+                              placeholder: '说点什么...',
+                              text: this.replyInput
+                            })
+                              .layoutWeight(1)
+                              .height(36)
+                              .backgroundColor('#F5F5F5')
+                              .borderRadius(18)
+                              .padding({ left: 12, right: 12 })
+                              .onChange((value: string) => {
+                                this.replyInput = value;
+                              })
+
+                            Button('回复')
+                              .fontSize(13)
+                              .height(36)
+                              .backgroundColor($r('app.color.focus_color'))
+                              .margin({ left: 8 })
+                              .onClick(() => {
+                                this.handleSendReply();
+                              })
+                          }
+                          .width('100%')
+                          .padding(12)
+                        }
+                        .width('100%')
+                        .backgroundColor('#FFFBF5')
+                        .margin({ top: 8 })
+                        .borderRadius(8)
+                      }
                     }
-                    .width(Const.FULL_WIDTH)
+                    .width('100%')
                     .padding(16)
                     .backgroundColor(Color.White)
-                    .borderRadius(8)
-                    .margin({ bottom: 12, left: 16, right: 16 })
-                  }, (comment: IComment) => comment.id)
+                    .border({ width: { bottom: 0.5 }, color: '#E8E8E8' })
+                  }, (comment: IComment) => comment.id + '_' + this.refreshCounter)
                 } else {
-                  Text('暂无评论，快来抢沙发吧~')
-                    .fontSize(14)
-                    .fontColor(Color.Gray)
-                    .width(Const.FULL_WIDTH)
-                    .textAlign(TextAlign.Center)
-                    .padding(32)
+                  Column() {
+                    Text('暂无评论，快来抢沙发吧~')
+                      .fontSize(14)
+                      .fontColor('#999999')
+                      .margin({ top: 40, bottom: 40 })
+                  }
+                  .width('100%')
+                  .backgroundColor(Color.White)
                 }
               }
               .width(Const.FULL_WIDTH)
-              .margin({ top: 16 })
-              .backgroundColor('#F1F3F5')
+              .margin({ top: 12 })
+              .backgroundColor(Color.White)
             }
             .width(Const.FULL_WIDTH)
             // Add padding bottom to avoid hiding behind bottom bar and floating button
@@ -452,32 +1103,6 @@ struct ProductDetailPage {
           }
           .layoutWeight(1)
           .scrollBar(BarState.Auto)
-  
-          // Comment Input
-          Row() {
-            TextInput({ placeholder: '说点什么吧...', text: this.commentInput })
-              .layoutWeight(1)
-              .height(40)
-              .backgroundColor(Color.White)
-              .borderRadius(20)
-              .padding({ left: 16, right: 16 })
-              .onChange((value: string) => {
-                this.commentInput = value;
-              })
-  
-            Button('发送')
-              .fontSize(14)
-              .height(40)
-              .backgroundColor($r('app.color.focus_color'))
-              .margin({ left: 12 })
-              .onClick(() => {
-                this.handleAddComment();
-              })
-          }
-          .width(Const.FULL_WIDTH)
-          .padding(12)
-          .backgroundColor(Color.White)
-          .shadow({ radius: 8, color: '#10000000', offsetY: -2 })
         } else {
           Text('No Product Data')
             .fontSize(20)

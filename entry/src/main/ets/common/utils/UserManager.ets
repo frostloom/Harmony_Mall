@@ -25,6 +25,12 @@ export interface CurrentUser {
   email?: string;
   phone?: string;
   avatar?: string;
+  nickname?: string;
+  gender?: string;
+  birthday?: string;
+  location?: string;
+  memberLevel?: number;
+  points?: number;
 }
 
 /**
@@ -143,7 +149,14 @@ export class UserManager {
       const currentUser: CurrentUser = {
         username: user.username,
         email: user.email,
-        phone: user.phone
+        phone: user.phone,
+        avatar: user.avatar,
+        nickname: user.nickname,
+        gender: user.gender,
+        birthday: user.birthday,
+        location: user.location,
+        memberLevel: user.memberLevel || 1,
+        points: user.points || 0
       };
       await UserManager.dataPreferences.put(UserManager.KEY_CURRENT_USER, JSON.stringify(currentUser));
       await UserManager.dataPreferences.flush();
@@ -253,6 +266,24 @@ export class UserManager {
       if (updates.avatar !== undefined) {
         users[userIndex].avatar = updates.avatar;
       }
+      if (updates.nickname !== undefined) {
+        users[userIndex].nickname = updates.nickname;
+      }
+      if (updates.gender !== undefined) {
+        users[userIndex].gender = updates.gender;
+      }
+      if (updates.birthday !== undefined) {
+        users[userIndex].birthday = updates.birthday;
+      }
+      if (updates.location !== undefined) {
+        users[userIndex].location = updates.location;
+      }
+      if (updates.memberLevel !== undefined) {
+        users[userIndex].memberLevel = updates.memberLevel;
+      }
+      if (updates.points !== undefined) {
+        users[userIndex].points = updates.points;
+      }
 
       // Save updated users
       await UserManager.dataPreferences.put(UserManager.KEY_USERS, JSON.stringify(users));
@@ -263,7 +294,13 @@ export class UserManager {
         username: users[userIndex].username,
         email: users[userIndex].email,
         phone: users[userIndex].phone,
-        avatar: users[userIndex].avatar
+        avatar: users[userIndex].avatar,
+        nickname: users[userIndex].nickname,
+        gender: users[userIndex].gender,
+        birthday: users[userIndex].birthday,
+        location: users[userIndex].location,
+        memberLevel: users[userIndex].memberLevel,
+        points: users[userIndex].points
       };
       await UserManager.dataPreferences.put(UserManager.KEY_CURRENT_USER, JSON.stringify(updatedCurrentUser));
       await UserManager.dataPreferences.flush();

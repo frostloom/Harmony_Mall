@@ -41,6 +41,36 @@ export interface IUser {
    * User avatar (optional).
    */
   avatar?: string;
+
+  /**
+   * User nickname (optional).
+   */
+  nickname?: string;
+
+  /**
+   * User gender (optional): '男', '女', '保密'
+   */
+  gender?: string;
+
+  /**
+   * User birthday (optional).
+   */
+  birthday?: string;
+
+  /**
+   * User location/address (optional).
+   */
+  location?: string;
+
+  /**
+   * User member level (optional).
+   */
+  memberLevel?: number;
+
+  /**
+   * User points (optional).
+   */
+  points?: number;
 }
 
 /**
@@ -52,6 +82,12 @@ export default class User implements IUser {
   email?: string;
   phone?: string;
   avatar?: string;
+  nickname?: string;
+  gender?: string;
+  birthday?: string;
+  location?: string;
+  memberLevel?: number;
+  points?: number;
 
   constructor(props: IUser) {
     this.username = props.username;
@@ -59,6 +95,12 @@ export default class User implements IUser {
     this.email = props.email;
     this.phone = props.phone;
     this.avatar = props.avatar;
+    this.nickname = props.nickname;
+    this.gender = props.gender;
+    this.birthday = props.birthday;
+    this.location = props.location;
+    this.memberLevel = props.memberLevel || 1;
+    this.points = props.points || 0;
   }
 }
 

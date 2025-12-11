@@ -28,6 +28,16 @@ export struct ProfileView {
   @State userAvatar: string = '';
   @State email: string = '';
   @State phone: string = '';
+  @State nickname: string = '';
+  @State gender: string = '';
+  @State birthday: string = '';
+  @State location: string = '';
+  @State memberLevel: number = 1;
+  @State points: number = 0;
+  @State favoriteCount: number = 0;
+  @State followCount: number = 0;
+  @State historyCount: number = 0;
+  @State couponCount: number = 0;
   @State showUsernameDialog: boolean = false;
   @State newUsername: string = '';
   @State showEmailDialog: boolean = false;
@@ -35,6 +45,13 @@ export struct ProfileView {
   @State showPhoneDialog: boolean = false;
   @State newPhone: string = '';
   @State showAvatarDialog: boolean = false;
+  @State showNicknameDialog: boolean = false;
+  @State newNickname: string = '';
+  @State showGenderDialog: boolean = false;
+  @State showBirthdayDialog: boolean = false;
+  @State newBirthday: string = '';
+  @State showLocationDialog: boolean = false;
+  @State newLocation: string = '';
 
   async aboutToAppear(): Promise<void> {
     await this.loadUserData();
@@ -47,6 +64,19 @@ export struct ProfileView {
       this.email = user.email || '未设置';
       this.phone = user.phone || '未设置';
       this.userAvatar = user.avatar || '';
+      this.nickname = user.nickname || '未设置';
+      this.gender = user.gender || '未设置';
+      this.birthday = user.birthday || '未设置';
+      this.location = user.location || '未设置';
+      this.memberLevel = user.memberLevel || 1;
+      this.points = user.points || 0;
+
+      // Load statistics (currently set to 0, can be loaded from database in the future)
+      this.favoriteCount = 0; // TODO: Load from favorites database
+      this.followCount = 0; // TODO: Load from follows database
+      this.historyCount = 0; // TODO: Load from history database
+      this.couponCount = 0; // TODO: Load from coupons database
+
       console.log('ProfilePage: User data loaded:', user.username, user.email, user.phone);
     }
   }
@@ -69,45 +99,148 @@ export struct ProfileView {
 
       Scroll() {
         Column() {
-          // User Avatar Section
+          // User Header Section with gradient background
           Column() {
-            if (this.userAvatar) {
-              Image(this.userAvatar)
-                .width(80)
-                .height(80)
-                .borderRadius(40)
-                .objectFit(ImageFit.Cover)
-            } else {
-              Image($r('app.media.icon'))
-                .width(80)
-                .height(80)
-                .borderRadius(40)
-            }
-
-            Text(this.currentUsername)
-              .fontSize(20)
-              .fontWeight(FontWeight.Bold)
-              .margin({ top: 12 })
-
-            Button('更换头像')
-              .fontSize(14)
-              .height(32)
-              .backgroundColor($r('app.color.focus_color'))
-              .margin({ top: 12 })
+            Row() {
+              // Avatar
+              Stack() {
+                if (this.userAvatar) {
+                  Image(this.userAvatar)
+                    .width(70)
+                    .height(70)
+                    .borderRadius(35)
+                    .objectFit(ImageFit.Cover)
+                    .border({ width: 2, color: Color.White })
+                } else {
+                  Image($r('app.media.icon'))
+                    .width(70)
+                    .height(70)
+                    .borderRadius(35)
+                    .border({ width: 2, color: Color.White })
+                }
+              }
               .onClick(() => {
                 this.handleChangeAvatar();
               })
+
+              // User Info
+              Column() {
+                Text(this.nickname !== '未设置' ? this.nickname : this.currentUsername)
+                  .fontSize(22)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor(Color.White)
+
+                // Show username if nickname is set
+                if (this.nickname !== '未设置' && this.nickname !== this.currentUsername) {
+                  Text(`@${this.currentUsername}`)
+                    .fontSize(13)
+                    .fontColor('rgba(255, 255, 255, 0.8)')
+                    .margin({ top: 4 })
+                }
+
+                Row() {
+                  Text(`会员等级: LV${this.memberLevel}`)
+                    .fontSize(13)
+                    .fontColor('#FFD700')
+                    .backgroundColor('rgba(255, 215, 0, 0.2)')
+                    .padding({ left: 8, right: 8, top: 3, bottom: 3 })
+                    .borderRadius(10)
+
+                  Text(`积分: ${this.points}`)
+                    .fontSize(13)
+                    .fontColor('#FFD700')
+                    .backgroundColor('rgba(255, 215, 0, 0.2)')
+                    .padding({ left: 8, right: 8, top: 3, bottom: 3 })
+                    .borderRadius(10)
+                    .margin({ left: 8 })
+                }
+                .margin({ top: 8 })
+              }
+              .alignItems(HorizontalAlign.Start)
+              .margin({ left: 16 })
+              .layoutWeight(1)
+            }
+            .width(Const.FULL_WIDTH)
+            .padding({ left: 20, right: 20, top: 20, bottom: 20 })
           }
           .width(Const.FULL_WIDTH)
-          .padding(24)
-          .backgroundColor(Color.White)
+          .linearGradient({
+            angle: 135,
+            colors: [[$r('app.color.focus_color'), 0.0], ['#FF6B9D', 1.0]]
+          })
           .margin({ bottom: 12 })
 
-          // Profile Info Section
+          // Quick Stats Section
+          Row() {
+            this.StatItem('收藏', `${this.favoriteCount}`, () => {
+              this.handleViewFavorites();
+            })
+            Divider().vertical(true).height(30).color('#E0E0E0')
+            this.StatItem('关注', `${this.followCount}`, () => {
+              promptAction.showToast({ message: '关注功能开发中' });
+            })
+            Divider().vertical(true).height(30).color('#E0E0E0')
+            this.StatItem('足迹', `${this.historyCount}`, () => {
+              this.handleViewHistory();
+            })
+            Divider().vertical(true).height(30).color('#E0E0E0')
+            this.StatItem('优惠券', `${this.couponCount}`, () => {
+              promptAction.showToast({ message: '优惠券功能开发中' });
+            })
+          }
+          .width(Const.FULL_WIDTH)
+          .height(70)
+          .backgroundColor(Color.White)
+          .justifyContent(FlexAlign.SpaceAround)
+          .margin({ bottom: 12 })
+
+          // Personal Information Section
           Column() {
+            Row() {
+              Text('个人资料')
+                .fontSize(16)
+                .fontWeight(FontWeight.Bold)
+                .fontColor('#333333')
+            }
+            .width(Const.FULL_WIDTH)
+            .padding({ left: 16, right: 16, top: 12, bottom: 12 })
+            .backgroundColor('#F8F8F8')
+
+            this.ProfileItem('昵称', this.nickname, () => {
+              this.handleChangeNickname();
+            })
+
             this.ProfileItem('用户名', this.currentUsername, () => {
               this.handleChangeUsername();
             })
+
+            this.ProfileItem('性别', this.gender, () => {
+              this.handleChangeGender();
+            })
+
+            this.ProfileItem('生日', this.birthday, () => {
+              this.handleChangeBirthday();
+            })
+
+            this.ProfileItem('所在地', this.location, () => {
+              this.handleChangeLocation();
+            })
+          }
+          .width(Const.FULL_WIDTH)
+          .backgroundColor(Color.White)
+          .margin({ bottom: 12 })
+
+          // Contact Information Section
+          Column() {
+            Row() {
+              Text('联系方式')
+                .fontSize(16)
+                .fontWeight(FontWeight.Bold)
+                .fontColor('#333333')
+            }
+            .width(Const.FULL_WIDTH)
+            .padding({ left: 16, right: 16, top: 12, bottom: 12 })
+            .backgroundColor('#F8F8F8')
 
             this.ProfileItem('邮箱', this.email, () => {
               this.handleChangeEmail();
@@ -121,14 +254,56 @@ export struct ProfileView {
           .backgroundColor(Color.White)
           .margin({ bottom: 12 })
 
-          // Records Section
+          // Account Security Section
           Column() {
+            Row() {
+              Text('账号安全')
+                .fontSize(16)
+                .fontWeight(FontWeight.Bold)
+                .fontColor('#333333')
+            }
+            .width(Const.FULL_WIDTH)
+            .padding({ left: 16, right: 16, top: 12, bottom: 12 })
+            .backgroundColor('#F8F8F8')
+
+            this.RecordItem('修改密码', () => {
+              promptAction.showToast({ message: '修改密码功能开发中' });
+            })
+
+            this.RecordItem('账号绑定', () => {
+              promptAction.showToast({ message: '账号绑定功能开发中' });
+            })
+          }
+          .width(Const.FULL_WIDTH)
+          .backgroundColor(Color.White)
+          .margin({ bottom: 12 })
+
+          // My Services Section
+          Column() {
+            Row() {
+              Text('我的服务')
+                .fontSize(16)
+                .fontWeight(FontWeight.Bold)
+                .fontColor('#333333')
+            }
+            .width(Const.FULL_WIDTH)
+            .padding({ left: 16, right: 16, top: 12, bottom: 12 })
+            .backgroundColor('#F8F8F8')
+
             this.RecordItem('浏览记录', () => {
               this.handleViewHistory();
             })
 
             this.RecordItem('收藏记录', () => {
               this.handleViewFavorites();
+            })
+
+            this.RecordItem('客服中心', () => {
+              promptAction.showToast({ message: '客服中心功能开发中' });
+            })
+
+            this.RecordItem('设置', () => {
+              promptAction.showToast({ message: '设置功能开发中' });
             })
           }
           .width(Const.FULL_WIDTH)
@@ -164,6 +339,18 @@ export struct ProfileView {
       }
       if (this.showAvatarDialog) {
         this.AvatarDialog()
+      }
+      if (this.showNicknameDialog) {
+        this.NicknameDialog()
+      }
+      if (this.showGenderDialog) {
+        this.GenderDialog()
+      }
+      if (this.showBirthdayDialog) {
+        this.BirthdayDialog()
+      }
+      if (this.showLocationDialog) {
+        this.LocationDialog()
       }
     }
     .width(Const.FULL_WIDTH)
@@ -268,43 +455,88 @@ export struct ProfileView {
   }
 
   @Builder
+  StatItem(label: string, value: string, onClick: () => void) {
+    Column() {
+      Text(value)
+        .fontSize(18)
+        .fontWeight(FontWeight.Bold)
+        .fontColor('#333333')
+      Text(label)
+        .fontSize(13)
+        .fontColor('#999999')
+        .margin({ top: 4 })
+    }
+    .layoutWeight(1)
+    .padding({ top: 12, bottom: 12 })
+    .onClick(onClick)
+  }
+
+  @Builder
   ProfileItem(label: string, value: string, onClick: () => void) {
     Row() {
       Text(label)
-        .fontSize(16)
+        .fontSize(15)
         .fontColor('#333333')
+        .fontWeight(FontWeight.Medium)
       Blank()
-      Text(value)
-        .fontSize(16)
-        .fontColor('#666666')
-      Image($r('app.media.ic_more'))
-        .width(16)
-        .height(16)
-        .margin({ left: 8 })
-        .rotate({ angle: 180 })
+      Row() {
+        Text(value)
+          .fontSize(15)
+          .fontColor(value === '未设置' ? '#BBBBBB' : '#333333')
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .layoutWeight(1)
+          .textAlign(TextAlign.End)
+        Image($r('app.media.ic_more'))
+          .width(16)
+          .height(16)
+          .margin({ left: 8 })
+          .rotate({ angle: 180 })
+          .fillColor('#CCCCCC')
+      }
+      .layoutWeight(1)
+      .justifyContent(FlexAlign.End)
     }
     .width(Const.FULL_WIDTH)
-    .padding(16)
+    .padding({ left: 16, right: 16, top: 14, bottom: 14 })
     .onClick(onClick)
-    .border({ width: { bottom: 1 }, color: '#F0F0F0' })
+    .border({ width: { bottom: 0.5 }, color: '#E8E8E8' })
+    .stateStyles({
+      pressed: {
+        .backgroundColor('#F5F5F5')
+      },
+      normal: {
+        .backgroundColor(Color.White)
+      }
+    })
   }
 
   @Builder
   RecordItem(label: string, onClick: () => void) {
     Row() {
       Text(label)
-        .fontSize(16)
+        .fontSize(15)
         .fontColor('#333333')
+        .fontWeight(FontWeight.Medium)
       Blank()
       Image($r('app.media.ic_more'))
         .width(16)
         .height(16)
         .rotate({ angle: 180 })
+        .fillColor('#CCCCCC')
     }
     .width(Const.FULL_WIDTH)
-    .padding(16)
+    .padding({ left: 16, right: 16, top: 14, bottom: 14 })
     .onClick(onClick)
-    .border({ width: { bottom: 1 }, color: '#F0F0F0' })
+    .border({ width: { bottom: 0.5 }, color: '#E8E8E8' })
+    .stateStyles({
+      pressed: {
+        .backgroundColor('#F5F5F5')
+      },
+      normal: {
+        .backgroundColor(Color.White)
+      }
+    })
   }
 
   handleChangeAvatar(): void {
@@ -318,13 +550,11 @@ export struct ProfileView {
 
   async confirmChangeUsername(): Promise<void> {
     if (!this.newUsername.trim()) {
-      console.log('Username cannot be empty');
-      this.showUsernameDialog = false;
+      promptAction.showToast({ message: '用户名不能为空' });
       return;
     }
 
     if (this.newUsername === this.currentUsername) {
-      console.log('New username is same as current');
       this.showUsernameDialog = false;
       return;
     }
@@ -334,9 +564,9 @@ export struct ProfileView {
     if (success) {
       this.showUsernameDialog = false;
       await this.loadUserData();
-      console.log('Username updated successfully');
+      promptAction.showToast({ message: '用户名修改成功' });
     } else {
-      console.log('Failed to update username');
+      promptAction.showToast({ message: '用户名修改失败' });
     }
   }
 
@@ -352,7 +582,9 @@ export struct ProfileView {
     if (success) {
       this.showEmailDialog = false;
       await this.loadUserData();
-      console.log('Email updated successfully');
+      promptAction.showToast({ message: '邮箱修改成功' });
+    } else {
+      promptAction.showToast({ message: '邮箱修改失败' });
     }
   }
 
@@ -368,7 +600,79 @@ export struct ProfileView {
     if (success) {
       this.showPhoneDialog = false;
       await this.loadUserData();
-      console.log('Phone updated successfully');
+      promptAction.showToast({ message: '手机号修改成功' });
+    } else {
+      promptAction.showToast({ message: '手机号修改失败' });
+    }
+  }
+
+  handleChangeNickname(): void {
+    this.newNickname = this.nickname === '未设置' ? '' : this.nickname;
+    this.showNicknameDialog = true;
+  }
+
+  async confirmChangeNickname(): Promise<void> {
+    const nicknameValue = this.newNickname.trim() === '' ? undefined : this.newNickname.trim();
+    const success = await UserManager.updateUserProfile({ nickname: nicknameValue });
+
+    if (success) {
+      this.showNicknameDialog = false;
+      await this.loadUserData();
+      promptAction.showToast({ message: '昵称修改成功' });
+    } else {
+      promptAction.showToast({ message: '昵称修改失败' });
+    }
+  }
+
+  handleChangeGender(): void {
+    this.showGenderDialog = true;
+  }
+
+  async confirmChangeGender(gender: string): Promise<void> {
+    const success = await UserManager.updateUserProfile({ gender: gender });
+
+    if (success) {
+      this.showGenderDialog = false;
+      await this.loadUserData();
+      promptAction.showToast({ message: '性别修改成功' });
+    } else {
+      promptAction.showToast({ message: '性别修改失败' });
+    }
+  }
+
+  handleChangeBirthday(): void {
+    this.newBirthday = this.birthday === '未设置' ? '' : this.birthday;
+    this.showBirthdayDialog = true;
+  }
+
+  async confirmChangeBirthday(): Promise<void> {
+    const birthdayValue = this.newBirthday.trim() === '' ? undefined : this.newBirthday.trim();
+    const success = await UserManager.updateUserProfile({ birthday: birthdayValue });
+
+    if (success) {
+      this.showBirthdayDialog = false;
+      await this.loadUserData();
+      promptAction.showToast({ message: '生日修改成功' });
+    } else {
+      promptAction.showToast({ message: '生日修改失败' });
+    }
+  }
+
+  handleChangeLocation(): void {
+    this.newLocation = this.location === '未设置' ? '' : this.location;
+    this.showLocationDialog = true;
+  }
+
+  async confirmChangeLocation(): Promise<void> {
+    const locationValue = this.newLocation.trim() === '' ? undefined : this.newLocation.trim();
+    const success = await UserManager.updateUserProfile({ location: locationValue });
+
+    if (success) {
+      this.showLocationDialog = false;
+      await this.loadUserData();
+      promptAction.showToast({ message: '所在地修改成功' });
+    } else {
+      promptAction.showToast({ message: '所在地修改失败' });
     }
   }
 
@@ -548,7 +852,9 @@ export struct ProfileView {
               if (success) {
                 this.showAvatarDialog = false;
                 await this.loadUserData();
-                console.log('Avatar updated successfully');
+                promptAction.showToast({ message: '头像修改成功' });
+              } else {
+                promptAction.showToast({ message: '头像修改失败' });
               }
             })
         }
@@ -565,6 +871,251 @@ export struct ProfileView {
     .justifyContent(FlexAlign.Center)
     .onClick(() => {
       this.showAvatarDialog = false;
+    })
+  }
+
+  @Builder
+  NicknameDialog() {
+    Column() {
+      Column() {
+        Text('修改昵称')
+          .fontSize(18)
+          .fontWeight(FontWeight.Bold)
+          .margin({ bottom: 20 })
+
+        TextInput({ placeholder: '请输入昵称', text: this.newNickname })
+          .width('100%')
+          .height(48)
+          .fontSize(16)
+          .backgroundColor('#F5F5F5')
+          .borderRadius(8)
+          .padding({ left: 16, right: 16 })
+          .margin({ bottom: 20 })
+          .onChange((value: string) => {
+            this.newNickname = value;
+          })
+
+        Row() {
+          Button('取消')
+            .fontSize(16)
+            .fontColor('#666666')
+            .backgroundColor('#F0F0F0')
+            .layoutWeight(1)
+            .onClick(() => {
+              this.showNicknameDialog = false;
+              this.newNickname = '';
+            })
+
+          Button('确定')
+            .fontSize(16)
+            .fontColor(Color.White)
+            .backgroundColor($r('app.color.focus_color'))
+            .layoutWeight(1)
+            .margin({ left: 12 })
+            .onClick(() => {
+              this.confirmChangeNickname();
+            })
+        }
+        .width('100%')
+      }
+      .width('80%')
+      .padding(24)
+      .backgroundColor(Color.White)
+      .borderRadius(12)
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor('rgba(0, 0, 0, 0.5)')
+    .justifyContent(FlexAlign.Center)
+    .onClick(() => {
+      this.showNicknameDialog = false;
+      this.newNickname = '';
+    })
+  }
+
+  @Builder
+  GenderDialog() {
+    Column() {
+      Column() {
+        Text('选择性别')
+          .fontSize(18)
+          .fontWeight(FontWeight.Bold)
+          .margin({ bottom: 20 })
+
+        Column() {
+          Button('男')
+            .width('100%')
+            .height(48)
+            .fontSize(16)
+            .fontColor('#333333')
+            .backgroundColor('#F5F5F5')
+            .margin({ bottom: 12 })
+            .onClick(() => {
+              this.confirmChangeGender('男');
+            })
+
+          Button('女')
+            .width('100%')
+            .height(48)
+            .fontSize(16)
+            .fontColor('#333333')
+            .backgroundColor('#F5F5F5')
+            .margin({ bottom: 12 })
+            .onClick(() => {
+              this.confirmChangeGender('女');
+            })
+
+          Button('保密')
+            .width('100%')
+            .height(48)
+            .fontSize(16)
+            .fontColor('#333333')
+            .backgroundColor('#F5F5F5')
+            .margin({ bottom: 20 })
+            .onClick(() => {
+              this.confirmChangeGender('保密');
+            })
+        }
+        .width('100%')
+
+        Button('取消')
+          .width('100%')
+          .fontSize(16)
+          .fontColor('#666666')
+          .backgroundColor('#F0F0F0')
+          .onClick(() => {
+            this.showGenderDialog = false;
+          })
+      }
+      .width('80%')
+      .padding(24)
+      .backgroundColor(Color.White)
+      .borderRadius(12)
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor('rgba(0, 0, 0, 0.5)')
+    .justifyContent(FlexAlign.Center)
+    .onClick(() => {
+      this.showGenderDialog = false;
+    })
+  }
+
+  @Builder
+  BirthdayDialog() {
+    Column() {
+      Column() {
+        Text('修改生日')
+          .fontSize(18)
+          .fontWeight(FontWeight.Bold)
+          .margin({ bottom: 20 })
+
+        TextInput({ placeholder: '请输入生日 (例如: 1990-01-01)', text: this.newBirthday })
+          .width('100%')
+          .height(48)
+          .fontSize(16)
+          .backgroundColor('#F5F5F5')
+          .borderRadius(8)
+          .padding({ left: 16, right: 16 })
+          .margin({ bottom: 20 })
+          .onChange((value: string) => {
+            this.newBirthday = value;
+          })
+
+        Row() {
+          Button('取消')
+            .fontSize(16)
+            .fontColor('#666666')
+            .backgroundColor('#F0F0F0')
+            .layoutWeight(1)
+            .onClick(() => {
+              this.showBirthdayDialog = false;
+              this.newBirthday = '';
+            })
+
+          Button('确定')
+            .fontSize(16)
+            .fontColor(Color.White)
+            .backgroundColor($r('app.color.focus_color'))
+            .layoutWeight(1)
+            .margin({ left: 12 })
+            .onClick(() => {
+              this.confirmChangeBirthday();
+            })
+        }
+        .width('100%')
+      }
+      .width('80%')
+      .padding(24)
+      .backgroundColor(Color.White)
+      .borderRadius(12)
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor('rgba(0, 0, 0, 0.5)')
+    .justifyContent(FlexAlign.Center)
+    .onClick(() => {
+      this.showBirthdayDialog = false;
+      this.newBirthday = '';
+    })
+  }
+
+  @Builder
+  LocationDialog() {
+    Column() {
+      Column() {
+        Text('修改所在地')
+          .fontSize(18)
+          .fontWeight(FontWeight.Bold)
+          .margin({ bottom: 20 })
+
+        TextInput({ placeholder: '请输入所在地', text: this.newLocation })
+          .width('100%')
+          .height(48)
+          .fontSize(16)
+          .backgroundColor('#F5F5F5')
+          .borderRadius(8)
+          .padding({ left: 16, right: 16 })
+          .margin({ bottom: 20 })
+          .onChange((value: string) => {
+            this.newLocation = value;
+          })
+
+        Row() {
+          Button('取消')
+            .fontSize(16)
+            .fontColor('#666666')
+            .backgroundColor('#F0F0F0')
+            .layoutWeight(1)
+            .onClick(() => {
+              this.showLocationDialog = false;
+              this.newLocation = '';
+            })
+
+          Button('确定')
+            .fontSize(16)
+            .fontColor(Color.White)
+            .backgroundColor($r('app.color.focus_color'))
+            .layoutWeight(1)
+            .margin({ left: 12 })
+            .onClick(() => {
+              this.confirmChangeLocation();
+            })
+        }
+        .width('100%')
+      }
+      .width('80%')
+      .padding(24)
+      .backgroundColor(Color.White)
+      .borderRadius(12)
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor('rgba(0, 0, 0, 0.5)')
+    .justifyContent(FlexAlign.Center)
+    .onClick(() => {
+      this.showLocationDialog = false;
+      this.newLocation = '';
     })
   }
 }

@@ -14,14 +14,37 @@
  */
 
 /**
- * Comment interface
+ * Reply interface - 楼中楼回复
+ */
+export interface IReply {
+  id: string;
+  commentId: string;
+  username: string;
+  avatar?: string;
+  content: string;
+  timestamp: number;
+  replyToUsername?: string; // 回复给谁
+  likes: number; // 点赞数
+  dislikes: number; // 点踩数
+  likedBy: string[]; // 点赞用户列表
+  dislikedBy: string[]; // 点踩用户列表
+}
+
+/**
+ * Comment interface - 淘宝风格评论
  */
 export interface IComment {
   id: string;
   productId: string;
   username: string;
+  avatar?: string; // 用户头像
   content: string;
   timestamp: number;
+  likes: number; // 点赞数
+  dislikes: number; // 点踩数
+  likedBy: string[]; // 点赞用户列表
+  dislikedBy: string[]; // 点踩用户列表
+  replies: IReply[]; // 回复列表（楼中楼）
 }
 
 /**
@@ -31,14 +54,26 @@ export default class Comment implements IComment {
   id: string;
   productId: string;
   username: string;
+  avatar?: string;
   content: string;
   timestamp: number;
+  likes: number;
+  dislikes: number;
+  likedBy: string[];
+  dislikedBy: string[];
+  replies: IReply[];
 
   constructor(props: IComment) {
     this.id = props.id;
     this.productId = props.productId;
     this.username = props.username;
+    this.avatar = props.avatar;
     this.content = props.content;
     this.timestamp = props.timestamp;
+    this.likes = props.likes || 0;
+    this.dislikes = props.dislikes || 0;
+    this.likedBy = props.likedBy || [];
+    this.dislikedBy = props.dislikedBy || [];
+    this.replies = props.replies || [];
   }
 }

@@ -20,7 +20,6 @@ import Logger from '../common/utils/Logger';
 import { UserManager } from '../common/utils/UserManager';
 import { CommentManager } from '../common/utils/CommentManager';
 import { FavoritesManager } from '../common/utils/FavoritesManager';
-import { MessageManager } from '../common/utils/MessageManager';
 
 /**
  * Lift cycle management of Ability.
@@ -30,11 +29,10 @@ export default class EntryAbility extends UIAbility {
     // Store context globally for pages to use
     globalThis.abilityContext = this.context;
 
-    // Initialize UserManager, CommentManager, FavoritesManager, and MessageManager
+    // Initialize UserManager, CommentManager, and FavoritesManager
     await UserManager.init(this.context);
     await CommentManager.init(this.context);
     await FavoritesManager.init(this.context);
-    await MessageManager.init(this.context);
 
     // Check if user is logged in
     const isLoggedIn = await UserManager.isLoggedIn();
