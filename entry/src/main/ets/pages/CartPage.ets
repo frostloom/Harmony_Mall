@@ -303,7 +303,7 @@ export struct CartView {
               .shadow({ color: 'rgba(0,0,0,0.05)', radius: 10, offsetY: 6 })
             }
             .swipeAction({ end: this.DeleteButton(item) })
-          }, (item: ICartItemData) => item.cartId.toString())
+          }, (item: ICartItemData) => `${item.cartId}_${item.quantity}_${item.isSelected}`)
         }
         .width('100%')
         .layoutWeight(1)
