@@ -5,6 +5,7 @@
 import router from '@ohos.router';
 import { CommonConstants as Const } from '../common/constants/CommonConstants';
 import { UserManager } from '../common/utils/UserManager';
+import { FollowManager } from '../common/utils/FollowManager';
 import promptAction from '@ohos.promptAction';
 import { IUser } from '../viewmodel/User';
 
@@ -43,7 +44,25 @@ export struct UserProfilePage {
 
     // Load user data
     await this.loadUserData();
+    
+    // Load follow data if not own profile
+    if (!this.isOwnProfile) {
+      await this.loadFollowData();
+    }
+    
     this.isLoading = false;
+  }
+
+  async loadFollowData(): Promise<void> {
+    try {
+      // Check if current user is following target user
+      this.isFollowing = await FollowManager.isFollowing(this.currentUsername, this.targetUsername);
+      
+      // Get follower count of target user
+      this.followerCount = await FollowManager.getFollowerCount(this.targetUsername);
+    } catch (error) {
+      console.log('UserProfilePage: Error loading follow data', error);
+    }
   }
 
   async loadUserData(): Promise<void> {
@@ -79,11 +98,32 @@ export struct UserProfilePage {
   }
 
   async handleFollowUser(): Promise<void> {
-    // TODO: Implement follow functionality with backend
-    this.isFollowing = !this.isFollowing;
-    promptAction.showToast({ 
-      message: this.isFollowing ? '已关注' : '已取消关注' 
-    });
+    try {
+      if (this.isFollowing) {
+        // Unfollow
+        const success = await FollowManager.unfollowUser(this.currentUsername, this.targetUsername);
+        if (success) {
+          this.isFollowing = false;
+          this.followerCount = Math.max(0, this.followerCount - 1);
+          promptAction.showToast({ message: '已取消关注' });
+        } else {
+          promptAction.showToast({ message: '取消关注失败，请重试' });
+        }
+      } else {
+        // Follow
+        const success = await FollowManager.followUser(this.currentUsername, this.targetUsername);
+        if (success) {
+          this.isFollowing = true;
+          this.followerCount += 1;
+          promptAction.showToast({ message: '已关注' });
+        } else {
+          promptAction.showToast({ message: '关注失败，请重试' });
+        }
+      }
+    } catch (error) {
+      console.log('UserProfilePage: Error handling follow:', error);
+      promptAction.showToast({ message: '操作失败' });
+    }
   }
 
   build() {
@@ -353,12 +393,12 @@ export struct UserProfilePage {
                   .alignItems(HorizontalAlign.Center)
 
                   Column() {
-                    Text('0')
+                    Text(this.followerCount.toString())
                       .fontSize(18)
                       .fontWeight(FontWeight.Bold)
                       .fontColor($r('app.color.focus_color'))
 
-                    Text('成就')
+                    Text('粉丝')
                       .fontSize(12)
                       .fontColor('#999999')
                       .margin({ top: 4 })

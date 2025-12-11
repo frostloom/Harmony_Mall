@@ -16,6 +16,7 @@
 import router from '@ohos.router';
 import { CommonConstants as Const } from '../common/constants/CommonConstants';
 import { UserManager } from '../common/utils/UserManager';
+import { FollowManager } from '../common/utils/FollowManager';
 import promptAction from '@ohos.promptAction';
 import { BusinessError } from '@kit.BasicServicesKit';
 
@@ -36,6 +37,7 @@ export struct ProfileView {
   @State points: number = 0;
   @State favoriteCount: number = 0;
   @State followCount: number = 0;
+  @State followerCount: number = 0;
   @State historyCount: number = 0;
   @State couponCount: number = 0;
   @State showUsernameDialog: boolean = false;
@@ -71,9 +73,10 @@ export struct ProfileView {
       this.memberLevel = user.memberLevel || 1;
       this.points = user.points || 0;
 
-      // Load statistics (currently set to 0, can be loaded from database in the future)
+      // Load statistics
       this.favoriteCount = 0; // TODO: Load from favorites database
-      this.followCount = 0; // TODO: Load from follows database
+      this.followCount = await FollowManager.getFollowingCount(user.username); // 获取关注数
+      this.followerCount = await FollowManager.getFollowerCount(user.username); // 获取粉丝数
       this.historyCount = 0; // TODO: Load from history database
       this.couponCount = 0; // TODO: Load from coupons database
 
@@ -195,11 +198,11 @@ export struct ProfileView {
             })
             Divider().vertical(true).height(30).color('#E0E0E0')
             this.StatItem('关注', `${this.followCount}`, () => {
-              promptAction.showToast({ message: '关注功能开发中' });
+              promptAction.showToast({ message: '查看关注列表功能开发中' });
             })
             Divider().vertical(true).height(30).color('#E0E0E0')
-            this.StatItem('足迹', `${this.historyCount}`, () => {
-              this.handleViewHistory();
+            this.StatItem('粉丝', `${this.followerCount}`, () => {
+              promptAction.showToast({ message: '查看粉丝列表功能开发中' });
             })
             Divider().vertical(true).height(30).color('#E0E0E0')
             this.StatItem('优惠券', `${this.couponCount}`, () => {
