@@ -13,10 +13,14 @@ import { UserManager } from '../common/utils/UserManager';
 struct MainPage {
   @State currentIndex: number = 0;
   @State unreadMessageCount: number = 0;
+  @State messageRefreshFlag: number = 0;
   private tabsController: TabsController = new TabsController();
   private updateTimer: number = -1;
 
   async aboutToAppear(): Promise<void> {
+    // Initialize global refresh flag
+    AppStorage.setOrCreate('messagePageRefresh', 0);
+    
     await this.updateUnreadCount();
     
     // Update unread count every 3 seconds
@@ -74,9 +78,13 @@ struct MainPage {
     .scrollable(false) // Disable swipe to switch prevents conflict with inner swipes
     .onChange((index: number) => {
       this.currentIndex = index;
-      // Refresh unread count when switching to message tab
+      // Refresh unread count and message list when switching to message tab
       if (index === 1) {
+        console.log('MainPage: Switching to message tab, triggering refresh');
         this.updateUnreadCount();
+        // Trigger MessagePage refresh by updating global storage
+        const currentFlag = AppStorage.get<number>('messagePageRefresh') || 0;
+        AppStorage.set<number>('messagePageRefresh', currentFlag + 1);
       }
     })
   }

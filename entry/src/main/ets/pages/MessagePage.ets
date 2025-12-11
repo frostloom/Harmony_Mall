@@ -4,6 +4,7 @@ import { CommonConstants as Const } from '../common/constants/CommonConstants';
 import { MessageManager } from '../common/utils/MessageManager';
 import { UserManager } from '../common/utils/UserManager';
 import { IConversation } from '../common/bean/Conversation';
+import promptAction from '@ohos.promptAction';
 
 @Entry
 @Component
@@ -11,19 +12,44 @@ export struct MessagePage {
   @State conversations: IConversation[] = [];
   @State currentUsername: string = '';
   @State isLoading: boolean = true;
+  @StorageLink('messagePageRefresh') refreshFlag: number = 0;
+  private refreshTimer: number = -1;
+  @State isEditMode: boolean = false;
+  @State selectedConversations: Set<string> = new Set();
 
   async aboutToAppear(): Promise<void> {
+    console.log('MessagePage: aboutToAppear called');
     // Get current user
     const user = await UserManager.getCurrentUser();
     if (user) {
       this.currentUsername = user.username;
+      console.log('MessagePage: Current user:', this.currentUsername);
       await this.loadConversations();
+      
+      // Start auto refresh every 2 seconds
+      this.refreshTimer = setInterval(() => {
+        console.log('MessagePage: Auto refresh triggered');
+        this.loadConversations();
+      }, 2000);
     }
     this.isLoading = false;
   }
 
+  aboutToDisappear(): void {
+    console.log('MessagePage: aboutToDisappear called');
+    if (this.refreshTimer !== -1) {
+      clearInterval(this.refreshTimer);
+      this.refreshTimer = -1;
+    }
+  }
+
   async loadConversations(): Promise<void> {
-    this.conversations = await MessageManager.getConversations(this.currentUsername);
+    console.log('MessagePage: loadConversations called, refreshFlag:', this.refreshFlag);
+    const newConversations = await MessageManager.getConversations(this.currentUsername);
+    console.log('MessagePage: Loaded conversations:', newConversations.length);
+    
+    // Force UI update by creating new array
+    this.conversations = [...newConversations];
   }
 
   formatTime(timestamp: number): string {
@@ -44,8 +70,8 @@ export struct MessagePage {
     return `${month}-${day}`;
   }
 
-  openChat(otherUsername: string): void {
-    router.pushUrl({
+  async openChat(otherUsername: string): Promise<void> {
+    await router.pushUrl({
       url: 'pages/ChatPage',
       params: {
         otherUsername: otherUsername
@@ -53,9 +79,70 @@ export struct MessagePage {
     });
   }
 
+  onPageShow(): void {
+    console.log('MessagePage: onPageShow called');
+    // Reload conversations when page becomes visible
+    if (this.currentUsername) {
+      this.loadConversations();
+    }
+  }
+
+  toggleSelectConversation(conversationId: string): void {
+    if (this.selectedConversations.has(conversationId)) {
+      this.selectedConversations.delete(conversationId);
+    } else {
+      this.selectedConversations.add(conversationId);
+    }
+    // Force update
+    this.selectedConversations = new Set(this.selectedConversations);
+  }
+
+  selectAll(): void {
+    if (this.selectedConversations.size === this.conversations.length) {
+      // Deselect all
+      this.selectedConversations = new Set();
+    } else {
+      // Select all
+      this.selectedConversations = new Set(this.conversations.map(c => c.conversationId));
+    }
+  }
+
+  async deleteSelected(): Promise<void> {
+    if (this.selectedConversations.size === 0) {
+      promptAction.showToast({ message: '请选择要删除的会话' });
+      return;
+    }
+
+    // Delete all selected conversations
+    for (const conversationId of this.selectedConversations) {
+      await MessageManager.deleteConversation(conversationId);
+    }
+
+    promptAction.showToast({ 
+      message: `已删除 ${this.selectedConversations.size} 个会话` 
+    });
+
+    // Reset state
+    this.selectedConversations = new Set();
+    this.isEditMode = false;
+    
+    // Reload
+    await this.loadConversations();
+  }
+
   @Builder
   ConversationItem(conversation: IConversation) {
     Row() {
+      // Checkbox in edit mode
+      if (this.isEditMode) {
+        Checkbox()
+          .select(this.selectedConversations.has(conversation.conversationId))
+          .onChange((value: boolean) => {
+            this.toggleSelectConversation(conversation.conversationId);
+          })
+          .margin({ right: 12 })
+      }
+
       // Avatar
       Column() {
         Text(conversation.otherUsername.charAt(0).toUpperCase())
@@ -114,23 +201,59 @@ export struct MessagePage {
     .padding(12)
     .backgroundColor(Color.White)
     .onClick(() => {
-      this.openChat(conversation.otherUsername);
+      if (this.isEditMode) {
+        this.toggleSelectConversation(conversation.conversationId);
+      } else {
+        this.openChat(conversation.otherUsername);
+      }
     })
+    .gesture(
+      LongPressGesture({ repeat: false })
+        .onAction(() => {
+          if (!this.isEditMode) {
+            this.isEditMode = true;
+            this.toggleSelectConversation(conversation.conversationId);
+          }
+        })
+    )
   }
 
   build() {
     Column() {
       // Header
       Row() {
-        Text('消息')
+        if (this.isEditMode) {
+          Text('取消')
+            .fontSize(16)
+            .fontColor('#007DFF')
+            .onClick(() => {
+              this.isEditMode = false;
+              this.selectedConversations = new Set();
+            })
+            .padding({ left: 16, right: 16 })
+        }
+
+        Text(this.isEditMode ? '管理会话' : '消息')
           .fontSize(24)
           .fontWeight(FontWeight.Bold)
           .fontColor(Color.Black)
+          .layoutWeight(1)
+          .textAlign(this.isEditMode ? TextAlign.Center : TextAlign.Start)
+          .padding({ left: this.isEditMode ? 0 : 16 })
+
+        if (this.isEditMode) {
+          Text('全选')
+            .fontSize(16)
+            .fontColor('#007DFF')
+            .onClick(() => {
+              this.selectAll();
+            })
+            .padding({ left: 16, right: 16 })
+        }
       }
       .width(Const.FULL_WIDTH)
       .height(56)
       .backgroundColor('#FFFFFF')
-      .padding({ left: 16 })
       .shadow({ radius: 2, color: 'rgba(0,0,0,0.05)', offsetY: 2 })
 
       // Conversations List
@@ -188,6 +311,21 @@ export struct MessagePage {
         .layoutWeight(1)
         .backgroundColor('#F5F5F5')
         .divider({ strokeWidth: 1, color: '#F0F0F0' })
+      }
+
+      // Delete button in edit mode
+      if (this.isEditMode) {
+        Button('删除')
+          .width('90%')
+          .height(50)
+          .backgroundColor(this.selectedConversations.size > 0 ? Color.Red : '#CCCCCC')
+          .enabled(this.selectedConversations.size > 0)
+          .fontSize(16)
+          .fontColor(Color.White)
+          .margin({ top: 10, bottom: 10 })
+          .onClick(() => {
+            this.deleteSelected();
+          })
       }
     }
     .width(Const.FULL_WIDTH)

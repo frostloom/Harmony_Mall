@@ -153,6 +153,9 @@ struct ChatPage {
           .height(40)
           .textAlign(TextAlign.Center)
           .onClick(() => {
+            // Trigger message list refresh when going back
+            const currentFlag = AppStorage.get<number>('messagePageRefresh') || 0;
+            AppStorage.set<number>('messagePageRefresh', currentFlag + 1);
             router.back();
           })
           .margin({ left: 8 })
