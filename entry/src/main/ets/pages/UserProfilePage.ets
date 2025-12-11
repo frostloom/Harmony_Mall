@@ -305,7 +305,9 @@ export struct UserProfilePage {
               }
             }
             .width('100%')
-            .backgroundColor($r('app.color.focus_color'))
+            .backgroundImage($r('app.media.ic_profile_bg'))
+            .backgroundImageSize(ImageSize.Cover)
+            .backgroundImagePosition(Alignment.Center)
             .padding({ bottom: 24 })
 
             // User Details Section
