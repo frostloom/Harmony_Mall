@@ -812,7 +812,18 @@ struct ProductDetailPage {
                             Text(comment.username)
                               .fontSize(14)
                               .fontWeight(FontWeight.Medium)
-                              .fontColor('#333333')
+                              .fontColor('#007DFF')
+                              .onClick(() => {
+                                // Navigate to chat page when clicking username
+                                if (comment.username !== this.currentUsername) {
+                                  router.pushUrl({
+                                    url: 'pages/ChatPage',
+                                    params: {
+                                      otherUsername: comment.username
+                                    }
+                                  });
+                                }
+                              })
                             Blank()
                             Text(this.formatTimestamp(comment.timestamp))
                               .fontSize(12)

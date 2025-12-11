@@ -12,12 +12,13 @@ import promptAction from '@ohos.promptAction';
 
 @Entry
 @Component
-struct ChatPage {
+export struct ChatPage {
   @State otherUsername: string = '';
   @State currentUsername: string = '';
   @State messages: IMessage[] = [];
   @State inputMessage: string = '';
   @State conversationId: string = '';
+  @State otherUserAvatar: string = '';
   
   private scroller: Scroller = new Scroller();
 
@@ -32,6 +33,12 @@ struct ChatPage {
     const user = await UserManager.getCurrentUser();
     if (user) {
       this.currentUsername = user.username;
+    }
+
+    // Load other user's avatar
+    const otherUserInfo = await UserManager.getUserInfo(this.otherUsername);
+    if (otherUserInfo?.avatar) {
+      this.otherUserAvatar = otherUserInfo.avatar;
     }
 
     // Generate conversation ID
@@ -160,12 +167,31 @@ struct ChatPage {
           })
           .margin({ left: 8 })
 
-        Text(this.otherUsername)
-          .fontSize(20)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(Color.White)
-          .margin({ left: 8 })
-          .layoutWeight(1)
+        // Avatar and username
+        Row() {
+          // Avatar - 使用默认图标而不是首字母
+          if (this.otherUserAvatar) {
+            Image(this.otherUserAvatar)
+              .width(36)
+              .height(36)
+              .borderRadius(18)
+              .objectFit(ImageFit.Cover)
+              .margin({ right: 8 })
+          } else {
+            Image($r('app.media.ic_tab_message'))
+              .width(36)
+              .height(36)
+              .fillColor('#FFFFFF')
+              .objectFit(ImageFit.Contain)
+              .margin({ right: 8 })
+          }
+
+          Text(this.otherUsername)
+            .fontSize(20)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(Color.White)
+        }
+        .layoutWeight(1)
       }
       .width('100%')
       .height(56)
