@@ -5,12 +5,41 @@ import { CartView } from './CartPage';
 import { ProfileView } from './ProfilePage';
 import { MessagePage } from './MessagePage';
 import { CommonConstants as Const } from '../common/constants/CommonConstants';
+import { MessageManager } from '../common/utils/MessageManager';
+import { UserManager } from '../common/utils/UserManager';
 
 @Entry
 @Component
 struct MainPage {
   @State currentIndex: number = 0;
+  @State unreadMessageCount: number = 0;
   private tabsController: TabsController = new TabsController();
+  private updateTimer: number = -1;
+
+  async aboutToAppear(): Promise<void> {
+    // Initialize global refresh flag
+    AppStorage.setOrCreate('messagePageRefresh', 0);
+    
+    await this.updateUnreadCount();
+    
+    // Update unread count every 3 seconds
+    this.updateTimer = setInterval(async () => {
+      await this.updateUnreadCount();
+    }, 3000);
+  }
+
+  aboutToDisappear(): void {
+    if (this.updateTimer !== -1) {
+      clearInterval(this.updateTimer);
+    }
+  }
+
+  async updateUnreadCount(): Promise<void> {
+    const user = await UserManager.getCurrentUser();
+    if (user) {
+      this.unreadMessageCount = await MessageManager.getUnreadCount(user.username);
+    }
+  }
 
   build() {
     Tabs({ barPosition: BarPosition.End, controller: this.tabsController }) {
@@ -18,48 +47,75 @@ struct MainPage {
       TabContent() {
         HomeView()
       }
-      .tabBar(this.TabBuilder(0, '首页', $r('app.media.ic_tab_home')))
+      .tabBar(this.TabBuilder(0, '首页', $r('app.media.ic_tab_home'), 0))
 
-      // Tab 2: Message (Video/Message in Taobao, simplified here)
+      // Tab 2: Message
       TabContent() {
-         // Using MessagePage component (reuse its build logic or import view)
-         // Since MessagePage is @Entry it might have issues being child.
-         // Let's assume we can reuse it or should have extracted MessageView. 
-         // For safety, I'll inline a simple view or wrapping.
-         // Actually, let's just use the MessagePage struct if it's exported.
-         MessagePage() // This works if it's exported and @Component
+        MessagePage()
       }
-      .tabBar(this.TabBuilder(1, '消息', $r('app.media.ic_tab_message')))
+      .tabBar(this.TabBuilder(1, '消息', $r('app.media.ic_tab_message'), this.unreadMessageCount))
 
       // Tab 3: Cart
       TabContent() {
         CartView()
       }
-      .tabBar(this.TabBuilder(2, '购物车', $r('app.media.ic_tab_cart')))
+      .tabBar(this.TabBuilder(2, '购物车', $r('app.media.ic_tab_cart'), 0))
 
       // Tab 4: Profile
       TabContent() {
         ProfileView()
       }
-      .tabBar(this.TabBuilder(3, '我的', $r('app.media.ic_tab_profile')))
+      .tabBar(this.TabBuilder(3, '我的', $r('app.media.ic_tab_profile'), 0))
     }
     .backgroundColor(Color.White)
     .barMode(BarMode.Fixed)
-    .scrollable(false) // Disable swipe to switch prevents conflict with inner swipes
+    .scrollable(false)
     .onChange((index: number) => {
       this.currentIndex = index;
+      // Refresh unread count and message list when switching to message tab
+      if (index === 1) {
+        console.log('MainPage: Switching to message tab, triggering refresh');
+        this.updateUnreadCount();
+        // Trigger MessagePage refresh by updating global storage
+        const currentFlag = AppStorage.get<number>('messagePageRefresh') || 0;
+        AppStorage.set<number>('messagePageRefresh', currentFlag + 1);
+      }
     })
   }
 
   @Builder
-  TabBuilder(index: number, name: string, icon: Resource) {
+  TabBuilder(index: number, name: string, icon: Resource, badgeCount: number) {
     Column() {
-      Image(icon)
-        .width(24)
-        .height(24)
-        .objectFit(ImageFit.Contain)
-        .fillColor(this.currentIndex === index ? '#FF9500' : '#999999') // Taobao orange
-        .margin({ bottom: 4 })
+      Stack() {
+        Image(icon)
+          .width(24)
+          .height(24)
+          .objectFit(ImageFit.Contain)
+          .fillColor(this.currentIndex === index ? '#FF9500' : '#999999')
+
+        // Show badge only if unread count > 0 and this is the message tab
+        if (index === 1 && badgeCount > 0) {
+          Circle()
+            .width(18)
+            .height(18)
+            .fill('#FF4D4D')
+            .align(Alignment.TopEnd)
+            .margin({ top: -4, right: -4 })
+
+          Text((badgeCount > 99 ? '99+' : badgeCount.toString()))
+            .fontColor(Color.White)
+            .fontSize(10)
+            .fontWeight(FontWeight.Bold)
+            .align(Alignment.Center)
+            .width(18)
+            .height(18)
+            .align(Alignment.TopEnd)
+            .margin({ top: -4, right: -4 })
+        }
+      }
+      .width(24)
+      .height(24)
+      .margin({ bottom: 4 })
       
       Text(name)
         .fontColor(this.currentIndex === index ? '#FF9500' : '#999999')
@@ -67,7 +123,7 @@ struct MainPage {
         .fontWeight(this.currentIndex === index ? FontWeight.Medium : FontWeight.Normal)
     }
     .width('100%')
-    .height('100%') // Fill tab bar height
+    .height('100%')
     .justifyContent(FlexAlign.Center)
     .backgroundColor(Color.White)
   }

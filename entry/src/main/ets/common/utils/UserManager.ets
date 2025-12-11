@@ -312,5 +312,31 @@ export class UserManager {
       return false;
     }
   }
+
+  /**
+   * Get user info by username.
+   */
+  static async getUserInfo(username: string): Promise<IUser | null> {
+    try {
+      if (!UserManager.dataPreferences) {
+        Logger.error('UserManager', 'Preferences not initialized');
+        return null;
+      }
+
+      const usersStr = await UserManager.dataPreferences.get(UserManager.KEY_USERS, '[]') as string;
+      const users = JSON.parse(usersStr) as IUser[];
+
+      const user = users.find(u => u.username === username);
+      if (!user) {
+        Logger.warn('UserManager', `User ${username} not found`);
+        return null;
+      }
+
+      return user;
+    } catch (err) {
+      Logger.error('UserManager', `Failed to get user info: ${JSON.stringify(err)}`);
+      return null;
+    }
+  }
 }
 
