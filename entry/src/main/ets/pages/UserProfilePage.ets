@@ -206,7 +206,6 @@ export struct UserProfilePage {
             
             // Info Cards
             this.UserInfoCard()
-            this.MemberCard()
             
             // Tabs Section
             this.TabsSection()
