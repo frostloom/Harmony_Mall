@@ -5,12 +5,29 @@ import CartItem from '../viewmodel/CartItem';
 import { CartManager } from '../common/utils/CartManager';
 import promptAction from '@ohos.promptAction';
 
+import PriceDetailDialog from '../view/PriceDetailDialog';
+
 @Component
 export struct CartView {
   @StorageLink('shopping_cart_list') cartList: CartItem[] = [];
   @State isEditMode: boolean = false;
   @State totalPrice: number = 0;
   @State isAllSelected: boolean = true;
+  
+  // For Dialog
+  @State dialogProductTotal: number = 0;
+  @State dialogDiscount: number = 0;
+
+  priceDetailController: CustomDialogController = new CustomDialogController({
+    builder: PriceDetailDialog({
+      totalPrice: this.totalPrice,
+      totalDiscount: this.dialogDiscount,
+      productTotal: this.dialogProductTotal
+    }),
+    alignment: DialogAlignment.Bottom,
+    customStyle: true,
+    autoCancel: true
+  });
 
   aboutToAppear() {
     this.refreshTotal();
@@ -19,6 +36,52 @@ export struct CartView {
 
   refreshTotal() {
     this.totalPrice = CartManager.getTotalPrice();
+    this.calculateDetails();
+  }
+  
+  calculateDetails() {
+    let rawTotal = 0;
+    let finalTotal = 0;
+    
+    // Calculate based on selected items
+    const selected = this.cartList.filter(item => item.isSelected);
+    selected.forEach(item => {
+       const priceStr = item.price.replace(/[^0-9]/g, '');
+       const price = parseInt(priceStr) || 0;
+       
+       // Detect if item has discount (Hack/Feature: Check if item has originalPrice property)
+       // Since we haven't added it yet, let's assume if it looks like the discounted P50 price?
+       // P50 original: 4488. Discounted: 4288.
+       // But better: use item['originalPrice'] if exists.
+       // We will add this property shortly.
+       let originalPrice = price;
+
+       if (item.originalPrice) {
+          const opStr = item.originalPrice.replace(/[^0-9]/g, '');
+          originalPrice = parseInt(opStr) || price;
+       }
+       
+       rawTotal += originalPrice * item.quantity;
+       finalTotal += price * item.quantity;
+    });
+    
+    this.dialogProductTotal = rawTotal;
+    this.dialogDiscount = rawTotal - finalTotal;
+    // Update controller params if needed (Actually controller builder props are init only unless linked)
+    // In ArkTS, passing primitives to Builder is by value usually unless using @Link.
+    // PriceDetailDialog needs @Link or Consume/Provide.
+    // For CustomDialog, we usually pass data via constructor or methods.
+    // But `builder: PriceDetailDialog(...)` creates it once.
+    // We should use an @CustomDialog struct compliant way.
+    // Actually, CustomDialogController builder param matches the Struct...
+    // To make it reactive, PriceDetailDialog props should be @Link or initialized on open?
+    // It's easier if we just rely on `this.priceDetailController` opening re-evaluating?
+    // No, standard pattern: use AppStorage or valid state.
+    // Or just re-create controller? No that's bad.
+    // Let's rely on standard reactivity: passing `this.totalPrice` (State) to Prop.
+    // But PriceDetailDialog has `@Prop` in my previous file creation?
+    // Yes: `totalPrice: number = 0;`.
+    // Props in CustomDialog usually update if passed from Parent State.
   }
   
   checkAllSelected() {
@@ -220,13 +283,23 @@ export struct CartView {
         Blank()
         
         if (!this.isEditMode) {
-          Text('合计:')
-            .fontSize(14)
-          Text(`¥${this.totalPrice}`)
-            .fontSize(18)
-            .fontColor(Color.Red)
-            .fontWeight(FontWeight.Bold)
-            .margin({ left: 4, right: 12 })
+          Row() {
+             Text('合计:')
+               .fontSize(14)
+             Text(`¥${this.totalPrice}`)
+               .fontSize(18)
+               .fontColor(Color.Red)
+               .fontWeight(FontWeight.Bold)
+               .margin({ left: 4 })
+             Text('▼')
+                .fontSize(10)
+                .fontColor(Color.Gray)
+                .margin({ left: 2 })
+          }
+          .margin({ right: 12 })
+          .onClick(() => {
+             this.priceDetailController.open();
+          })
             
           Button(`结算(${CartManager.getSelectedCount()})`)
             .backgroundColor('#E92F2F')

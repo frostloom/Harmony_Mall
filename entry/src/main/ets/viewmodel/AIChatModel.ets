@@ -2,37 +2,64 @@
 import ProductItem from './ProductItem';
 import { waterFlowData } from './HomeViewModel';
 
+import http from '@ohos.net.http';
+import { BusinessError } from '@kit.BasicServicesKit';
+
 export interface ChatMessage {
   content: string;
   isUser: boolean;
   recommendations?: ProductItem[];
 }
 
+interface DeepSeekMessage {
+  content: string;
+}
+
+interface DeepSeekChoice {
+  message: DeepSeekMessage;
+}
+
+interface DeepSeekResponse {
+  choices: DeepSeekChoice[];
+}
+
+
 /**
  * AI Service (Local Mock)
+ */
+
+// Configuration
+const API_KEY = '***REMOVED***'; // User provided DeepSeek Key 
+// Note: Key updated by user.
+const BASE_URL = 'https://api.deepseek.com/chat/completions';
+
+/**
+ * AI Service (DeepSeek API)
  */
 export class AIService {
 
   /**
-   * Send message to AI (Local Mock)
+   * Send message to AI
    * @param text User input
    * @returns Promise<ChatMessage>
    */
   public static async sendMessage(text: string): Promise<ChatMessage> {
-    // Simulate network delay 500ms
-    await new Promise<void>(resolve => setTimeout(() => resolve(), 500));
+    const chatMessage: ChatMessage = {
+      content: '',
+      isUser: false,
+      recommendations: undefined
+    };
 
-    let content = '抱歉，我不明白您的意思。您可以试着说“推荐手机”或“电脑”。';
+    // 1. Local Keyword Matching for Recommendations (Hybrid Approach)
+    // We do this locally because the AI API returns text, and we need concrete Product objects.
+    const lowerText = text.toLowerCase();
     let recommendations: ProductItem[] | undefined = undefined;
 
-    const lowerText = text.toLowerCase();
-
     if (lowerText.includes('p50')) {
-       content = '为您找到 HUAWEI P50 相关商品：';
-       // Mock P50 data using existing resources
+       // Mock P50 data for recommendation
        const p50: ProductItem = new ProductItem({
          id: 'product_p50_mock',
-         image_url: $r('app.media.ic_holder_mate50'), // Reuse Mate 50 image
+         image_url: $r('app.media.ic_holder_mate50'),
          name: 'HUAWEI P50 Pro',
          discount: '',
          price: '¥4488',
@@ -45,21 +72,51 @@ export class AIService {
        });
        recommendations = [p50, ...waterFlowData.filter(item => item.categoryId === 1).slice(0, 2)];
     } else if (lowerText.includes('手机') || lowerText.includes('phone') || lowerText.includes('mate')) {
-      content = '为您推荐以下热门手机：';
       recommendations = waterFlowData.filter(item => item.categoryId === 1).slice(0, 3);
     } else if (lowerText.includes('电脑') || lowerText.includes('计算机') || lowerText.includes('pc') || lowerText.includes('book')) {
-      content = '为您找到这些高性能电脑：';
       recommendations = waterFlowData.filter(item => item.categoryId === 2).slice(0, 3);
-    } else {
-       // Default fallback
-       content = '我是您的智能导购助手。我可以为您推荐手机、电脑等商品，请告诉我您的需求。';
     }
 
-    const chatMessage: ChatMessage = {
-      content: content,
-      isUser: false,
-      recommendations: recommendations
-    };
+    chatMessage.recommendations = recommendations;
+
+    // 2. Call DeepSeek API for Text Response
+    try {
+      const httpRequest = http.createHttp();
+      const response = await httpRequest.request(BASE_URL, {
+        method: http.RequestMethod.POST,
+        header: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${API_KEY}`
+        },
+        extraData: {
+          model: 'deepseek-chat',
+          messages: [
+            { role: 'system', content: 'You are a helpful shopping assistant for a digital product store (phones, computers). Keep responses concise and friendly. If summarizing comments, provide a structured summary.' },
+            { role: 'user', content: text }
+          ],
+          stream: false
+        },
+        readTimeout: 10000,
+        connectTimeout: 10000
+      });
+
+      if (response.responseCode === 200) {
+        const data = JSON.parse(response.result as string) as DeepSeekResponse;
+        if (data.choices && data.choices.length > 0) {
+           chatMessage.content = data.choices[0].message.content;
+        } else {
+           chatMessage.content = '抱歉，我现在无法回答，请稍后再试。';
+        }
+      } else {
+        console.error('AI API Error:', response.responseCode);
+        chatMessage.content = '网络请求失败，请检查网络连接。';
+      }
+
+    } catch (err) {
+      console.error('AI Request Failed:', JSON.stringify(err));
+      // Fallback if API fails (e.g. no key or network)
+      chatMessage.content = 'AI 服务暂时不可用，请检查 API Key 配置或网络。';
+    }
 
     return chatMessage;
   }
