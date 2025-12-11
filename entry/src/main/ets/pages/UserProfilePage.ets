@@ -6,8 +6,12 @@ import router from '@ohos.router';
 import { CommonConstants as Const } from '../common/constants/CommonConstants';
 import { UserManager } from '../common/utils/UserManager';
 import { FollowManager } from '../common/utils/FollowManager';
+import { CommentManager } from '../common/utils/CommentManager';
+import { FavoritesManager, IFavorite } from '../common/utils/FavoritesManager';
 import promptAction from '@ohos.promptAction';
 import { IUser } from '../viewmodel/User';
+import { IComment } from '../common/bean/Comment';
+import { IProductItem } from '../viewmodel/ProductItem';
 
 @Entry
 @Component
@@ -27,6 +31,11 @@ export struct UserProfilePage {
   @State isFollowing: boolean = false;
   @State followerCount: number = 0;
   @State isLoading: boolean = true;
+  @State selectedTab: number = 0; // 0: 基本信息, 1: 评论, 2: 收藏
+  @State userComments: IComment[] = [];
+  @State userFavorites: IFavorite[] = [];
+  @State commentsLoading: boolean = false;
+  @State favoritesLoading: boolean = false;
 
   async aboutToAppear(): Promise<void> {
     // Get parameters
@@ -49,6 +58,12 @@ export struct UserProfilePage {
     if (!this.isOwnProfile) {
       await this.loadFollowData();
     }
+
+    // Preload comments and favorites
+    await Promise.all([
+      this.loadUserComments(),
+      this.loadUserFavorites()
+    ]);
     
     this.isLoading = false;
   }
@@ -88,6 +103,34 @@ export struct UserProfilePage {
       }
     } catch (error) {
       console.log('UserProfilePage: Error loading user data', error);
+    }
+  }
+
+  async loadUserComments(): Promise<void> {
+    try {
+      this.commentsLoading = true;
+      const allComments = await CommentManager.getAllComments();
+      this.userComments = allComments.filter((c: IComment) => c.username === this.targetUsername);
+      console.log('UserProfilePage: Loaded', this.userComments.length, 'comments for', this.targetUsername);
+    } catch (error) {
+      console.log('UserProfilePage: Error loading comments', error);
+      this.userComments = [];
+    } finally {
+      this.commentsLoading = false;
+    }
+  }
+
+  async loadUserFavorites(): Promise<void> {
+    try {
+      this.favoritesLoading = true;
+      const favorites = await FavoritesManager.getFavoritesByUsername(this.targetUsername);
+      this.userFavorites = favorites ?? [];
+      console.log('UserProfilePage: Loaded', this.userFavorites.length, 'favorites for', this.targetUsername);
+    } catch (error) {
+      console.log('UserProfilePage: Error loading favorites', error);
+      this.userFavorites = [];
+    } finally {
+      this.favoritesLoading = false;
     }
   }
 
@@ -421,9 +464,171 @@ export struct UserProfilePage {
               .width('100%')
               .padding({ left: 16, right: 16, top: 16, bottom: 16 })
               .border({ width: { top: 1 }, color: { top: '#EEEEEE' } })
+
+              // Tabs for Comments and Favorites
+              Row() {
+                Button(this.selectedTab === 1 ? '评论' : '评论')
+                  .layoutWeight(1)
+                  .height(44)
+                  .backgroundColor(this.selectedTab === 1 ? $r('app.color.focus_color') : Color.Transparent)
+                  .fontColor(this.selectedTab === 1 ? Color.White : '#333333')
+                  .fontSize(14)
+                  .fontWeight(FontWeight.Medium)
+                  .border(this.selectedTab === 1 ? undefined : { width: { bottom: 1 }, color: { bottom: '#E0E0E0' } })
+                  .onClick(() => {
+                    this.selectedTab = 1;
+                    this.loadUserComments();
+                  })
+
+                Button(this.selectedTab === 2 ? '收藏' : '收藏')
+                  .layoutWeight(1)
+                  .height(44)
+                  .backgroundColor(this.selectedTab === 2 ? $r('app.color.focus_color') : Color.Transparent)
+                  .fontColor(this.selectedTab === 2 ? Color.White : '#333333')
+                  .fontSize(14)
+                  .fontWeight(FontWeight.Medium)
+                  .border(this.selectedTab === 2 ? undefined : { width: { bottom: 1 }, color: { bottom: '#E0E0E0' } })
+                  .onClick(() => {
+                    this.selectedTab = 2;
+                    this.loadUserFavorites();
+                  })
+              }
+              .width('100%')
+              .height(44)
+              .backgroundColor(Color.White)
+              .border({ width: { bottom: 1 }, color: { bottom: '#E0E0E0' } })
+
+              // Comments Section
+              if (this.selectedTab === 1) {
+                if (this.commentsLoading) {
+                  LoadingProgress()
+                    .width(30)
+                    .height(30)
+                    .margin({ top: 20 })
+                } else if (this.userComments.length === 0) {
+                  Text('暂无评论')
+                    .fontSize(14)
+                    .fontColor('#999999')
+                    .margin({ top: 20, bottom: 20 })
+                    .width('100%')
+                    .textAlign(TextAlign.Center)
+                } else {
+                  Column() {
+                    ForEach(this.userComments, (comment: IComment, index: number) => {
+                      Column() {
+                        Row() {
+                          Text(comment.username)
+                            .fontSize(13)
+                            .fontWeight(FontWeight.Medium)
+                            .fontColor('#333333')
+                          
+                          Text(new Date(comment.timestamp ?? 0).toLocaleDateString())
+                            .fontSize(12)
+                            .fontColor('#999999')
+                            .layoutWeight(1)
+                            .textAlign(TextAlign.End)
+                        }
+                        .width('100%')
+                        .margin({ bottom: 8 })
+
+                        Text(comment.content)
+                          .fontSize(13)
+                          .fontColor('#666666')
+                          .lineHeight(1.6)
+                          .width('100%')
+                          .margin({ bottom: 8 })
+
+                        Row() {
+                          Text(`赞: ${comment.likes ?? 0}`)
+                            .fontSize(12)
+                            .fontColor('#999999')
+                            .margin({ right: 12 })
+
+                          Text(`回复: ${(comment.replies?.length ?? 0)}`)
+                            .fontSize(12)
+                            .fontColor('#999999')
+                        }
+                        .width('100%')
+                      }
+                      .width('100%')
+                      .padding({ left: 16, right: 16, top: 12, bottom: 12 })
+                      .backgroundColor(Color.White)
+                      .border({ width: { bottom: 1 }, color: { bottom: '#F0F0F0' } })
+                    }, (comment: IComment, index: number) => index.toString())
+                  }
+                  .width('100%')
+                }
+              }
+
+              // Favorites Section
+              if (this.selectedTab === 2) {
+                if (this.favoritesLoading) {
+                  LoadingProgress()
+                    .width(30)
+                    .height(30)
+                    .margin({ top: 20 })
+                } else if (this.userFavorites.length === 0) {
+                  Text('暂无收藏')
+                    .fontSize(14)
+                    .fontColor('#999999')
+                    .margin({ top: 20, bottom: 20 })
+                    .width('100%')
+                    .textAlign(TextAlign.Center)
+                } else {
+                  Column() {
+                    ForEach(this.userFavorites, (favorite: IFavorite, index: number) => {
+                      Row() {
+                        if (favorite.imageUrl) {
+                          Image(favorite.imageUrl)
+                            .width(60)
+                            .height(60)
+                            .borderRadius(4)
+                            .objectFit(ImageFit.Cover)
+                            .margin({ right: 12 })
+                        } else {
+                          Image($r('app.media.icon'))
+                            .width(60)
+                            .height(60)
+                            .borderRadius(4)
+                            .margin({ right: 12 })
+                        }
+
+                        Column() {
+                          Text(favorite.productName)
+                            .fontSize(13)
+                            .fontWeight(FontWeight.Medium)
+                            .fontColor('#333333')
+                            .lineHeight(1.4)
+                            .maxLines(2)
+
+                          Text(`￥${favorite.price}`)
+                            .fontSize(13)
+                            .fontColor($r('app.color.focus_color'))
+                            .fontWeight(FontWeight.Medium)
+                            .margin({ top: 4 })
+
+                          Text(new Date(favorite.timestamp).toLocaleDateString())
+                            .fontSize(11)
+                            .fontColor('#999999')
+                            .margin({ top: 4 })
+                        }
+                        .layoutWeight(1)
+                        .alignItems(HorizontalAlign.Start)
+                      }
+                      .width('100%')
+                      .padding({ left: 16, right: 16, top: 12, bottom: 12 })
+                      .backgroundColor(Color.White)
+                      .border({ width: { bottom: 1 }, color: { bottom: '#F0F0F0' } })
+                    }, (favorite: IFavorite, index: number) => index.toString())
+                  }
+                  .width('100%')
+                }
+              }
             }
           }
         }
+        .layoutWeight(1)
+        .width('100%')
       }
     }
     .width('100%')
