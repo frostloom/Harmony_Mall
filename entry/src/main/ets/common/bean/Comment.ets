@@ -77,3 +77,41 @@ export default class Comment implements IComment {
     this.replies = props.replies || [];
   }
 }
+
+/**
+ * 复制 IReply 对象并可选覆盖属性
+ */
+export function copyReply(r: IReply, overrides?: Partial<IReply>): IReply {
+  return {
+    id: overrides?.id !== undefined ? overrides.id : r.id,
+    commentId: overrides?.commentId !== undefined ? overrides.commentId : r.commentId,
+    username: overrides?.username !== undefined ? overrides.username : r.username,
+    avatar: overrides?.avatar !== undefined ? overrides.avatar : r.avatar,
+    content: overrides?.content !== undefined ? overrides.content : r.content,
+    timestamp: overrides?.timestamp !== undefined ? overrides.timestamp : r.timestamp,
+    replyToUsername: overrides?.replyToUsername !== undefined ? overrides.replyToUsername : r.replyToUsername,
+    likes: overrides?.likes !== undefined ? overrides.likes : r.likes,
+    dislikes: overrides?.dislikes !== undefined ? overrides.dislikes : r.dislikes,
+    likedBy: overrides?.likedBy !== undefined ? overrides.likedBy : r.likedBy,
+    dislikedBy: overrides?.dislikedBy !== undefined ? overrides.dislikedBy : r.dislikedBy
+  };
+}
+
+/**
+ * 复制 IComment 对象并可选覆盖属性
+ */
+export function copyComment(c: IComment, overrides?: Partial<IComment>): IComment {
+  return {
+    id: overrides?.id !== undefined ? overrides.id : c.id,
+    productId: overrides?.productId !== undefined ? overrides.productId : c.productId,
+    username: overrides?.username !== undefined ? overrides.username : c.username,
+    avatar: overrides?.avatar !== undefined ? overrides.avatar : c.avatar,
+    content: overrides?.content !== undefined ? overrides.content : c.content,
+    timestamp: overrides?.timestamp !== undefined ? overrides.timestamp : c.timestamp,
+    likes: overrides?.likes !== undefined ? overrides.likes : c.likes,
+    dislikes: overrides?.dislikes !== undefined ? overrides.dislikes : c.dislikes,
+    likedBy: overrides?.likedBy !== undefined ? overrides.likedBy : c.likedBy,
+    dislikedBy: overrides?.dislikedBy !== undefined ? overrides.dislikedBy : c.dislikedBy,
+    replies: overrides?.replies !== undefined ? overrides.replies : c.replies
+  };
+}

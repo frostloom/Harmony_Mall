@@ -9,9 +9,10 @@ import PriceDetailDialog from '../view/PriceDetailDialog';
 
 @Component
 export struct CartView {
-  @StorageLink('shopping_cart_list') cartList: CartItem[] = [];
+  @StorageLink('shopping_cart_list') @Watch('onCartListChange') cartList: CartItem[] = [];
   @State isEditMode: boolean = false;
   @State totalPrice: number = 0;
+  @State selectedCount: number = 0;
   @State isAllSelected: boolean = true;
   
   // For Dialog
@@ -34,8 +35,15 @@ export struct CartView {
     this.checkAllSelected();
   }
 
+  // 监听购物车列表变化，自动刷新总价和数量
+  onCartListChange() {
+    this.refreshTotal();
+    this.checkAllSelected();
+  }
+
   refreshTotal() {
     this.totalPrice = CartManager.getTotalPrice();
+    this.selectedCount = CartManager.getSelectedCount();
     this.calculateDetails();
   }
   
@@ -301,7 +309,7 @@ export struct CartView {
              this.priceDetailController.open();
           })
             
-          Button(`结算(${CartManager.getSelectedCount()})`)
+          Button(`结算(${this.selectedCount})`)
             .backgroundColor('#E92F2F')
             .width(100)
             .height(40)

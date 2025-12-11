@@ -18,7 +18,7 @@ import { CommonConstants as Const } from '../common/constants/CommonConstants';
 import ProductItem from '../viewmodel/ProductItem';
 import { CommentManager } from '../common/utils/CommentManager';
 import { UserManager } from '../common/utils/UserManager';
-import Comment, { IComment, IReply } from '../common/bean/Comment';
+import Comment, { IComment, IReply, copyComment, copyReply } from '../common/bean/Comment';
 import promptAction from '@ohos.promptAction';
 import { BusinessError } from '@kit.BasicServicesKit';
 import AIFloatingButton from '../view/AIFloatingButton';
@@ -385,14 +385,11 @@ struct ProductDetailPage {
       if (i === commentIndex) {
         // 为目标评论创建新的 replies 数组
         const comment = this.comments[i];
-        const newReplies: IReply[] = comment.replies ? [...comment.replies] : [];
+        const newReplies: IReply[] = comment.replies ? comment.replies.slice() : [];
         newReplies.push(newReply);
 
         // 创建新的评论对象
-        newComments.push({
-          ...comment,
-          replies: newReplies
-        });
+        newComments.push(copyComment(comment, { replies: newReplies }));
       } else {
         newComments.push(this.comments[i]);
       }
@@ -429,10 +426,7 @@ struct ProductDetailPage {
         if (i === commentIndex) {
           const comment = this.comments[i];
           const filteredReplies = comment.replies ? comment.replies.filter(r => r.id !== newReply.id) : [];
-          newCommentsRollback.push({
-            ...comment,
-            replies: filteredReplies
-          });
+          newCommentsRollback.push(copyComment(comment, { replies: filteredReplies }));
         } else {
           newCommentsRollback.push(this.comments[i]);
         }
@@ -464,10 +458,7 @@ struct ProductDetailPage {
       if (i === commentIndex) {
         const comment = this.comments[i];
         const filteredReplies = comment.replies ? comment.replies.filter(r => r.id !== replyId) : [];
-        newComments.push({
-          ...comment,
-          replies: filteredReplies
-        });
+        newComments.push(copyComment(comment, { replies: filteredReplies }));
       } else {
         newComments.push(this.comments[i]);
       }
@@ -488,10 +479,7 @@ struct ProductDetailPage {
       const rollbackComments: IComment[] = [];
       for (let i = 0; i < this.comments.length; i++) {
         if (i === commentIndex) {
-          rollbackComments.push({
-            ...this.comments[i],
-            replies: originalReplies
-          });
+          rollbackComments.push(copyComment(this.comments[i], { replies: originalReplies }));
         } else {
           rollbackComments.push(this.comments[i]);
         }
@@ -559,20 +547,16 @@ struct ProductDetailPage {
       if (i === commentIndex) {
         const newReplies = comment.replies.map((r, idx) => {
           if (idx === replyIndex) {
-            return {
-              ...r,
+            return copyReply(r, {
               likes: newLikes,
               dislikes: newDislikes,
               likedBy: newLikedBy,
               dislikedBy: newDislikedBy
-            };
+            });
           }
           return r;
         });
-        newComments.push({
-          ...comment,
-          replies: newReplies
-        });
+        newComments.push(copyComment(comment, { replies: newReplies }));
       } else {
         newComments.push(this.comments[i]);
       }
@@ -645,20 +629,16 @@ struct ProductDetailPage {
       if (i === commentIndex) {
         const newReplies = comment.replies.map((r, idx) => {
           if (idx === replyIndex) {
-            return {
-              ...r,
+            return copyReply(r, {
               likes: newLikes,
               dislikes: newDislikes,
               likedBy: newLikedBy,
               dislikedBy: newDislikedBy
-            };
+            });
           }
           return r;
         });
-        newComments.push({
-          ...comment,
-          replies: newReplies
-        });
+        newComments.push(copyComment(comment, { replies: newReplies }));
       } else {
         newComments.push(this.comments[i]);
       }

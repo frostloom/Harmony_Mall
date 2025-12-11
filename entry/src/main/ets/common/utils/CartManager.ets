@@ -16,19 +16,20 @@ export class CartManager {
     let cartList: CartItem[] = AppStorage.Get<CartItem[]>(CartManager.STORAGE_KEY) || [];
     
     // Check for duplicate (same id, color, capacity)
-    let existingItem = cartList.find(item => 
+    let existingIndex = cartList.findIndex(item => 
       item.id === product.id && 
       item.selectedColor === color && 
       item.selectedCapacity === capacity
     );
 
-    if (existingItem) {
-      existingItem.quantity += quantity;
+    if (existingIndex >= 0) {
+      cartList[existingIndex].quantity += quantity;
     } else {
       cartList.push(new CartItem(product, quantity, color, capacity));
     }
 
-    AppStorage.SetOrCreate(CartManager.STORAGE_KEY, cartList);
+    // 创建新数组引用以触发 @StorageLink 响应式更新
+    AppStorage.SetOrCreate(CartManager.STORAGE_KEY, cartList.slice());
   }
 
   /**
@@ -52,10 +53,11 @@ export class CartManager {
    */
   static updateQuantity(cartId: number, newQuantity: number): void {
     let cartList: CartItem[] = AppStorage.Get<CartItem[]>(CartManager.STORAGE_KEY) || [];
-    let item = cartList.find(i => i.cartId === cartId);
-    if (item) {
-      item.quantity = newQuantity;
-      AppStorage.SetOrCreate(CartManager.STORAGE_KEY, cartList);
+    let index = cartList.findIndex(i => i.cartId === cartId);
+    if (index >= 0) {
+      cartList[index].quantity = newQuantity;
+      // 创建新数组引用以触发 @StorageLink 响应式更新
+      AppStorage.SetOrCreate(CartManager.STORAGE_KEY, cartList.slice());
     }
   }
 
@@ -64,10 +66,11 @@ export class CartManager {
    */
   static toggleSelection(cartId: number): void {
     let cartList: CartItem[] = AppStorage.Get<CartItem[]>(CartManager.STORAGE_KEY) || [];
-    let item = cartList.find(i => i.cartId === cartId);
-    if (item) {
-      item.isSelected = !item.isSelected;
-      AppStorage.SetOrCreate(CartManager.STORAGE_KEY, cartList);
+    let index = cartList.findIndex(i => i.cartId === cartId);
+    if (index >= 0) {
+      cartList[index].isSelected = !cartList[index].isSelected;
+      // 创建新数组引用以触发 @StorageLink 响应式更新
+      AppStorage.SetOrCreate(CartManager.STORAGE_KEY, cartList.slice());
     }
   }
 
@@ -77,7 +80,8 @@ export class CartManager {
   static setAllSelection(isSelected: boolean): void {
     let cartList: CartItem[] = AppStorage.Get<CartItem[]>(CartManager.STORAGE_KEY) || [];
     cartList.forEach(item => item.isSelected = isSelected);
-    AppStorage.SetOrCreate(CartManager.STORAGE_KEY, cartList);
+    // 创建新数组引用以触发 @StorageLink 响应式更新
+    AppStorage.SetOrCreate(CartManager.STORAGE_KEY, cartList.slice());
   }
 
   /**
