@@ -352,9 +352,9 @@ struct ProductDetailPage {
       return;
     }
 
-    // 1. 找到要回复的评论的索引
-    const commentIndex = this.comments.findIndex(c => c.id === this.replyingToCommentId);
-    if (commentIndex === -1) {
+    // 1. 找到要回复的评论
+    const comment = this.comments.find(c => c.id === this.replyingToCommentId);
+    if (!comment) {
       promptAction.showToast({ message: '评论不存在' });
       return;
     }
@@ -374,43 +374,38 @@ struct ProductDetailPage {
       dislikedBy: []
     };
 
-    // 3. 保存输入内容并清空状态（在修改数据之前）
+    // 3. 立即添加到本地状态 - 创建新的 replies 数组
+    if (!comment.replies) {
+      comment.replies = [];
+    }
+
+    // 创建新的 replies 数组引用
+    const newReplies: IReply[] = [];
+    for (let i = 0; i < comment.replies.length; i++) {
+      newReplies.push(comment.replies[i]);
+    }
+    newReplies.push(newReply);
+    comment.replies = newReplies;
+
+    // 4. 触发UI更新
+    this.refreshCounter++;
+
+    console.log('Reply added, total replies:', comment.replies.length, 'refreshCounter:', this.refreshCounter);
+
+    // 5. 保存输入内容并清空状态
     const replyContent = this.replyInput;
     const replyingToCommentId = this.replyingToCommentId;
     const replyingToUsername = this.replyingToUsername;
 
-    // 4. 立即添加到本地状态 - 创建新的 comments 数组以触发 UI 更新
-    const newComments: IComment[] = [];
-    for (let i = 0; i < this.comments.length; i++) {
-      if (i === commentIndex) {
-        // 为目标评论创建新的 replies 数组
-        const comment = this.comments[i];
-        const newReplies: IReply[] = comment.replies ? comment.replies.slice() : [];
-        newReplies.push(newReply);
-
-        // 创建新的评论对象
-        newComments.push(copyComment(comment, { replies: newReplies }));
-      } else {
-        newComments.push(this.comments[i]);
-      }
-    }
-    this.comments = newComments;
-
-    // 5. 触发UI更新
-    this.refreshCounter++;
-
-    console.log('Reply added, total replies:', this.comments[commentIndex].replies.length, 'refreshCounter:', this.refreshCounter);
-
-    // 6. 清空输入状态
     this.replyInput = '';
     this.showReplyInput = false;
     this.replyingToCommentId = '';
     this.replyingToUsername = '';
 
-    // 7. 显示成功提示
-    promptAction.showToast({ message: '✅ 回复成功' });
+    // 6. 显示成功提示
+    promptAction.showToast({ message: '回复成功' });
 
-    // 8. 后台保存到数据库
+    // 7. 后台保存到数据库
     const success = await CommentManager.addReply(
       replyingToCommentId,
       this.currentUsername,
@@ -420,20 +415,13 @@ struct ProductDetailPage {
     );
 
     if (!success) {
-      // 如果保存失败，从列表中移除该回复
-      const newCommentsRollback: IComment[] = [];
-      for (let i = 0; i < this.comments.length; i++) {
-        if (i === commentIndex) {
-          const comment = this.comments[i];
-          const filteredReplies = comment.replies ? comment.replies.filter(r => r.id !== newReply.id) : [];
-          newCommentsRollback.push(copyComment(comment, { replies: filteredReplies }));
-        } else {
-          newCommentsRollback.push(this.comments[i]);
-        }
+      // 如果保存失败，从列表中移除
+      const failedComment = this.comments.find(c => c.id === replyingToCommentId);
+      if (failedComment && failedComment.replies) {
+        failedComment.replies = failedComment.replies.filter(r => r.id !== newReply.id);
+        this.refreshCounter++;
       }
-      this.comments = newCommentsRollback;
-      this.refreshCounter++;
-      promptAction.showToast({ message: '❌ 回复失败，请重试' });
+      promptAction.showToast({ message: '回复失败，请重试' });
     }
   }
 
@@ -445,48 +433,26 @@ struct ProductDetailPage {
   }
 
   async handleDeleteReply(commentId: string, replyId: string): Promise<void> {
-    // 1. 找到评论的索引
-    const commentIndex = this.comments.findIndex(c => c.id === commentId);
-    if (commentIndex === -1 || !this.comments[commentIndex].replies) return;
+    // 1. 找到评论
+    const comment = this.comments.find(c => c.id === commentId);
+    if (!comment || !comment.replies) return;
 
-    // 2. 保存原始回复（用于回滚）
-    const originalReplies = this.comments[commentIndex].replies;
+    // 2. 立即从本地状态中删除回复
+    comment.replies = comment.replies.filter(r => r.id !== replyId);
 
-    // 3. 立即从本地状态中删除回复 - 创建新的 comments 数组
-    const newComments: IComment[] = [];
-    for (let i = 0; i < this.comments.length; i++) {
-      if (i === commentIndex) {
-        const comment = this.comments[i];
-        const filteredReplies = comment.replies ? comment.replies.filter(r => r.id !== replyId) : [];
-        newComments.push(copyComment(comment, { replies: filteredReplies }));
-      } else {
-        newComments.push(this.comments[i]);
-      }
-    }
-    this.comments = newComments;
-
-    // 4. 触发UI更新
+    // 3. 触发UI更新
     this.refreshCounter++;
 
-    // 5. 显示成功提示
-    promptAction.showToast({ message: '✅ 删除成功' });
+    // 4. 显示成功提示
+    promptAction.showToast({ message: '删除成功' });
 
-    // 6. 后台从数据库删除
+    // 5. 后台从数据库删除
     const success = await CommentManager.deleteReply(commentId, replyId);
 
     if (!success) {
-      // 如果删除失败，恢复原始回复
-      const rollbackComments: IComment[] = [];
-      for (let i = 0; i < this.comments.length; i++) {
-        if (i === commentIndex) {
-          rollbackComments.push(copyComment(this.comments[i], { replies: originalReplies }));
-        } else {
-          rollbackComments.push(this.comments[i]);
-        }
-      }
-      this.comments = rollbackComments;
-      this.refreshCounter++;
-      promptAction.showToast({ message: '❌ 删除失败，请重试' });
+      // 如果删除失败，重新加载评论
+      await this.loadComments();
+      promptAction.showToast({ message: '删除失败，请重试' });
     }
   }
 
@@ -511,57 +477,29 @@ struct ProductDetailPage {
     console.log('Current reply likes:', reply.likes, 'likedBy:', reply.likedBy);
 
     // Initialize arrays if undefined
-    const likedBy = reply.likedBy || [];
-    const dislikedBy = reply.dislikedBy || [];
-
-    // Calculate new values
-    let newLikedBy = [...likedBy];
-    let newDislikedBy = [...dislikedBy];
-    let newLikes = reply.likes || 0;
-    let newDislikes = reply.dislikes || 0;
+    if (!reply.likedBy) reply.likedBy = [];
+    if (!reply.dislikedBy) reply.dislikedBy = [];
 
     // Remove from dislike if exists
-    const dislikeIndex = newDislikedBy.indexOf(this.currentUsername);
+    const dislikeIndex = reply.dislikedBy.indexOf(this.currentUsername);
     if (dislikeIndex > -1) {
-      newDislikedBy.splice(dislikeIndex, 1);
-      newDislikes = Math.max(0, newDislikes - 1);
+      reply.dislikedBy.splice(dislikeIndex, 1);
+      reply.dislikes = Math.max(0, (reply.dislikes || 0) - 1);
     }
 
     // Toggle like
-    const likeIndex = newLikedBy.indexOf(this.currentUsername);
+    const likeIndex = reply.likedBy.indexOf(this.currentUsername);
     if (likeIndex > -1) {
       // Remove like (撤销点赞)
-      newLikedBy.splice(likeIndex, 1);
-      newLikes = Math.max(0, newLikes - 1);
-      console.log('Removed reply like, new likes:', newLikes);
+      reply.likedBy.splice(likeIndex, 1);
+      reply.likes = Math.max(0, (reply.likes || 0) - 1);
+      console.log('Removed reply like, new likes:', reply.likes);
     } else {
       // Add like (点赞)
-      newLikedBy.push(this.currentUsername);
-      newLikes = newLikes + 1;
-      console.log('Added reply like, new likes:', newLikes);
+      reply.likedBy.push(this.currentUsername);
+      reply.likes = (reply.likes || 0) + 1;
+      console.log('Added reply like, new likes:', reply.likes);
     }
-
-    // Create new comments array with updated reply
-    const newComments: IComment[] = [];
-    for (let i = 0; i < this.comments.length; i++) {
-      if (i === commentIndex) {
-        const newReplies = comment.replies.map((r, idx) => {
-          if (idx === replyIndex) {
-            return copyReply(r, {
-              likes: newLikes,
-              dislikes: newDislikes,
-              likedBy: newLikedBy,
-              dislikedBy: newDislikedBy
-            });
-          }
-          return r;
-        });
-        newComments.push(copyComment(comment, { replies: newReplies }));
-      } else {
-        newComments.push(this.comments[i]);
-      }
-    }
-    this.comments = newComments;
 
     // Force UI update
     this.refreshCounter++;
@@ -593,57 +531,29 @@ struct ProductDetailPage {
     console.log('Current reply dislikes:', reply.dislikes, 'dislikedBy:', reply.dislikedBy);
 
     // Initialize arrays if undefined
-    const likedBy = reply.likedBy || [];
-    const dislikedBy = reply.dislikedBy || [];
-
-    // Calculate new values
-    let newLikedBy = [...likedBy];
-    let newDislikedBy = [...dislikedBy];
-    let newLikes = reply.likes || 0;
-    let newDislikes = reply.dislikes || 0;
+    if (!reply.likedBy) reply.likedBy = [];
+    if (!reply.dislikedBy) reply.dislikedBy = [];
 
     // Remove from like if exists
-    const likeIndex = newLikedBy.indexOf(this.currentUsername);
+    const likeIndex = reply.likedBy.indexOf(this.currentUsername);
     if (likeIndex > -1) {
-      newLikedBy.splice(likeIndex, 1);
-      newLikes = Math.max(0, newLikes - 1);
+      reply.likedBy.splice(likeIndex, 1);
+      reply.likes = Math.max(0, (reply.likes || 0) - 1);
     }
 
     // Toggle dislike
-    const dislikeIndex = newDislikedBy.indexOf(this.currentUsername);
+    const dislikeIndex = reply.dislikedBy.indexOf(this.currentUsername);
     if (dislikeIndex > -1) {
       // Remove dislike (撤销点踩)
-      newDislikedBy.splice(dislikeIndex, 1);
-      newDislikes = Math.max(0, newDislikes - 1);
-      console.log('Removed reply dislike, new dislikes:', newDislikes);
+      reply.dislikedBy.splice(dislikeIndex, 1);
+      reply.dislikes = Math.max(0, (reply.dislikes || 0) - 1);
+      console.log('Removed reply dislike, new dislikes:', reply.dislikes);
     } else {
       // Add dislike (点踩)
-      newDislikedBy.push(this.currentUsername);
-      newDislikes = newDislikes + 1;
-      console.log('Added reply dislike, new dislikes:', newDislikes);
+      reply.dislikedBy.push(this.currentUsername);
+      reply.dislikes = (reply.dislikes || 0) + 1;
+      console.log('Added reply dislike, new dislikes:', reply.dislikes);
     }
-
-    // Create new comments array with updated reply
-    const newComments: IComment[] = [];
-    for (let i = 0; i < this.comments.length; i++) {
-      if (i === commentIndex) {
-        const newReplies = comment.replies.map((r, idx) => {
-          if (idx === replyIndex) {
-            return copyReply(r, {
-              likes: newLikes,
-              dislikes: newDislikes,
-              likedBy: newLikedBy,
-              dislikedBy: newDislikedBy
-            });
-          }
-          return r;
-        });
-        newComments.push(copyComment(comment, { replies: newReplies }));
-      } else {
-        newComments.push(this.comments[i]);
-      }
-    }
-    this.comments = newComments;
 
     // Force UI update
     this.refreshCounter++;

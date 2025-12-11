@@ -91,7 +91,7 @@ export class AIService {
         extraData: {
           model: 'deepseek-chat',
           messages: [
-            { role: 'system', content: 'You are a helpful shopping assistant for a digital product store (phones, computers). Keep responses concise and friendly. If summarizing comments, provide a structured summary.' },
+            { role: 'system', content: '你是一个数码产品商店的智能导购助手，请始终使用中文回复。回复要简洁、友好、可爱。如果用户询问推荐或评价，提供简短有用的建议。' },
             { role: 'user', content: text }
           ],
           stream: false
