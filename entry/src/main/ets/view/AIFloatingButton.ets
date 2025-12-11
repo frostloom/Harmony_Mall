@@ -20,8 +20,16 @@ export default struct AIFloatingButton {
   @State isPressed: boolean = false;
   @State scaleRatio: number = 1.0;
   @State shadowRadius: number = 10;
+  
+  // Panel State
+  @State isExpanded: boolean = false;
+  
+  // Props
+  @Prop showSummarize: boolean;
 
-  onClickAction: () => void = () => {};
+  // Callbacks
+  onChatAction: () => void = () => {};
+  onSummarizeAction: () => void = () => {};
 
   aboutToAppear() {
     this.startBreathingAnimation();
@@ -33,7 +41,7 @@ export default struct AIFloatingButton {
    * Continuous breathing animation (Sine-like via EaseInOut)
    */
   startBreathingAnimation() {
-    if (this.isPressed) return; 
+    if (this.isPressed || this.isExpanded) return; 
     
     animateTo({
       duration: 1500, // 3s cycle
@@ -67,35 +75,108 @@ export default struct AIFloatingButton {
     }
   }
 
-  build() {
-    Stack({ alignContent: Alignment.Center }) {
-      Circle({ width: 56, height: 56 })
-        .fill(Color.White)
-        .shadow({ radius: this.shadowRadius, color: '#40000000', offsetX: 2, offsetY: 2 })
-      
-      Image($r('app.media.ic_ai_assistant'))
-        .width(56)
-        .height(56)
-        .objectFit(ImageFit.Contain)
+  togglePanel() {
+    this.triggerHaptic();
+    animateTo({ duration: 300, curve: Curve.FastOutSlowIn }, () => {
+      this.isExpanded = !this.isExpanded;
+    });
+    
+    if (this.isExpanded) {
+      this.stopBreathingAnimation();
+    } else {
+      this.startBreathingAnimation();
     }
-    .width(56)
-    .height(56)
-    .scale({ 
-      x: this.isPressed ? 0.95 : this.scaleRatio, 
-      y: this.isPressed ? 0.95 : this.scaleRatio 
-    })
-    .onClick(() => {
-        this.triggerHaptic();
-        this.onClickAction();
-    })
-    .onTouch((event: TouchEvent) => {
-      if (event.type === TouchType.Down) {
-        this.isPressed = true;
-        this.stopBreathingAnimation();
-      } else if (event.type === TouchType.Up) {
-        this.isPressed = false;
-        this.startBreathingAnimation();
+  }
+
+  @Builder
+  MenuButton(icon: Resource, text: string, onClick: () => void) {
+    Row() {
+      // Text Label (White Bubble)
+      Text(text)
+        .fontSize(14)
+        .fontColor('#333333')
+        .fontWeight(FontWeight.Medium)
+        .padding({ left: 12, right: 12, top: 8, bottom: 8 })
+        .backgroundColor(Color.White)
+        .borderRadius(16)
+        .shadow({ radius: 4, color: '#10000000', offsetY: 1 })
+        .margin({ right: 12 })
+
+      // Icon Bubble
+      Row() {
+        Image(icon)
+           .width(24)
+           .height(24)
+           .objectFit(ImageFit.Contain)
       }
+      .width(40)
+      .height(40)
+      .borderRadius(20)
+      .backgroundColor(Color.White)
+      .shadow({ radius: 8, color: '#10000000', offsetY: 2 })
+      .justifyContent(FlexAlign.Center)
+    }
+    .height(48)
+    .margin({ bottom: 12 })
+    .justifyContent(FlexAlign.End) // Align to right (assuming button is on right)
+    .onClick(() => {
+       this.triggerHaptic();
+       this.togglePanel(); // Close panel
+       onClick();
     })
+    .transition({ type: TransitionType.All, opacity: 0, translate: { y: 20 } })
+  }
+
+  build() {
+    Column() {
+      // Expanded Menu (Conditional)
+      if (this.isExpanded) {
+        Column() {
+           // Summarize Button (Optional)
+           if (this.showSummarize) {
+             this.MenuButton($r('app.media.ic_corgi'), '总结评论', this.onSummarizeAction)
+           }
+           
+           // Chat Button (Always)
+           this.MenuButton($r('app.media.ic_corgi'), '聊天: 选购小助手', this.onChatAction)
+        }
+        .alignItems(HorizontalAlign.End) // Align menu items to right
+        .padding({ right: 6 }) // Align with center of main button
+      }
+
+      // Main Floating Button
+      Stack({ alignContent: Alignment.Center }) {
+        Circle({ width: 56, height: 56 })
+          .fill(Color.White)
+          .shadow({ radius: this.shadowRadius, color: '#40000000', offsetX: 2, offsetY: 2 })
+        
+        Image($r('app.media.ic_ai_assistant'))
+          .width(56)
+          .height(56)
+          .objectFit(ImageFit.Contain)
+      }
+      .width(56)
+      .height(56)
+      .scale({ 
+        x: this.isPressed ? 0.95 : this.scaleRatio, 
+        y: this.isPressed ? 0.95 : this.scaleRatio 
+      })
+      .onClick(() => {
+          this.togglePanel();
+      })
+      .onTouch((event: TouchEvent) => {
+        if (event.type === TouchType.Down) {
+          this.isPressed = true;
+          if (!this.isExpanded) this.stopBreathingAnimation();
+        } else if (event.type === TouchType.Up) {
+          this.isPressed = false;
+          if (!this.isExpanded) this.startBreathingAnimation();
+        }
+      })
+    }
+    .alignItems(HorizontalAlign.End) // Overall Column aligned Right
+    // .width(150) // Need width for text? No, let content size it.
+    // Ensure it doesn't clip events
+    .hitTestBehavior(HitTestMode.Default) 
   }
 }

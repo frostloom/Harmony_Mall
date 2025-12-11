@@ -5,6 +5,9 @@
     "pages/HomePage",
     "pages/ProductDetailPage",
     "pages/ProfilePage",
-    "pages/FavoritesPage"
+    "pages/FavoritesPage",
+    "pages/CartPage",
+    "pages/MainPage",
+    "pages/MessagePage"
   ]
 }

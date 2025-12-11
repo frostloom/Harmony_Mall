@@ -83,6 +83,9 @@ export class FavoritesManager {
       await FavoritesManager.preferencesInstance.put(FavoritesManager.FAVORITES_KEY, JSON.stringify(favorites));
       await FavoritesManager.preferencesInstance.flush();
 
+      // Notify listeners
+      AppStorage.SetOrCreate('favoriteUpdateTrigger', Date.now());
+
       console.log('FavoritesManager: Favorite added successfully');
       return true;
     } catch (err) {
@@ -108,6 +111,9 @@ export class FavoritesManager {
 
       await FavoritesManager.preferencesInstance.put(FavoritesManager.FAVORITES_KEY, JSON.stringify(filteredFavorites));
       await FavoritesManager.preferencesInstance.flush();
+
+      // Notify listeners
+      AppStorage.SetOrCreate('favoriteUpdateTrigger', Date.now());
 
       console.log('FavoritesManager: Favorite removed successfully');
       return true;

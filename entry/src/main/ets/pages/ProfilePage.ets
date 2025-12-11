@@ -22,9 +22,8 @@ import { BusinessError } from '@kit.BasicServicesKit';
 /**
  * Profile page - User center.
  */
-@Entry
 @Component
-struct ProfilePage {
+export struct ProfileView {
   @State currentUsername: string = '';
   @State userAvatar: string = '';
   @State email: string = '';
@@ -56,18 +55,6 @@ struct ProfilePage {
     Column() {
       // Navigation Bar
       Row() {
-        Text('←')
-          .fontSize(28)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(Color.White)
-          .width(40)
-          .height(40)
-          .textAlign(TextAlign.Center)
-          .onClick(() => {
-            router.back();
-          })
-          .margin({ left: 8 })
-
         Text('个人中心')
           .fontSize(20)
           .fontWeight(FontWeight.Bold)
@@ -78,6 +65,7 @@ struct ProfilePage {
       .height(56)
       .backgroundColor($r('app.color.focus_color'))
       .alignItems(VerticalAlign.Center)
+      .padding({ left: 16 })
 
       Scroll() {
         Column() {
@@ -145,6 +133,20 @@ struct ProfilePage {
           }
           .width(Const.FULL_WIDTH)
           .backgroundColor(Color.White)
+          .margin({ bottom: 12 })
+
+          // Logout Button
+          Button('退出登录')
+            .width('90%')
+            .height(44)
+            .margin({ top: 32, bottom: 24 })
+            .alignSelf(ItemAlign.Center)
+            .backgroundColor('#FF3B30')
+            .fontColor(Color.White)
+            .fontSize(16)
+            .onClick(() => {
+              this.handleLogout();
+            })
         }
       }
       .layoutWeight(1)
@@ -167,6 +169,43 @@ struct ProfilePage {
     .width(Const.FULL_WIDTH)
     .height(Const.FULL_HEIGHT)
     .backgroundColor('#F1F3F5')
+  }
+
+  /**
+   * Handle logout action.
+   */
+  handleLogout(): void {
+    promptAction.showDialog({
+      title: '提示',
+      message: '确定要退出登录吗？',
+      buttons: [
+        {
+          text: '取消',
+          color: '#999999'
+        },
+        {
+          text: '确定',
+          color: $r('app.color.focus_color')
+        }
+      ]
+    }).then((data) => {
+      if (data.index === 1) {
+        this.performLogout();
+      }
+    });
+  }
+
+  /**
+   * Perform logout operation.
+   */
+  performLogout(): void {
+    UserManager.logout().then(() => {
+      router.replaceUrl({
+        url: 'pages/LoginPage'
+      });
+    }).catch((err: BusinessError) => {
+      console.error('Logout failed:', err.code, err.message);
+    });
   }
 
   @Builder
@@ -527,6 +566,17 @@ struct ProfilePage {
     .onClick(() => {
       this.showAvatarDialog = false;
     })
+  }
+}
+
+@Entry
+@Component
+struct ProfilePage {
+  build() {
+    Column() {
+      ProfileView()
+    }
+    .height('100%')
   }
 }
 

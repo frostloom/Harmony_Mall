@@ -28,12 +28,25 @@ export default struct FlowItemComponent {
   item: ProductItem = waterFlowData[0];
   @State isFavorited: boolean = false;
   @State currentUsername: string = '';
+  
+  // Watch for global updates
+  @StorageProp('favoriteUpdateTrigger') @Watch('onFavoriteChange') trigger: number = 0;
 
   async aboutToAppear(): Promise<void> {
     const user = await UserManager.getCurrentUser();
-    if (user && this.item.id) {
+    if (user) {
       this.currentUsername = user.username;
-      this.isFavorited = await FavoritesManager.isFavorited(this.item.id, user.username);
+      this.checkStatus();
+    }
+  }
+
+  onFavoriteChange() {
+    this.checkStatus();
+  }
+
+  async checkStatus() {
+    if (this.currentUsername && this.item.id) {
+       this.isFavorited = await FavoritesManager.isFavorited(this.item.id, this.currentUsername);
     }
   }
 
