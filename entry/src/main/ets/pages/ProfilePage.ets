@@ -83,246 +83,36 @@ export struct ProfileView {
 
   build() {
     Column() {
-      // Navigation Bar
-      Row() {
-        Text('个人中心')
-          .fontSize(20)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(Color.White)
-          .margin({ left: 8 })
-      }
-      .width(Const.FULL_WIDTH)
-      .height(56)
-      .backgroundColor($r('app.color.focus_color'))
-      .alignItems(VerticalAlign.Center)
-      .padding({ left: 16 })
+      this.HeaderArea()
 
       Scroll() {
         Column() {
-          // User Header Section with gradient background
-          Column() {
-            Row() {
-              // Avatar
-              Stack() {
-                if (this.userAvatar) {
-                  Image(this.userAvatar)
-                    .width(70)
-                    .height(70)
-                    .borderRadius(35)
-                    .objectFit(ImageFit.Cover)
-                    .border({ width: 2, color: Color.White })
-                } else {
-                  Image($r('app.media.icon'))
-                    .width(70)
-                    .height(70)
-                    .borderRadius(35)
-                    .border({ width: 2, color: Color.White })
-                }
-              }
-              .onClick(() => {
-                this.handleChangeAvatar();
-              })
+          // cute stats & quick chips
+          this.StatCard()
+          this.ActionRow()
 
-              // User Info
-              Column() {
-                Text(this.nickname !== '未设置' ? this.nickname : this.currentUsername)
-                  .fontSize(22)
-                  .fontWeight(FontWeight.Bold)
-                  .fontColor(Color.White)
-
-                // Show username if nickname is set
-                if (this.nickname !== '未设置' && this.nickname !== this.currentUsername) {
-                  Text(`@${this.currentUsername}`)
-                    .fontSize(13)
-                    .fontColor('rgba(255, 255, 255, 0.8)')
-                    .margin({ top: 4 })
-                }
-
-                Row() {
-                  Text(`会员等级: LV${this.memberLevel}`)
-                    .fontSize(13)
-                    .fontColor('#FFD700')
-                    .backgroundColor('rgba(255, 215, 0, 0.2)')
-                    .padding({ left: 8, right: 8, top: 3, bottom: 3 })
-                    .borderRadius(10)
-
-                  Text(`积分: ${this.points}`)
-                    .fontSize(13)
-                    .fontColor('#FFD700')
-                    .backgroundColor('rgba(255, 215, 0, 0.2)')
-                    .padding({ left: 8, right: 8, top: 3, bottom: 3 })
-                    .borderRadius(10)
-                    .margin({ left: 8 })
-                }
-                .margin({ top: 8 })
-              }
-              .alignItems(HorizontalAlign.Start)
-              .margin({ left: 16 })
-              .layoutWeight(1)
-            }
-            .width(Const.FULL_WIDTH)
-            .padding({ left: 20, right: 20, top: 20, bottom: 20 })
-          }
-          .width(Const.FULL_WIDTH)
-          .linearGradient({
-            angle: 135,
-            colors: [[$r('app.color.focus_color'), 0.0], ['#FF6B9D', 1.0]]
-          })
-          .margin({ bottom: 12 })
-
-          // Quick Stats Section
-          Row() {
-            this.StatItem('收藏', `${this.favoriteCount}`, () => {
-              this.handleViewFavorites();
-            })
-            Divider().vertical(true).height(30).color('#E0E0E0')
-            this.StatItem('关注', `${this.followCount}`, () => {
-              promptAction.showToast({ message: '关注功能开发中' });
-            })
-            Divider().vertical(true).height(30).color('#E0E0E0')
-            this.StatItem('足迹', `${this.historyCount}`, () => {
-              this.handleViewHistory();
-            })
-            Divider().vertical(true).height(30).color('#E0E0E0')
-            this.StatItem('优惠券', `${this.couponCount}`, () => {
-              promptAction.showToast({ message: '优惠券功能开发中' });
-            })
-          }
-          .width(Const.FULL_WIDTH)
-          .height(70)
-          .backgroundColor(Color.White)
-          .justifyContent(FlexAlign.SpaceAround)
-          .margin({ bottom: 12 })
-
-          // Personal Information Section
-          Column() {
-            Row() {
-              Text('个人资料')
-                .fontSize(16)
-                .fontWeight(FontWeight.Bold)
-                .fontColor('#333333')
-            }
-            .width(Const.FULL_WIDTH)
-            .padding({ left: 16, right: 16, top: 12, bottom: 12 })
-            .backgroundColor('#F8F8F8')
-
-            this.ProfileItem('昵称', this.nickname, () => {
-              this.handleChangeNickname();
-            })
-
-            this.ProfileItem('用户名', this.currentUsername, () => {
-              this.handleChangeUsername();
-            })
-
-            this.ProfileItem('性别', this.gender, () => {
-              this.handleChangeGender();
-            })
-
-            this.ProfileItem('生日', this.birthday, () => {
-              this.handleChangeBirthday();
-            })
-
-            this.ProfileItem('所在地', this.location, () => {
-              this.handleChangeLocation();
-            })
-          }
-          .width(Const.FULL_WIDTH)
-          .backgroundColor(Color.White)
-          .margin({ bottom: 12 })
-
-          // Contact Information Section
-          Column() {
-            Row() {
-              Text('联系方式')
-                .fontSize(16)
-                .fontWeight(FontWeight.Bold)
-                .fontColor('#333333')
-            }
-            .width(Const.FULL_WIDTH)
-            .padding({ left: 16, right: 16, top: 12, bottom: 12 })
-            .backgroundColor('#F8F8F8')
-
-            this.ProfileItem('邮箱', this.email, () => {
-              this.handleChangeEmail();
-            })
-
-            this.ProfileItem('手机号', this.phone, () => {
-              this.handleChangePhone();
-            })
-          }
-          .width(Const.FULL_WIDTH)
-          .backgroundColor(Color.White)
-          .margin({ bottom: 12 })
-
-          // Account Security Section
-          Column() {
-            Row() {
-              Text('账号安全')
-                .fontSize(16)
-                .fontWeight(FontWeight.Bold)
-                .fontColor('#333333')
-            }
-            .width(Const.FULL_WIDTH)
-            .padding({ left: 16, right: 16, top: 12, bottom: 12 })
-            .backgroundColor('#F8F8F8')
-
-            this.RecordItem('修改密码', () => {
-              promptAction.showToast({ message: '修改密码功能开发中' });
-            })
-
-            this.RecordItem('账号绑定', () => {
-              promptAction.showToast({ message: '账号绑定功能开发中' });
-            })
-          }
-          .width(Const.FULL_WIDTH)
-          .backgroundColor(Color.White)
-          .margin({ bottom: 12 })
-
-          // My Services Section
-          Column() {
-            Row() {
-              Text('我的服务')
-                .fontSize(16)
-                .fontWeight(FontWeight.Bold)
-                .fontColor('#333333')
-            }
-            .width(Const.FULL_WIDTH)
-            .padding({ left: 16, right: 16, top: 12, bottom: 12 })
-            .backgroundColor('#F8F8F8')
-
-            this.RecordItem('浏览记录', () => {
-              this.handleViewHistory();
-            })
-
-            this.RecordItem('收藏记录', () => {
-              this.handleViewFavorites();
-            })
-
-            this.RecordItem('客服中心', () => {
-              promptAction.showToast({ message: '客服中心功能开发中' });
-            })
-
-            this.RecordItem('设置', () => {
-              promptAction.showToast({ message: '设置功能开发中' });
-            })
-          }
-          .width(Const.FULL_WIDTH)
-          .backgroundColor(Color.White)
-          .margin({ bottom: 12 })
+          this.PersonalCard()
+          this.ContactCard()
+          this.SecurityCard()
+          this.ServicesCard()
 
           // Logout Button
           Button('退出登录')
             .width('90%')
-            .height(44)
-            .margin({ top: 32, bottom: 24 })
+            .height(48)
+            .margin({ top: 28, bottom: 36 })
             .alignSelf(ItemAlign.Center)
-            .backgroundColor('#FF3B30')
+            .backgroundColor('#FF6B9D')
             .fontColor(Color.White)
+            .fontWeight(FontWeight.Bold)
             .fontSize(16)
+            .shadow({ color: 'rgba(255, 107, 157, 0.35)', radius: 12, offsetY: 6 })
+            .borderRadius(14)
             .onClick(() => {
               this.handleLogout();
             })
         }
+        .padding({ left: 16, right: 16, bottom: 16 })
       }
       .layoutWeight(1)
       .scrollBar(BarState.Auto)
@@ -355,7 +145,7 @@ export struct ProfileView {
     }
     .width(Const.FULL_WIDTH)
     .height(Const.FULL_HEIGHT)
-    .backgroundColor('#F1F3F5')
+    .backgroundColor('#F7F8FA')
   }
 
   /**
@@ -455,20 +245,247 @@ export struct ProfileView {
   }
 
   @Builder
-  StatItem(label: string, value: string, onClick: () => void) {
+  HeaderArea() {
+    Stack({ alignContent: Alignment.TopStart }) {
+      Image($r('app.media.ic_app_background'))
+        .width(Const.FULL_WIDTH)
+        .height(160)
+        .objectFit(ImageFit.Cover)
+        .borderRadius({ bottomLeft: 28, bottomRight: 28 })
+
+      // soft bubbles for playful vibe
+      Row() {
+        Circle().width(60).height(60).fill('rgba(255,255,255,0.12)').margin({ left: 22, top: 18 })
+        Blank()
+        Circle().width(32).height(32).fill('rgba(255,255,255,0.18)').margin({ right: 42, top: 36 })
+      }
+      .width(Const.FULL_WIDTH)
+
+      Column() {
+        Row() {
+          Text('我的')
+            .fontSize(20)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#222222')
+        }
+        .width(Const.FULL_WIDTH)
+
+        Row() {
+          Stack() {
+            if (this.userAvatar) {
+              Image(this.userAvatar)
+                .width(76)
+                .height(76)
+                .borderRadius(38)
+                .objectFit(ImageFit.Cover)
+            } else {
+              Image($r('app.media.icon'))
+                .width(76)
+                .height(76)
+                .borderRadius(38)
+            }
+          }
+          .backgroundColor('rgba(255,255,255,0.35)')
+          .borderRadius(40)
+          .padding(3)
+          .onClick(() => this.handleChangeAvatar())
+
+          Column() {
+            Text(this.nickname !== '未设置' ? this.nickname : this.currentUsername)
+              .fontSize(22)
+              .fontWeight(FontWeight.Bold)
+              .fontColor('#222222')
+            if (this.nickname !== '未设置' && this.nickname !== this.currentUsername) {
+              Text(`@${this.currentUsername}`)
+                .fontSize(13)
+                .fontColor('#666666')
+                .margin({ top: 4 })
+            }
+            Row() {
+              this.TagPill(`LV${this.memberLevel}`, '#FFE7F1', '#FF5A99')
+              this.TagPill(`积分 ${this.points}`, '#D8F6FF', '#38B0E8')
+            }
+            .margin({ top: 10 })
+          }
+          .margin({ left: 16 })
+          .alignItems(HorizontalAlign.Start)
+          .layoutWeight(1)
+        }
+        .margin({ top: 22 })
+        .alignItems(VerticalAlign.Center)
+      }
+      .width(Const.FULL_WIDTH)
+      .padding({ left: 22, right: 22, top: 20, bottom: 20 })
+    }
+  }
+
+  @Builder
+  TagPill(text: string, bg: string, color: string) {
+    Text(text)
+      .fontSize(12)
+      .fontWeight(FontWeight.Medium)
+      .fontColor(color)
+      .padding({ left: 10, right: 10, top: 6, bottom: 6 })
+      .backgroundColor(bg)
+      .borderRadius(12)
+  }
+
+  @Builder
+  StatCard() {
+    Row() {
+      this.StatBubble('收藏', `${this.favoriteCount}`, '#FFF3F8', () => this.handleViewFavorites())
+      this.StatBubble('关注', `${this.followCount}`, '#EAF7FF', () => promptAction.showToast({ message: '关注功能开发中' }))
+      this.StatBubble('足迹', `${this.historyCount}`, '#FFF6E5', () => this.handleViewHistory())
+      this.StatBubble('优惠券', `${this.couponCount}`, '#EAFBF0', () => promptAction.showToast({ message: '优惠券功能开发中' }))
+    }
+    .width(Const.FULL_WIDTH)
+    .padding({ top: 14, bottom: 6 })
+    .justifyContent(FlexAlign.SpaceBetween)
+  }
+
+  @Builder
+  StatBubble(label: string, value: string, bgColor: string, onClick: () => void) {
     Column() {
       Text(value)
-        .fontSize(18)
+        .fontSize(19)
         .fontWeight(FontWeight.Bold)
         .fontColor('#333333')
       Text(label)
-        .fontSize(13)
-        .fontColor('#999999')
+        .fontSize(12)
+        .fontColor('#777777')
         .margin({ top: 4 })
     }
-    .layoutWeight(1)
-    .padding({ top: 12, bottom: 12 })
+    .width('23%')
+    .padding({ top: 14, bottom: 14 })
+    .backgroundColor(bgColor)
+    .borderRadius(14)
+    .shadow({ color: 'rgba(0,0,0,0.05)', radius: 12, offsetY: 6 })
+    .justifyContent(FlexAlign.Center)
+    .alignItems(HorizontalAlign.Center)
     .onClick(onClick)
+  }
+
+  @Builder
+  ActionRow() {
+    Row() {
+      this.ActionChip('⭐ 收藏夹', '#FFE7F1', () => this.handleViewFavorites())
+      this.ActionChip('👀 关注', '#EAF7FF', () => promptAction.showToast({ message: '关注功能开发中' }))
+      this.ActionChip('👣 足迹', '#FFF6E5', () => this.handleViewHistory())
+      this.ActionChip('🎟️ 优惠券', '#EAFBF0', () => promptAction.showToast({ message: '优惠券功能开发中' }))
+    }
+    .width(Const.FULL_WIDTH)
+    .margin({ top: 6, bottom: 12 })
+    .justifyContent(FlexAlign.SpaceBetween)
+  }
+
+  @Builder
+  ActionChip(label: string, bgColor: string, onClick: () => void) {
+    Text(label)
+      .fontSize(13)
+      .fontWeight(FontWeight.Medium)
+      .fontColor('#222222')
+      .padding({ left: 12, right: 12, top: 10, bottom: 10 })
+      .backgroundColor(bgColor)
+      .borderRadius(12)
+      .shadow({ color: 'rgba(0,0,0,0.04)', radius: 10, offsetY: 4 })
+      .onClick(onClick)
+      .stateStyles({
+        pressed: {
+          .backgroundColor('rgba(0,0,0,0.04)')
+        },
+        normal: {
+          .backgroundColor(bgColor)
+        }
+      })
+  }
+
+  @Builder
+  PersonalCard() {
+    Column() {
+      Row() {
+        Text('个人资料')
+          .fontSize(16)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#333333')
+      }
+      .padding({ left: 16, right: 16, top: 14, bottom: 10 })
+
+      this.ProfileItem('昵称', this.nickname, () => this.handleChangeNickname())
+      this.ProfileItem('用户名', this.currentUsername, () => this.handleChangeUsername())
+      this.ProfileItem('性别', this.gender, () => this.handleChangeGender())
+      this.ProfileItem('生日', this.birthday, () => this.handleChangeBirthday())
+      this.ProfileItem('所在地', this.location, () => this.handleChangeLocation())
+    }
+    .width(Const.FULL_WIDTH)
+    .backgroundColor(Color.White)
+    .borderRadius(18)
+    .shadow({ color: 'rgba(0,0,0,0.06)', radius: 14, offsetY: 8 })
+    .margin({ top: 12 })
+  }
+
+  @Builder
+  ContactCard() {
+    Column() {
+      Row() {
+        Text('联系方式')
+          .fontSize(16)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#333333')
+      }
+      .padding({ left: 16, right: 16, top: 14, bottom: 10 })
+
+      this.ProfileItem('邮箱', this.email, () => this.handleChangeEmail())
+      this.ProfileItem('手机号', this.phone, () => this.handleChangePhone())
+    }
+    .width(Const.FULL_WIDTH)
+    .backgroundColor(Color.White)
+    .borderRadius(18)
+    .shadow({ color: 'rgba(0,0,0,0.06)', radius: 14, offsetY: 8 })
+    .margin({ top: 12 })
+  }
+
+  @Builder
+  SecurityCard() {
+    Column() {
+      Row() {
+        Text('账号安全')
+          .fontSize(16)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#333333')
+      }
+      .padding({ left: 16, right: 16, top: 14, bottom: 10 })
+
+      this.RecordItem('修改密码', () => promptAction.showToast({ message: '修改密码功能开发中' }))
+      this.RecordItem('账号绑定', () => promptAction.showToast({ message: '账号绑定功能开发中' }))
+    }
+    .width(Const.FULL_WIDTH)
+    .backgroundColor(Color.White)
+    .borderRadius(18)
+    .shadow({ color: 'rgba(0,0,0,0.06)', radius: 14, offsetY: 8 })
+    .margin({ top: 12 })
+  }
+
+  @Builder
+  ServicesCard() {
+    Column() {
+      Row() {
+        Text('我的服务')
+          .fontSize(16)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#333333')
+      }
+      .padding({ left: 16, right: 16, top: 14, bottom: 10 })
+
+      this.RecordItem('浏览记录', () => this.handleViewHistory())
+      this.RecordItem('收藏记录', () => this.handleViewFavorites())
+      this.RecordItem('客服中心', () => promptAction.showToast({ message: '客服中心功能开发中' }))
+      this.RecordItem('设置', () => promptAction.showToast({ message: '设置功能开发中' }))
+    }
+    .width(Const.FULL_WIDTH)
+    .backgroundColor(Color.White)
+    .borderRadius(18)
+    .shadow({ color: 'rgba(0,0,0,0.06)', radius: 14, offsetY: 8 })
+    .margin({ top: 12 })
   }
 
   @Builder
@@ -500,10 +517,10 @@ export struct ProfileView {
     .width(Const.FULL_WIDTH)
     .padding({ left: 16, right: 16, top: 14, bottom: 14 })
     .onClick(onClick)
-    .border({ width: { bottom: 0.5 }, color: '#E8E8E8' })
+    .border({ width: { bottom: 0.5 }, color: '#F1F1F1' })
     .stateStyles({
       pressed: {
-        .backgroundColor('#F5F5F5')
+        .backgroundColor('#FAFAFA')
       },
       normal: {
         .backgroundColor(Color.White)
@@ -528,10 +545,10 @@ export struct ProfileView {
     .width(Const.FULL_WIDTH)
     .padding({ left: 16, right: 16, top: 14, bottom: 14 })
     .onClick(onClick)
-    .border({ width: { bottom: 0.5 }, color: '#E8E8E8' })
+    .border({ width: { bottom: 0.5 }, color: '#F1F1F1' })
     .stateStyles({
       pressed: {
-        .backgroundColor('#F5F5F5')
+        .backgroundColor('#FAFAFA')
       },
       normal: {
         .backgroundColor(Color.White)
@@ -1130,4 +1147,3 @@ struct ProfilePage {
     .height('100%')
   }
 }
-
