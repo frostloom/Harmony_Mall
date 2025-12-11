@@ -42,6 +42,7 @@ export struct ProfileView {
   @State followerCount: number = 0;
   @State historyCount: number = 0;
   @State couponCount: number = 0;
+  @StorageLink('topRectHeight') topRectHeight: number = 0;
   @State showUsernameDialog: boolean = false;
   @State newUsername: string = '';
   @State showEmailDialog: boolean = false;
@@ -418,7 +419,12 @@ export struct ProfileView {
         .alignItems(VerticalAlign.Center)
       }
       .width(Const.FULL_WIDTH)
-      .padding({ left: 22, right: 22, top: 20, bottom: 20 })
+      .padding({
+        left: 22,
+        right: 22,
+        top: this.getSafeTop() + 8,
+        bottom: 20
+      })
     }
   }
 
@@ -853,6 +859,10 @@ export struct ProfileView {
   handleChangeLocation(): void {
     this.newLocation = this.location === '未设置' ? '' : this.location;
     this.showLocationDialog = true;
+  }
+
+  private getSafeTop(): number {
+    return this.getUIContext().px2vp(this.topRectHeight || 0);
   }
 
   async confirmChangeLocation(): Promise<void> {
