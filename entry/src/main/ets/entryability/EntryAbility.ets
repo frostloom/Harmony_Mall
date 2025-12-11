@@ -66,6 +66,8 @@ export default class EntryAbility extends UIAbility {
         let topRectHeight = avoidArea.topRect.height;
         AppStorage.setOrCreate('topRectHeight', topRectHeight);
       } catch (error) {
+        // Cast error to BusinessError to access code and message
+        const err = error as BusinessError;
         Logger.error('EntryAbility',
           `Failed to set the window layout to full-screen mode. Code is ${err.code}, message is ${err.message}`);
       }

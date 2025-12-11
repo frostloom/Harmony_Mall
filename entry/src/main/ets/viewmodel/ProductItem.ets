@@ -57,6 +57,21 @@ export interface IProductItem {
    * 0: All, 1: Phone, 2: Computer, 3: Food, 4: Men, 5: Fresh, 6: Furniture
    */
   categoryId: number;
+
+  /**
+   * Product description.
+   */
+  description?: string;
+
+  /**
+   * Available colors.
+   */
+  colors?: string[];
+
+  /**
+   * Available capacities.
+   */
+  capacities?: string[];
 }
 
 /**
@@ -71,6 +86,9 @@ export default class ProductItem implements IProductItem {
   promotion: string;
   bonus_points: string;
   categoryId: number;
+  description?: string;
+  colors?: string[];
+  capacities?: string[];
 
   constructor(props: ProductItem) {
     this.id = props.id;
@@ -81,5 +99,8 @@ export default class ProductItem implements IProductItem {
     this.promotion = props.promotion;
     this.bonus_points = props.bonus_points;
     this.categoryId = props.categoryId;
+    this.description = props.description;
+    this.colors = props.colors;
+    this.capacities = props.capacities;
   }
 }

@@ -26,6 +26,26 @@ export default struct AIChatDialog {
   @State inputText: string = '';
   scroller: Scroller = new Scroller();
 
+  aboutToAppear() {
+    const initPrompt = AppStorage.Get<string>('ai_init_prompt');
+    if (initPrompt && initPrompt.length > 0) {
+      this.inputText = initPrompt;
+      // Delay slightly to ensure UI build? No, modify state is fine. 
+      // Need to execute sendMessage.
+      // Since aboutToAppear is before build, we can just push to messages directly or wait.
+      // But sendMessage uses this.inputText.
+      // Let's call sendMessage() but we might need a small delay if it relies on Scroller (which needs build).
+      // Scroller needs UI.
+      // Better: Use setTimeout.
+      setTimeout(() => {
+        this.sendMessage();
+      }, 100);
+      
+      // Clear storage
+      AppStorage.SetOrCreate('ai_init_prompt', '');
+    }
+  }
+
   sendMessage() {
     if (this.inputText.trim().length === 0) {
       return;

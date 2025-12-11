@@ -42,4 +42,3 @@ export default class Comment implements IComment {
     this.timestamp = props.timestamp;
   }
 }
-

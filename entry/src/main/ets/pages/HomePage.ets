@@ -108,8 +108,10 @@ struct HomePage {
       })
 
       // AI Floating Button
+      // AI Floating Button
       AIFloatingButton({
-        onClickAction: () => {
+        showSummarize: false,
+        onChatAction: () => {
           this.dialogController.open();
         }
       })

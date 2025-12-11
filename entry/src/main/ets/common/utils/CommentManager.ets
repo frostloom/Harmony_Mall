@@ -59,7 +59,6 @@ export class CommentManager {
       comments.push(newComment);
       await CommentManager.preferencesInstance.put(CommentManager.COMMENTS_KEY, JSON.stringify(comments));
       await CommentManager.preferencesInstance.flush();
-
       console.log('Comment added successfully');
       return true;
     } catch (err) {
@@ -123,7 +122,6 @@ export class CommentManager {
 
       await CommentManager.preferencesInstance.put(CommentManager.COMMENTS_KEY, JSON.stringify(filteredComments));
       await CommentManager.preferencesInstance.flush();
-
       console.log('CommentManager: Comment deleted successfully');
       return true;
     } catch (err) {
@@ -132,4 +130,3 @@ export class CommentManager {
     }
   }
 }
-
