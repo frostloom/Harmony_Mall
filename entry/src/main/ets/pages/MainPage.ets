@@ -17,6 +17,13 @@ struct MainPage {
   private updateTimer: number = -1;
 
   async aboutToAppear(): Promise<void> {
+    // 检查是否有传入的 tabIndex 参数
+    const params = router.getParams() as Record<string, number> | null;
+    if (params && params.tabIndex !== undefined) {
+      this.currentIndex = params.tabIndex;
+      this.tabsController.changeIndex(this.currentIndex);
+    }
+    
     // Initialize global refresh flags
     AppStorage.setOrCreate('messagePageRefresh', 0);
     AppStorage.setOrCreate('profilePageRefresh', 0);
@@ -58,7 +65,7 @@ struct MainPage {
 
       // Tab 3: Cart
       TabContent() {
-        CartView()
+        CartView({ showBackButton: false })
       }
       .tabBar(this.TabBuilder(2, '购物车', $r('app.media.ic_tab_cart'), 0))
 
