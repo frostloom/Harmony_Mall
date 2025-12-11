@@ -341,6 +341,21 @@ export struct ProfileView {
             .fontSize(20)
             .fontWeight(FontWeight.Bold)
             .fontColor('#222222')
+          Blank()
+          Button('个人主页')
+            .height(32)
+            .padding({ left: 12, right: 12 })
+            .backgroundColor('rgba(255,255,255,0.9)')
+            .fontColor('#222222')
+            .fontSize(13)
+            .borderRadius(12)
+            .shadow({ color: 'rgba(0,0,0,0.08)', radius: 8, offsetY: 4 })
+            .onClick(() => {
+              router.pushUrl({
+                url: 'pages/UserProfilePage',
+                params: { username: this.currentUsername }
+              });
+            })
         }
         .width(Const.FULL_WIDTH)
 
