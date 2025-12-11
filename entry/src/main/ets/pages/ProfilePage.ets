@@ -16,6 +16,8 @@
 import router from '@ohos.router';
 import { CommonConstants as Const } from '../common/constants/CommonConstants';
 import { UserManager } from '../common/utils/UserManager';
+import { FollowManager } from '../common/utils/FollowManager';
+import { FavoritesManager } from '../common/utils/FavoritesManager';
 import promptAction from '@ohos.promptAction';
 import { BusinessError } from '@kit.BasicServicesKit';
 
@@ -36,6 +38,7 @@ export struct ProfileView {
   @State points: number = 0;
   @State favoriteCount: number = 0;
   @State followCount: number = 0;
+  @State followerCount: number = 0;
   @State historyCount: number = 0;
   @State couponCount: number = 0;
   @State showUsernameDialog: boolean = false;
@@ -57,27 +60,98 @@ export struct ProfileView {
     await this.loadUserData();
   }
 
+  onPageShow(): void {
+    // Refresh data when page becomes visible
+    this.refreshData();
+  }
+
+  refreshData(): void {
+    if (this.currentUsername) {
+      FollowManager.getFollowingCount(this.currentUsername).then((count: number) => {
+        this.followCount = count;
+        console.log('ProfilePage: followCount refreshed to', count);
+      }).catch((error: Error) => {
+        console.log('ProfilePage: Error refreshing followCount', error);
+      });
+
+      FollowManager.getFollowerCount(this.currentUsername).then((count: number) => {
+        this.followerCount = count;
+        console.log('ProfilePage: followerCount refreshed to', count);
+      }).catch((error: Error) => {
+        console.log('ProfilePage: Error refreshing followerCount', error);
+      });
+
+      FavoritesManager.getFavoritesByUsername(this.currentUsername).then((favorites) => {
+        this.favoriteCount = favorites ? favorites.length : 0;
+        console.log('ProfilePage: favoriteCount refreshed to', this.favoriteCount);
+      }).catch((error: Error) => {
+        console.log('ProfilePage: Error refreshing favoriteCount', error);
+      });
+    }
+  }
   async loadUserData(): Promise<void> {
-    const user = await UserManager.getCurrentUser();
-    if (user) {
-      this.currentUsername = user.username;
-      this.email = user.email || '未设置';
-      this.phone = user.phone || '未设置';
-      this.userAvatar = user.avatar || '';
-      this.nickname = user.nickname || '未设置';
-      this.gender = user.gender || '未设置';
-      this.birthday = user.birthday || '未设置';
-      this.location = user.location || '未设置';
-      this.memberLevel = user.memberLevel || 1;
-      this.points = user.points || 0;
+    try {
+      const user = await UserManager.getCurrentUser();
+      if (user) {
+        this.currentUsername = user.username;
+        this.email = user.email || '未设置';
+        this.phone = user.phone || '未设置';
+        this.userAvatar = user.avatar || '';
+        this.nickname = user.nickname || '未设置';
+        this.gender = user.gender || '未设置';
+        this.birthday = user.birthday || '未设置';
+        this.location = user.location || '未设置';
+        this.memberLevel = user.memberLevel || 1;
+        this.points = user.points || 0;
 
-      // Load statistics (currently set to 0, can be loaded from database in the future)
-      this.favoriteCount = 0; // TODO: Load from favorites database
-      this.followCount = 0; // TODO: Load from follows database
-      this.historyCount = 0; // TODO: Load from history database
-      this.couponCount = 0; // TODO: Load from coupons database
+        console.log('ProfilePage: User data loaded:', user.username);
 
-      console.log('ProfilePage: User data loaded:', user.username, user.email, user.phone);
+        // Add a small delay to ensure FollowManager is fully initialized
+        await new Promise<void>((resolve) => {
+          setTimeout(() => {
+            resolve();
+          }, 100);
+        });
+
+        // Load statistics sequentially with async/await
+        try {
+          console.log('ProfilePage: About to load favorites for:', user.username);
+          const favorites = await FavoritesManager.getFavoritesByUsername(user.username);
+          this.favoriteCount = favorites ? favorites.length : 0;
+          console.log('ProfilePage: favoriteCount loaded =', this.favoriteCount, 'from', favorites?.length ?? 0, 'items');
+        } catch (err) {
+          console.log('ProfilePage: Error loading favorites:', err);
+          this.favoriteCount = 0;
+        }
+
+        try {
+          console.log('ProfilePage: About to load followingCount for:', user.username);
+          const followingCount = await FollowManager.getFollowingCount(user.username);
+          this.followCount = followingCount;
+          console.log('ProfilePage: followCount loaded =', this.followCount);
+        } catch (err) {
+          console.log('ProfilePage: Error loading followCount:', err);
+          this.followCount = 0;
+        }
+
+        try {
+          console.log('ProfilePage: About to load followerCount for:', user.username);
+          const followerCount = await FollowManager.getFollowerCount(user.username);
+          this.followerCount = followerCount;
+          console.log('ProfilePage: followerCount loaded =', this.followerCount);
+        } catch (err) {
+          console.log('ProfilePage: Error loading followerCount:', err);
+          this.followerCount = 0;
+        }
+
+        // Load other counts
+        this.historyCount = 0;
+        this.couponCount = 0;
+
+        console.log('ProfilePage: All statistics loaded - favorites:', this.favoriteCount, 'following:', this.followCount, 'followers:', this.followerCount);
+      }
+    } catch (err) {
+      console.log('ProfilePage: Error in loadUserData:', err);
     }
   }
 
