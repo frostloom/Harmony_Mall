@@ -170,6 +170,24 @@ export struct ProfileView {
           })
           .margin({ bottom: 12 })
 
+          // View Profile Button
+          Button('查看个人主页')
+            .width('90%')
+            .height(40)
+            .backgroundColor(Color.White)
+            .fontColor($r('app.color.focus_color'))
+            .fontSize(14)
+            .fontWeight(FontWeight.Medium)
+            .margin({ bottom: 12, left: '5%', right: '5%' })
+            .onClick(() => {
+              router.pushUrl({
+                url: 'pages/UserProfilePage',
+                params: {
+                  username: this.currentUsername
+                }
+              });
+            })
+
           // Quick Stats Section
           Row() {
             this.StatItem('收藏', `${this.favoriteCount}`, () => {
