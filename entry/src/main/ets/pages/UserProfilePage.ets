@@ -53,6 +53,13 @@ export struct UserProfilePage {
     this.isLoading = false;
   }
 
+  onPageShow(): void {
+    // Refresh follow data when page becomes visible (especially after following/unfollowing)
+    if (!this.isOwnProfile) {
+      this.loadFollowData();
+    }
+  }
+
   async loadFollowData(): Promise<void> {
     try {
       // Check if current user is following target user
