@@ -154,7 +154,7 @@ struct LoginPage {
       if (success) {
         // 简单的页面跳转
         router.replaceUrl({
-          url: 'pages/HomePage'
+          url: 'pages/MainPage'
         });
       } else {
         promptAction.showToast({

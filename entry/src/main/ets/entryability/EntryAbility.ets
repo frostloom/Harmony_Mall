@@ -36,7 +36,7 @@ export default class EntryAbility extends UIAbility {
 
     // Check if user is logged in
     const isLoggedIn = await UserManager.isLoggedIn();
-    const initialPage = isLoggedIn ? 'pages/HomePage' : 'pages/LoginPage';
+    const initialPage = isLoggedIn ? 'pages/MainPage' : 'pages/LoginPage';
 
     // Main window is created, set main page for this ability
     windowStage.loadContent(initialPage, (err, data) => {

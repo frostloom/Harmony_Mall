@@ -5,9 +5,8 @@ import CartItem from '../viewmodel/CartItem';
 import { CartManager } from '../common/utils/CartManager';
 import promptAction from '@ohos.promptAction';
 
-@Entry
 @Component
-struct CartPage {
+export struct CartView {
   @StorageLink('shopping_cart_list') cartList: CartItem[] = [];
   @State isEditMode: boolean = false;
   @State totalPrice: number = 0;
@@ -274,5 +273,15 @@ struct CartPage {
       .onClick(() => {
         this.handleDelete(item);
       })
+  }
+}
+
+@Entry
+@Component
+struct CartPage {
+  build() {
+    Column() {
+      CartView()
+    }
   }
 }

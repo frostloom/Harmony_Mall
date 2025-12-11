@@ -6,6 +6,8 @@
     "pages/ProductDetailPage",
     "pages/ProfilePage",
     "pages/FavoritesPage",
-    "pages/CartPage"
+    "pages/CartPage",
+    "pages/MainPage",
+    "pages/MessagePage"
   ]
 }

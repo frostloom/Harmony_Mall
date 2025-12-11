@@ -30,9 +30,8 @@ import router from '@ohos.router';
  * classify component, swiper component, and waterfall flow component.
  * How to use: These four components are invoked where the control is used.
  */
-@Entry
 @Component
-struct HomePage {
+export struct HomeView {
   @StorageLink('topRectHeight') topRectHeight: number = 0;
   @State searchKeyword: string = '';
   @State titleIndex: number = 0;
@@ -62,39 +61,7 @@ struct HomePage {
         .objectFit(ImageFit.Cover)
       Column() {
         // User info bar
-        Row() {
-          Text($r('app.string.welcome_text'))
-            .fontSize(14)
-            .fontColor(Color.White)
-          Text(this.currentUsername)
-            .fontSize(14)
-            .fontColor(Color.White)
-            .fontWeight(FontWeight.Bold)
-          Blank()
-          Button('个人中心')
-            .fontSize(12)
-            .fontColor(Color.White)
-            .backgroundColor('#FF9500')
-            .height(32)
-            .padding({ left: 12, right: 12 })
-            .margin({ right: 8 })
-            .onClick(() => {
-              router.pushUrl({
-                url: 'pages/ProfilePage'
-              });
-            })
-          Button($r('app.string.logout_button'))
-            .fontSize(12)
-            .fontColor(Color.White)
-            .backgroundColor($r('app.color.focus_color'))
-            .height(32)
-            .padding({ left: 12, right: 12 })
-            .onClick(() => {
-              this.handleLogout();
-            })
-        }
-        .width(Const.FULL_WIDTH)
-        .padding({ left: 16, right: 16, top: 8, bottom: 8 })
+
 
         SearchComponent({ searchKeyword: $searchKeyword })
         ClassifyComponent({ titleIndex: $titleIndex })
@@ -108,27 +75,14 @@ struct HomePage {
       })
 
       // AI Floating Button
-      // AI Floating Button
       AIFloatingButton({
         showSummarize: false,
         onChatAction: () => {
           this.dialogController.open();
         }
       })
-      .position({ x: '80%', y: '85%' }) // Approximate bottom-right using percentage matches usually safer
-      // Or better: use bottom/right with position
-      // .position({ bottom: 40, right: 20 }) is not standard ArkTS layout?
-      // ArkTS uses position: { x, y }. MarkAnchor?
-      // Let's stick to standard Stack alignment but ensure it works.
-      // If Stack is 100% height, Align.BottomEnd works.
-      // Let's force it with .margin is risky if container is collapsed.
-      // Let's try explicit offsets from top-left if we must, or stick to Align but maybe the Stack isn't 100%.
-      // I added .height('100%').
-      // Let's try .position({ x: '82%', y: '90%' }) to act as "absolute"
-      .position({ right: 20, bottom: 40 }) // Start API 9 supports edges directly? 
-      // Safe bet:
-      .margin({ bottom: 40, right: 20 })
-      .zIndex(999) // Ensure it's on top
+      .position({ right: 20, bottom: 40 })
+      .zIndex(999) 
       .align(Alignment.BottomEnd)
     }
     .height('100%')
@@ -138,47 +92,16 @@ struct HomePage {
   /**
    * Handle logout action.
    */
-  handleLogout(): void {
-    promptAction.showDialog({
-      title: '提示',
-      message: '确定要退出登录吗？',
-      buttons: [
-        {
-          text: '取消',
-          color: '#999999'
-        },
-        {
-          text: '确定',
-          color: $r('app.color.focus_color')
-        }
-      ]
-    }).then((data) => {
-      console.log('Dialog result index:', data.index);
-      if (data.index === 1) {
-        // User confirmed logout (clicked second button)
-        console.log('User confirmed logout');
-        this.performLogout();
-      } else {
-        // User cancelled
-        console.log('User cancelled logout');
-      }
-    }).catch((err: BusinessError) => {
-      // User dismissed dialog (clicked outside or pressed back)
-      console.log('Dialog dismissed:', err.message);
-    });
-  }
 
-  /**
-   * Perform logout operation.
-   */
-  performLogout(): void {
-    UserManager.logout().then(() => {
-      // 简单的页面跳转
-      router.replaceUrl({
-        url: 'pages/LoginPage'
-      });
-    }).catch((err: BusinessError) => {
-      console.error('Logout failed:', err.code, err.message);
-    });
+}
+
+@Entry
+@Component
+struct HomePage {
+  build() {
+    Column() {
+      HomeView()
+    }
+    .height('100%')
   }
 }
