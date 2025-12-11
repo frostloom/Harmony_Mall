@@ -15,7 +15,7 @@
 
 
 import { ChatMessage, AIService } from '../viewmodel/AIChatModel';
-import ProductItem from '../viewmodel/ProductItem';
+import ProductItem, { IProductItem } from '../viewmodel/ProductItem';
 import router from '@ohos.router';
 import { CartManager } from '../common/utils/CartManager';
 
@@ -66,7 +66,8 @@ export default struct AIChatDialog {
   }
 
   // Handle Add to Cart (No Animation, just Toast)
-  handleAddToCart(event: ClickEvent, item: ProductItem) {
+  // 支持 ProductItem 类和 IProductItem 接口
+  handleAddToCart(event: ClickEvent, item: IProductItem) {
     // Add to Cart Logic (Data)
     CartManager.addToCart(
       item, 
@@ -164,7 +165,7 @@ export default struct AIChatDialog {
                     // Recommendations (Bubble Style)
                     if (msg.recommendations && msg.recommendations.length > 0) {
                        Column({ space: 12 }) {
-                         ForEach(msg.recommendations, (item: ProductItem) => {
+                         ForEach(msg.recommendations, (item: IProductItem) => {
                            Row() {
                              // 1. Image (Left)
                              Image(item.image_url)

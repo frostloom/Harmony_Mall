@@ -99,11 +99,12 @@ export class CartManager {
   /**
    * Add item to cart.
    * If same product+specs exists, update quantity.
+   * 支持 ProductItem 类和 IProductItem 接口（普通对象）
    */
-  static addToCart(product: ProductItem, quantity: number, color: string, capacity: string): void {
+  static addToCart(product: IProductItem, quantity: number, color: string, capacity: string): void {
     let cartList: ICartItemData[] = AppStorage.Get<ICartItemData[]>(CartManager.STORAGE_KEY) || [];
     
-    console.log(`CartManager.addToCart: product.price=${product.price}, quantity=${quantity}`);
+    console.log(`CartManager.addToCart: product.name=${product.name}, product.price=${product.price}, quantity=${quantity}`);
     
     // Check for duplicate (same id, color, capacity)
     let existingIndex = -1;

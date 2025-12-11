@@ -1,5 +1,5 @@
 
-import ProductItem from './ProductItem';
+import ProductItem, { IProductItem } from './ProductItem';
 import { waterFlowData } from './HomeViewModel';
 
 import http from '@ohos.net.http';
@@ -8,7 +8,7 @@ import { BusinessError } from '@kit.BasicServicesKit';
 export interface ChatMessage {
   content: string;
   isUser: boolean;
-  recommendations?: ProductItem[];
+  recommendations?: IProductItem[];  // 使用接口类型，兼容普通对象
 }
 
 interface DeepSeekMessage {
@@ -53,11 +53,11 @@ export class AIService {
     // 1. Local Keyword Matching for Recommendations (Hybrid Approach)
     // We do this locally because the AI API returns text, and we need concrete Product objects.
     const lowerText = text.toLowerCase();
-    let recommendations: ProductItem[] | undefined = undefined;
+    let recommendations: IProductItem[] | undefined = undefined;
 
     if (lowerText.includes('p50')) {
        // Mock P50 data for recommendation
-       const p50: ProductItem = new ProductItem({
+       const p50: IProductItem = {
          id: 'product_p50_mock',
          image_url: $r('app.media.ic_holder_mate50'),
          name: 'HUAWEI P50 Pro',
@@ -69,7 +69,7 @@ export class AIService {
          description: '万象双环，传世设计。原色双影像单元，还原真实色彩。',
          colors: ['可可茶金', '雪域白'],
          capacities: ['8GB+256GB']
-       });
+       };
        recommendations = [p50, ...waterFlowData.filter(item => item.categoryId === 1).slice(0, 2)];
     } else if (lowerText.includes('手机') || lowerText.includes('phone') || lowerText.includes('mate')) {
       recommendations = waterFlowData.filter(item => item.categoryId === 1).slice(0, 3);
