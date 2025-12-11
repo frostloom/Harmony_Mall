@@ -15,17 +15,25 @@
 
 import router from '@ohos.router';
 import { CommonConstants as Const } from '../common/constants/CommonConstants';
-import { getAllCoupons, ICoupon } from '../common/utils/CouponManager';
+import { getAllCoupons, getUnusedCouponCount, ICoupon } from '../common/utils/CouponManager';
 import promptAction from '@ohos.promptAction';
 
+// Grouped coupon type for stacked display
+interface GroupedCoupon {
+  coupon: ICoupon;
+  count: number;
+  unusedCount: number;
+}
+
 /**
- * CouponListPage - Display user's coupons
+ * CouponListPage - Display user's coupons with stacked grouping
  */
 @Entry
 @Component
 struct CouponListPage {
-  @State coupons: ICoupon[] = [];
+  @State groupedCoupons: GroupedCoupon[] = [];
   @State isLoading: boolean = true;
+  @State totalCount: number = 0;
 
   async aboutToAppear(): Promise<void> {
     await this.loadCoupons();
@@ -33,7 +41,31 @@ struct CouponListPage {
 
   async loadCoupons(): Promise<void> {
     this.isLoading = true;
-    this.coupons = await getAllCoupons();
+    const allCoupons = await getAllCoupons();
+    this.totalCount = allCoupons.length;
+    
+    // Group coupons by name + amount + minSpend + productCategory
+    const groups = new Map<string, GroupedCoupon>();
+    
+    for (const coupon of allCoupons) {
+      const key = `${coupon.name}-${coupon.amount}-${coupon.minSpend}-${coupon.productCategory}`;
+      
+      if (groups.has(key)) {
+        const group = groups.get(key)!;
+        group.count++;
+        if (!coupon.isUsed && !this.isExpired(coupon.expiryDate)) {
+          group.unusedCount++;
+        }
+      } else {
+        groups.set(key, {
+          coupon: coupon,
+          count: 1,
+          unusedCount: (!coupon.isUsed && !this.isExpired(coupon.expiryDate)) ? 1 : 0
+        });
+      }
+    }
+    
+    this.groupedCoupons = Array.from(groups.values());
     this.isLoading = false;
   }
 
@@ -47,98 +79,138 @@ struct CouponListPage {
   }
 
   @Builder
-  CouponCard(coupon: ICoupon, index: number) {
-    Row() {
-      // Left side - Amount
-      Column() {
-        Row() {
-          Text('¥')
-            .fontSize(16)
-            .fontColor(coupon.isUsed || this.isExpired(coupon.expiryDate) ? '#999999' : '#D94838')
-            .fontWeight(FontWeight.Bold)
-          Text(`${coupon.amount}`)
-            .fontSize(36)
-            .fontColor(coupon.isUsed || this.isExpired(coupon.expiryDate) ? '#999999' : '#D94838')
-            .fontWeight(FontWeight.Bold)
+  StackedCouponCard(group: GroupedCoupon, index: number) {
+    Stack() {
+      // Background cards for stacked effect (show max 2 behind)
+      if (group.count >= 3) {
+        Row()
+          .width('96%')
+          .height(100)
+          .backgroundColor('#F8F8F8')
+          .borderRadius(8)
+          .position({ x: '2%', y: 8 })
+      }
+      if (group.count >= 2) {
+        Row()
+          .width('98%')
+          .height(100)
+          .backgroundColor('#FAFAFA')
+          .borderRadius(8)
+          .position({ x: '1%', y: 4 })
+      }
+      
+      // Main coupon card
+      Row() {
+        // Left side - Amount
+        Column() {
+          Row() {
+            Text('¥')
+              .fontSize(16)
+              .fontColor(group.unusedCount === 0 ? '#999999' : '#D94838')
+              .fontWeight(FontWeight.Bold)
+            Text(`${group.coupon.amount}`)
+              .fontSize(36)
+              .fontColor(group.unusedCount === 0 ? '#999999' : '#D94838')
+              .fontWeight(FontWeight.Bold)
+          }
+          .alignItems(VerticalAlign.Bottom)
+          
+          Text(`满${group.coupon.minSpend}可用`)
+            .fontSize(12)
+            .fontColor(group.unusedCount === 0 ? '#999999' : '#D94838')
+            .margin({ top: 4 })
         }
-        .alignItems(VerticalAlign.Bottom)
-        
-        Text(`满${coupon.minSpend}可用`)
-          .fontSize(12)
-          .fontColor(coupon.isUsed || this.isExpired(coupon.expiryDate) ? '#999999' : '#D94838')
-          .margin({ top: 4 })
-      }
-      .width(100)
-      .height('100%')
-      .justifyContent(FlexAlign.Center)
-      .alignItems(HorizontalAlign.Center)
-      .backgroundColor(coupon.isUsed || this.isExpired(coupon.expiryDate) ? '#F5F5F5' : '#FFF5F5')
-      .borderRadius({ topLeft: 8, bottomLeft: 8 })
+        .width(100)
+        .height('100%')
+        .justifyContent(FlexAlign.Center)
+        .alignItems(HorizontalAlign.Center)
+        .backgroundColor(group.unusedCount === 0 ? '#F5F5F5' : '#FFF5F5')
+        .borderRadius({ topLeft: 8, bottomLeft: 8 })
 
-      // Right side - Details
-      Column() {
-        Text(coupon.name)
-          .fontSize(16)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(coupon.isUsed || this.isExpired(coupon.expiryDate) ? '#999999' : '#333333')
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
+        // Right side - Details
+        Column() {
+          Row() {
+            Text(group.coupon.name)
+              .fontSize(16)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(group.unusedCount === 0 ? '#999999' : '#333333')
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+              .layoutWeight(1)
+            
+            // Count badge
+            if (group.count > 1) {
+              Text(`x${group.count}`)
+                .fontSize(12)
+                .fontColor(Color.White)
+                .backgroundColor('#FF6B9D')
+                .padding({ left: 8, right: 8, top: 2, bottom: 2 })
+                .borderRadius(10)
+                .margin({ left: 8 })
+            }
+          }
+          .width('100%')
 
-        Text(`${this.formatDate(coupon.expiryDate)} 到期`)
-          .fontSize(12)
-          .fontColor(this.isExpired(coupon.expiryDate) ? '#D94838' : '#999999')
-          .margin({ top: 6 })
+          Text(`${this.formatDate(group.coupon.expiryDate)} 到期`)
+            .fontSize(12)
+            .fontColor(this.isExpired(group.coupon.expiryDate) ? '#D94838' : '#999999')
+            .margin({ top: 6 })
 
-        Text(`${coupon.productCategory}可用`)
-          .fontSize(12)
-          .fontColor('#999999')
-          .margin({ top: 4 })
-      }
-      .layoutWeight(1)
-      .height('100%')
-      .padding({ left: 16, right: 16 })
-      .justifyContent(FlexAlign.Center)
-      .alignItems(HorizontalAlign.Start)
-
-      // Status/Action
-      Column() {
-        if (coupon.isUsed) {
-          Text('已使用')
+          Text(`${group.coupon.productCategory}可用`)
             .fontSize(12)
             .fontColor('#999999')
-            .padding({ left: 12, right: 12, top: 6, bottom: 6 })
-            .borderRadius(4)
-            .backgroundColor('#F0F0F0')
-        } else if (this.isExpired(coupon.expiryDate)) {
-          Text('已过期')
-            .fontSize(12)
-            .fontColor('#999999')
-            .padding({ left: 12, right: 12, top: 6, bottom: 6 })
-            .borderRadius(4)
-            .backgroundColor('#F0F0F0')
-        } else {
-          Button('使用')
-            .fontSize(12)
-            .fontColor(Color.White)
-            .backgroundColor('#D94838')
-            .height(28)
-            .padding({ left: 16, right: 16 })
-            .onClick(() => {
-              router.pushUrl({ url: 'pages/MainPage' });
-              promptAction.showToast({ message: '去购物使用优惠券吧！' });
-            })
+            .margin({ top: 4 })
         }
+        .layoutWeight(1)
+        .height('100%')
+        .padding({ left: 16, right: 16 })
+        .justifyContent(FlexAlign.Center)
+        .alignItems(HorizontalAlign.Start)
+
+        // Status/Action
+        Column() {
+          if (group.unusedCount === 0) {
+            Text('已用完')
+              .fontSize(12)
+              .fontColor('#999999')
+              .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+              .borderRadius(4)
+              .backgroundColor('#F0F0F0')
+          } else {
+            Column() {
+              Button('使用')
+                .fontSize(12)
+                .fontColor(Color.White)
+                .backgroundColor('#D94838')
+                .height(28)
+                .padding({ left: 16, right: 16 })
+                .onClick(() => {
+                  router.pushUrl({ url: 'pages/MainPage' });
+                  promptAction.showToast({ message: '去购物使用优惠券吧！' });
+                })
+              
+              if (group.unusedCount > 1) {
+                Text(`还有${group.unusedCount}张`)
+                  .fontSize(10)
+                  .fontColor('#D94838')
+                  .margin({ top: 4 })
+              }
+            }
+          }
+        }
+        .width(70)
+        .height('100%')
+        .justifyContent(FlexAlign.Center)
+        .alignItems(HorizontalAlign.Center)
       }
-      .width(70)
-      .height('100%')
-      .justifyContent(FlexAlign.Center)
-      .alignItems(HorizontalAlign.Center)
+      .width('100%')
+      .height(100)
+      .backgroundColor(Color.White)
+      .borderRadius(8)
+      .shadow({ radius: 4, color: '#10000000', offsetY: 2 })
     }
     .width('100%')
-    .height(100)
-    .backgroundColor(Color.White)
-    .borderRadius(8)
-    .shadow({ radius: 4, color: '#10000000', offsetY: 2 })
+    .height(group.count >= 3 ? 116 : (group.count >= 2 ? 112 : 108))
     .margin({ bottom: 12 })
   }
 
@@ -159,6 +231,13 @@ struct CouponListPage {
           .fontWeight(FontWeight.Bold)
           .fontColor(Color.White)
           .margin({ left: 16 })
+        
+        if (this.totalCount > 0) {
+          Text(`(${this.totalCount}张)`)
+            .fontSize(14)
+            .fontColor('rgba(255,255,255,0.8)')
+            .margin({ left: 4 })
+        }
         
         Blank()
       }
@@ -183,7 +262,7 @@ struct CouponListPage {
         .layoutWeight(1)
         .justifyContent(FlexAlign.Center)
         .alignItems(HorizontalAlign.Center)
-      } else if (this.coupons.length === 0) {
+      } else if (this.groupedCoupons.length === 0) {
         // Empty State
         Column() {
           Image($r('app.media.ic_coupon'))
@@ -213,11 +292,11 @@ struct CouponListPage {
         .justifyContent(FlexAlign.Center)
         .alignItems(HorizontalAlign.Center)
       } else {
-        // Coupon List
+        // Coupon List with Stacked Display
         List() {
-          ForEach(this.coupons, (coupon: ICoupon, index: number) => {
+          ForEach(this.groupedCoupons, (group: GroupedCoupon, index: number) => {
             ListItem() {
-              this.CouponCard(coupon, index)
+              this.StackedCouponCard(group, index)
             }
           })
         }

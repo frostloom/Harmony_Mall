@@ -58,16 +58,29 @@ export struct ProfileView {
   @State showLocationDialog: boolean = false;
   @State newLocation: string = '';
 
-  async aboutToAppear(): Promise<void> {
-    await this.loadUserData();
+  // Watch for tab switch refresh trigger from MainPage
+  @StorageLink('profilePageRefresh') @Watch('onRefreshTriggered') refreshFlag: number = 0;
+
+  onRefreshTriggered(): void {
+    console.log('ProfileView: Refresh triggered by tab switch, refreshFlag =', this.refreshFlag);
+    this.refreshData();
   }
 
-  onPageShow(): void {
-    // Refresh data when page becomes visible
+  async aboutToAppear(): Promise<void> {
+    await this.loadUserData();
+    // Also refresh all counts including coupons
     this.refreshData();
   }
 
   refreshData(): void {
+    // Refresh coupon count - doesn't depend on currentUsername
+    getUnusedCouponCount().then((count: number) => {
+      this.couponCount = count;
+      console.log('ProfilePage: couponCount refreshed to', count);
+    }).catch((error: Error) => {
+      console.log('ProfilePage: Error refreshing couponCount', error);
+    });
+
     if (this.currentUsername) {
       FollowManager.getFollowingCount(this.currentUsername).then((count: number) => {
         this.followCount = count;
@@ -429,10 +442,82 @@ export struct ProfileView {
   @Builder
   StatCard() {
     Row() {
-      this.StatBubble('收藏', `${this.favoriteCount}`, '#FFF3F8', () => this.handleViewFavorites())
-      this.StatBubble('关注', `${this.followCount}`, '#EAF7FF', () => promptAction.showToast({ message: '关注功能开发中' }))
-      this.StatBubble('足迹', `${this.historyCount}`, '#FFF6E5', () => this.handleViewHistory())
-      this.StatBubble('优惠券', `${this.couponCount}`, '#EAFBF0', () => promptAction.showToast({ message: '优惠券功能开发中' }))
+      // Inline state values directly for proper reactivity
+      Column() {
+        Text(`${this.favoriteCount}`)
+          .fontSize(19)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#333333')
+        Text('收藏')
+          .fontSize(12)
+          .fontColor('#777777')
+          .margin({ top: 4 })
+      }
+      .width('23%')
+      .padding({ top: 14, bottom: 14 })
+      .backgroundColor('#FFF3F8')
+      .borderRadius(14)
+      .shadow({ color: 'rgba(0,0,0,0.05)', radius: 12, offsetY: 6 })
+      .justifyContent(FlexAlign.Center)
+      .alignItems(HorizontalAlign.Center)
+      .onClick(() => this.handleViewFavorites())
+
+      Column() {
+        Text(`${this.followCount}`)
+          .fontSize(19)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#333333')
+        Text('关注')
+          .fontSize(12)
+          .fontColor('#777777')
+          .margin({ top: 4 })
+      }
+      .width('23%')
+      .padding({ top: 14, bottom: 14 })
+      .backgroundColor('#EAF7FF')
+      .borderRadius(14)
+      .shadow({ color: 'rgba(0,0,0,0.05)', radius: 12, offsetY: 6 })
+      .justifyContent(FlexAlign.Center)
+      .alignItems(HorizontalAlign.Center)
+      .onClick(() => promptAction.showToast({ message: '关注功能开发中' }))
+
+      Column() {
+        Text(`${this.historyCount}`)
+          .fontSize(19)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#333333')
+        Text('足迹')
+          .fontSize(12)
+          .fontColor('#777777')
+          .margin({ top: 4 })
+      }
+      .width('23%')
+      .padding({ top: 14, bottom: 14 })
+      .backgroundColor('#FFF6E5')
+      .borderRadius(14)
+      .shadow({ color: 'rgba(0,0,0,0.05)', radius: 12, offsetY: 6 })
+      .justifyContent(FlexAlign.Center)
+      .alignItems(HorizontalAlign.Center)
+      .onClick(() => this.handleViewHistory())
+
+      Column() {
+        Text(`${this.couponCount}`)
+          .fontSize(19)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#333333')
+        Text('优惠券')
+          .fontSize(12)
+          .fontColor('#777777')
+          .margin({ top: 4 })
+      }
+      .width('23%')
+      .padding({ top: 14, bottom: 14 })
+      .backgroundColor('#EAFBF0')
+      .borderRadius(14)
+      .shadow({ color: 'rgba(0,0,0,0.05)', radius: 12, offsetY: 6 })
+      .justifyContent(FlexAlign.Center)
+      .alignItems(HorizontalAlign.Center)
+      .onClick(() => router.pushUrl({ url: 'pages/CouponListPage' }))
     }
     .width(Const.FULL_WIDTH)
     .padding({ top: 14, bottom: 6 })
@@ -467,7 +552,7 @@ export struct ProfileView {
       this.ActionChip('⭐ 收藏夹', '#FFE7F1', () => this.handleViewFavorites())
       this.ActionChip('👀 关注', '#EAF7FF', () => promptAction.showToast({ message: '关注功能开发中' }))
       this.ActionChip('👣 足迹', '#FFF6E5', () => this.handleViewHistory())
-      this.ActionChip('🎟️ 优惠券', '#EAFBF0', () => promptAction.showToast({ message: '优惠券功能开发中' }))
+      this.ActionChip('🎟️ 优惠券', '#EAFBF0', () => router.pushUrl({ url: 'pages/CouponListPage' }))
     }
     .width(Const.FULL_WIDTH)
     .margin({ top: 6, bottom: 12 })

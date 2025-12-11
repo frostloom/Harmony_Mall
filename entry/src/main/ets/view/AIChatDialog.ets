@@ -119,8 +119,8 @@ export default struct AIChatDialog {
         }
         .width('100%')
         .padding(16)
-        .border({ width: { bottom: 1 }, color: '#F1F3F5' })
-        .backgroundColor(Color.White)
+        .border({ width: { bottom: 1 }, color: '#FFE4EC' })
+        .backgroundColor('#FFF0F5')
         .borderRadius({ topLeft: 16, topRight: 16 })
 
         // Chat List
@@ -133,8 +133,8 @@ export default struct AIChatDialog {
                   Row() {
                     Blank()
                     Text(msg.content)
-                      .backgroundColor('#007DFF')
-                      .fontColor(Color.White)
+                      .backgroundColor('#FFB6C1')
+                      .fontColor('#5D3A4A')
                       .padding(12)
                       .borderRadius({ topLeft: 16, topRight: 0, bottomLeft: 16, bottomRight: 16 })
                       .margin({ bottom: 8 })
@@ -152,8 +152,8 @@ export default struct AIChatDialog {
                         .backgroundColor('#F0F0F0')
 
                       Text(msg.content)
-                        .backgroundColor('#F1F3F5')
-                        .fontColor(Color.Black)
+                        .backgroundColor('#E8F5E9')
+                        .fontColor('#2E7D32')
                         .padding(12)
                         .borderRadius({ topLeft: 0, topRight: 16, bottomLeft: 16, bottomRight: 16 })
                         .layoutWeight(1)
@@ -297,7 +297,7 @@ export default struct AIChatDialog {
           Button('发送')
             .height(36)
             .fontSize(14)
-            .backgroundColor('#007DFF')
+            .backgroundColor('#FF9CAD')
             .borderRadius(18)
             .margin({ left: 8 })
             .onClick(() => {
@@ -311,8 +311,8 @@ export default struct AIChatDialog {
 
       }
       .width('90%')
-      .height('70%')
-      .backgroundColor(Color.White)
+      .height('55%')
+      .backgroundColor('#FFFAF0')
       .borderRadius(16)
 
 

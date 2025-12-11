@@ -47,8 +47,7 @@ export struct HomeView {
   // Restore AI Dialog Controller
   dialogController: CustomDialogController = new CustomDialogController({
     builder: AIChatDialog(),
-    alignment: DialogAlignment.Bottom,
-    offset: { dx: 0, dy: -20 },
+    alignment: DialogAlignment.Center,
     customStyle: true,
     autoCancel: true
   });

@@ -17,8 +17,9 @@ struct MainPage {
   private updateTimer: number = -1;
 
   async aboutToAppear(): Promise<void> {
-    // Initialize global refresh flag
+    // Initialize global refresh flags
     AppStorage.setOrCreate('messagePageRefresh', 0);
+    AppStorage.setOrCreate('profilePageRefresh', 0);
     
     await this.updateUnreadCount();
     
@@ -79,6 +80,12 @@ struct MainPage {
         // Trigger MessagePage refresh by updating global storage
         const currentFlag = AppStorage.get<number>('messagePageRefresh') || 0;
         AppStorage.set<number>('messagePageRefresh', currentFlag + 1);
+      }
+      // Refresh profile data when switching to profile tab
+      if (index === 3) {
+        console.log('MainPage: Switching to profile tab, triggering refresh');
+        const currentFlag = AppStorage.get<number>('profilePageRefresh') || 0;
+        AppStorage.set<number>('profilePageRefresh', currentFlag + 1);
       }
     })
   }
