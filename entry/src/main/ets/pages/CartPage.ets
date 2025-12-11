@@ -1,15 +1,14 @@
 
 import router from '@ohos.router';
 import { CommonConstants as Const } from '../common/constants/CommonConstants';
-import CartItem from '../viewmodel/CartItem';
-import { CartManager } from '../common/utils/CartManager';
+import { CartManager, ICartItemData } from '../common/utils/CartManager';
 import promptAction from '@ohos.promptAction';
 
 import PriceDetailDialog from '../view/PriceDetailDialog';
 
 @Component
 export struct CartView {
-  @StorageLink('shopping_cart_list') @Watch('onCartListChange') cartList: CartItem[] = [];
+  @StorageLink('shopping_cart_list') @Watch('onCartListChange') cartList: ICartItemData[] = [];
   @State isEditMode: boolean = false;
   @State totalPrice: number = 0;
   @State selectedCount: number = 0;
@@ -31,6 +30,8 @@ export struct CartView {
   });
 
   aboutToAppear() {
+    // 初始化并验证购物车数据
+    CartManager.initialize();
     this.refreshTotal();
     this.checkAllSelected();
   }
@@ -100,15 +101,19 @@ export struct CartView {
      this.isAllSelected = this.cartList.every(item => item.isSelected);
   }
 
-  handleQuantityChange(item: CartItem, change: number) {
-    const newQty = item.quantity + change;
+  handleQuantityChange(item: ICartItemData, change: number) {
+    // 从最新的 cartList 中获取当前数量，避免使用过时的 item.quantity
+    let currentItem = this.cartList.find(i => i.cartId === item.cartId);
+    if (!currentItem) return;
+    
+    const newQty = currentItem.quantity + change;
     if (newQty < 1) return;
     if (newQty > 99) return;
     CartManager.updateQuantity(item.cartId, newQty);
     this.refreshTotal();
   }
 
-  handleToggleSelect(item: CartItem) {
+  handleToggleSelect(item: ICartItemData) {
     CartManager.toggleSelection(item.cartId);
     this.refreshTotal();
     this.checkAllSelected();
@@ -120,7 +125,8 @@ export struct CartView {
     this.refreshTotal();
   }
 
-  handleDelete(item: CartItem) {
+  handleDelete(item: ICartItemData) {
+    console.log(`CartPage.handleDelete: item.cartId=${item.cartId}, item.name=${item.name}`);
     CartManager.removeFromCart(item.cartId);
     this.refreshTotal();
     this.checkAllSelected();
@@ -165,7 +171,7 @@ export struct CartView {
       // List
       if (this.cartList.length > 0) {
         List({ space: 12 }) {
-          ForEach(this.cartList, (item: CartItem) => {
+          ForEach(this.cartList, (item: ICartItemData) => {
             ListItem() {
               Row() {
                 // Checkbox
@@ -245,7 +251,7 @@ export struct CartView {
               .borderRadius(12)
             }
             .swipeAction({ end: this.DeleteButton(item) })
-          }, (item: CartItem) => item.cartId.toString())
+          }, (item: ICartItemData) => item.cartId.toString())
         }
         .width('100%')
         .layoutWeight(1)
@@ -344,7 +350,7 @@ export struct CartView {
   }
 
   @Builder
-  DeleteButton(item: CartItem) {
+  DeleteButton(item: ICartItemData) {
     Button('删除')
       .backgroundColor('#FF3B30')
       .fontColor(Color.White)
