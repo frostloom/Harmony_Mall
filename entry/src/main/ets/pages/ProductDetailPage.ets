@@ -798,11 +798,10 @@ struct ProductDetailPage {
                     Column() {
                       // Main Comment
                       Row() {
-                        // Avatar
-                        Image(comment.avatar || $r('app.media.icon'))
+                        // Avatar - 动态获取用户最新头像
+                        CommentAvatarComponent({ username: comment.username })
                           .width(40)
                           .height(40)
-                          .borderRadius(20)
                           .margin({ right: 12 })
 
                         // Comment Content
@@ -814,12 +813,12 @@ struct ProductDetailPage {
                               .fontWeight(FontWeight.Medium)
                               .fontColor('#007DFF')
                               .onClick(() => {
-                                // Navigate to chat page when clicking username
+                                // Navigate to user profile page when clicking username
                                 if (comment.username !== this.currentUsername) {
                                   router.pushUrl({
-                                    url: 'pages/ChatPage',
+                                    url: 'pages/UserProfilePage',
                                     params: {
-                                      otherUsername: comment.username
+                                      username: comment.username
                                     }
                                   });
                                 }
@@ -914,11 +913,10 @@ struct ProductDetailPage {
                         Column() {
                           ForEach(comment.replies, (reply: IReply) => {
                             Row() {
-                              // Reply Avatar
-                              Image(reply.avatar || $r('app.media.icon'))
+                              // Reply Avatar - 动态获取用户最新头像
+                              ReplyAvatarComponent({ username: reply.username })
                                 .width(28)
                                 .height(28)
-                                .borderRadius(14)
                                 .margin({ right: 8 })
 
                               Column() {
@@ -928,6 +926,17 @@ struct ProductDetailPage {
                                     .fontSize(13)
                                     .fontWeight(FontWeight.Medium)
                                     .fontColor('#333333')
+                                    .onClick(() => {
+                                      // Navigate to user profile page when clicking username
+                                      if (reply.username !== this.currentUsername) {
+                                        router.pushUrl({
+                                          url: 'pages/UserProfilePage',
+                                          params: {
+                                            username: reply.username
+                                          }
+                                        });
+                                      }
+                                    })
                                   if (reply.replyToUsername) {
                                     Text(' 回复 ')
                                       .fontSize(12)
@@ -936,6 +945,17 @@ struct ProductDetailPage {
                                       .fontSize(13)
                                       .fontWeight(FontWeight.Medium)
                                       .fontColor('#333333')
+                                      .onClick(() => {
+                                        // Navigate to replied user's profile page
+                                        if (reply.replyToUsername && reply.replyToUsername !== this.currentUsername) {
+                                          router.pushUrl({
+                                            url: 'pages/UserProfilePage',
+                                            params: {
+                                              username: reply.replyToUsername
+                                            }
+                                          });
+                                        }
+                                      })
                                   }
                                   Blank()
                                   Text(this.formatTimestamp(reply.timestamp))
@@ -1215,5 +1235,83 @@ struct ProductDetailPage {
     .width(Const.FULL_WIDTH)
     .height(Const.FULL_HEIGHT)
     .backgroundColor('#F1F3F5')
+  }
+}
+
+/**
+ * Component to dynamically fetch and display comment author's avatar
+ */
+@Component
+struct CommentAvatarComponent {
+  @Prop username: string;
+  @State avatarUrl: string = '';
+
+  async aboutToAppear(): Promise<void> {
+    try {
+      const userInfo = await UserManager.getUserInfo(this.username);
+      if (userInfo && userInfo.avatar) {
+        this.avatarUrl = userInfo.avatar;
+      }
+    } catch (err) {
+      console.log('Failed to load user avatar:', err);
+    }
+  }
+
+  build() {
+    Stack() {
+      // Default icon
+      Image($r('app.media.icon'))
+        .width('100%')
+        .height('100%')
+        .borderRadius(20)
+
+      // User avatar (if exists)
+      if (this.avatarUrl) {
+        Image(this.avatarUrl)
+          .width('100%')
+          .height('100%')
+          .borderRadius(20)
+          .objectFit(ImageFit.Cover)
+      }
+    }
+  }
+}
+
+/**
+ * Component to dynamically fetch and display reply author's avatar
+ */
+@Component
+struct ReplyAvatarComponent {
+  @Prop username: string;
+  @State avatarUrl: string = '';
+
+  async aboutToAppear(): Promise<void> {
+    try {
+      const userInfo = await UserManager.getUserInfo(this.username);
+      if (userInfo && userInfo.avatar) {
+        this.avatarUrl = userInfo.avatar;
+      }
+    } catch (err) {
+      console.log('Failed to load user avatar:', err);
+    }
+  }
+
+  build() {
+    Stack() {
+      // Default icon
+      Image($r('app.media.icon'))
+        .width('100%')
+        .height('100%')
+        .borderRadius(14)
+
+      // User avatar (if exists)
+      if (this.avatarUrl) {
+        Image(this.avatarUrl)
+          .width('100%')
+          .height('100%')
+          .borderRadius(14)
+          .objectFit(ImageFit.Cover)
+      }
+    }
   }
 }

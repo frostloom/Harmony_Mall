@@ -177,6 +177,20 @@ export struct ChatPage {
               .borderRadius(18)
               .objectFit(ImageFit.Cover)
               .margin({ right: 8 })
+              .gesture(
+                TapGesture()
+                  .onAction(() => {
+                    console.log('Avatar clicked in ChatPage for:', this.otherUsername);
+                    router.pushUrl({
+                      url: 'pages/UserProfilePage',
+                      params: {
+                        username: this.otherUsername
+                      }
+                    }).catch((err: Error) => {
+                      console.log('Navigation error:', err.message);
+                    });
+                  })
+              )
           } else {
             Image($r('app.media.ic_tab_message'))
               .width(36)
@@ -184,6 +198,20 @@ export struct ChatPage {
               .fillColor('#FFFFFF')
               .objectFit(ImageFit.Contain)
               .margin({ right: 8 })
+              .gesture(
+                TapGesture()
+                  .onAction(() => {
+                    console.log('Avatar (default) clicked in ChatPage for:', this.otherUsername);
+                    router.pushUrl({
+                      url: 'pages/UserProfilePage',
+                      params: {
+                        username: this.otherUsername
+                      }
+                    }).catch((err: Error) => {
+                      console.log('Navigation error:', err.message);
+                    });
+                  })
+              )
           }
 
           Text(this.otherUsername)

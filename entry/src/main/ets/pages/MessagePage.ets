@@ -143,7 +143,7 @@ export struct MessagePage {
           .margin({ right: 12 })
       }
 
-      // Avatar - 使用默认图标而不是首字母
+      // Avatar - 使用默认图标而不是首字母 - 单独处理点击事件
       Stack() {
         // Default avatar (icon)
         Image($r('app.media.ic_tab_message'))
@@ -157,6 +157,24 @@ export struct MessagePage {
       }
       .width(50)
       .height(50)
+      .gesture(
+        TapGesture()
+          .onAction(() => {
+            console.log('Avatar clicked for user:', conversation.otherUsername);
+            if (!this.isEditMode) {
+              // Click avatar to view user profile
+              console.log('Navigating to UserProfilePage for:', conversation.otherUsername);
+              router.pushUrl({
+                url: 'pages/UserProfilePage',
+                params: {
+                  username: conversation.otherUsername
+                }
+              }).catch((err: Error) => {
+                console.log('Navigation error:', err.message);
+              });
+            }
+          })
+      )
 
       // Message info
       Column() {
@@ -198,17 +216,17 @@ export struct MessagePage {
       .layoutWeight(1)
       .margin({ left: 12 })
       .alignItems(HorizontalAlign.Start)
+      .onClick(() => {
+        if (this.isEditMode) {
+          this.toggleSelectConversation(conversation.conversationId);
+        } else {
+          this.openChat(conversation.otherUsername);
+        }
+      })
     }
     .width('100%')
     .padding(12)
     .backgroundColor(Color.White)
-    .onClick(() => {
-      if (this.isEditMode) {
-        this.toggleSelectConversation(conversation.conversationId);
-      } else {
-        this.openChat(conversation.otherUsername);
-      }
-    })
     .gesture(
       LongPressGesture({ repeat: false })
         .onAction(() => {
