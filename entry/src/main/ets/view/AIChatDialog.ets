@@ -19,6 +19,8 @@ import ProductItem from '../viewmodel/ProductItem';
 import router from '@ohos.router';
 import { CartManager } from '../common/utils/CartManager';
 
+import promptAction from '@ohos.promptAction';
+
 @CustomDialog
 export default struct AIChatDialog {
   controller: CustomDialogController;
@@ -27,16 +29,6 @@ export default struct AIChatDialog {
   ];
   @State inputText: string = '';
   scroller: Scroller = new Scroller();
-
-  // Animation States
-  @State showBall: boolean = false;
-  @State ballX: number = 0;
-  @State ballY: number = 0;
-  @State ballOpacity: number = 0;
-  @State ballScale: number = 1;
-  
-  cartTargetX: number = 0;
-  cartTargetY: number = 0;
 
   aboutToAppear() {
     const initPrompt = AppStorage.Get<string>('ai_init_prompt');
@@ -70,20 +62,9 @@ export default struct AIChatDialog {
     this.scroller.scrollEdge(Edge.Bottom);
   }
 
-  // Handle Add to Cart with Animation
+  // Handle Add to Cart (No Animation, just Toast)
   handleAddToCart(event: ClickEvent, item: ProductItem) {
-    // 1. Get start position from click event
-    const startX = event.screenX;
-    const startY = event.screenY;
-
-    // 2. Set ball initial state
-    this.ballX = startX - 20; // Adjust center
-    this.ballY = startY - 20;
-    this.ballOpacity = 1;
-    this.ballScale = 1;
-    this.showBall = true;
-
-    // 3. Add to Cart Logic (Data)
+    // Add to Cart Logic (Data)
     CartManager.addToCart(
       item, 
       1, 
@@ -91,23 +72,11 @@ export default struct AIChatDialog {
       item.capacities && item.capacities.length > 0 ? item.capacities[0] : ''
     );
 
-    // 4. Start Animation
-    animateTo({
-      duration: 500,
-      curve: Curve.EaseInOut,
-      onFinish: () => {
-        // Reset ball
-        this.showBall = false;
-        this.ballOpacity = 0;
-      }
-    }, () => {
-      // Move to target (Cart Icon in Header)
-      // If target not set, estimate: top right
-      this.ballX = this.cartTargetX || 300; 
-      this.ballY = this.cartTargetY || 50;
-      this.ballScale = 0.2;
-      this.ballOpacity = 0.5;
-    })
+    // Show Toast
+    promptAction.showToast({
+       message: '已加入购物车',
+       duration: 2000
+    });
   }
 
   build() {
@@ -121,16 +90,18 @@ export default struct AIChatDialog {
           
           Blank()
           
-          // Cart Icon (Animation Target)
+          // Cart Icon (Animation Target -> Navigation)
           Image($r('app.media.ic_tab_cart'))
             .width(28)
             .height(28)
             .id('dialogCartIcon')
             .margin({ right: 16 })
-            .onAreaChange(() => {
-               // Fallback: Fixed position for demo (Top Right)
-               this.cartTargetX = 320; 
-               this.cartTargetY = 50;
+            .onClick(() => {
+               // Close dialog first? Optional. Usually yes.
+               this.controller.close();
+               router.pushUrl({
+                 url: 'pages/CartPage'
+               });
             })
             
           Text('X') 
@@ -189,58 +160,85 @@ export default struct AIChatDialog {
 
                     // Recommendations (Bubble Style)
                     if (msg.recommendations && msg.recommendations.length > 0) {
-                       Column({ space: 8 }) {
+                       Column({ space: 12 }) {
                          ForEach(msg.recommendations, (item: ProductItem) => {
                            Row() {
+                             // 1. Image (Left)
                              Image(item.image_url)
                                .width(60)
                                .height(60)
                                .objectFit(ImageFit.Contain)
-                               .backgroundColor('#FAFAFA')
+                               .backgroundColor(Color.White)
                                .borderRadius(8)
+                               .border({ width: 0.5, color: '#E5E5E5' }) // Light gray border
                              
+                             // 2. Info (Middle)
                              Column() {
+                               // Name
                                Text(item.name)
                                  .fontSize(14)
-                                 .fontWeight(FontWeight.Medium)
+                                 .fontWeight(FontWeight.Bold)
+                                 .fontColor(Color.Black)
                                  .maxLines(1)
                                  .textOverflow({ overflow: TextOverflow.Ellipsis })
+                                 .width('100%')
                                
+                               // Tags
+                               Row({ space: 4 }) {
+                                 if (item.promotion) {
+                                   Text(item.promotion)
+                                     .fontSize(10)
+                                     .fontColor('#999999')
+                                     .backgroundColor('#F5F5F5')
+                                     .padding({ left: 4, right: 4, top: 2, bottom: 2 })
+                                     .borderRadius(4)
+                                 }
+                                 Text('现货') // Example static tag
+                                   .fontSize(10)
+                                   .fontColor('#999999')
+                                   .backgroundColor('#F5F5F5')
+                                   .padding({ left: 4, right: 4, top: 2, bottom: 2 })
+                                   .borderRadius(4)
+                               }
+                               .margin({ top: 4, bottom: 4 })
+
+                               // Price
                                Text(item.price)
-                                 .fontSize(14)
-                                 .fontColor(Color.Red)
+                                 .fontSize(16)
+                                 .fontColor('#FF4040') // Red
                                  .fontWeight(FontWeight.Bold)
-                                 .margin({ top: 4 })
                              }
                              .layoutWeight(1)
-                             .margin({ left: 8 })
+                             .margin({ left: 12 })
                              .alignItems(HorizontalAlign.Start)
                              
-                             // Add to Cart Button
-                             Button('+')
-                               .width(28)
-                               .height(28)
-                               .fontSize(20)
-                               .fontColor(Color.White)
-                               .backgroundColor('#FF9500')
-                               .borderRadius(14)
-                               .onClick((event: ClickEvent) => {
-                                 this.handleAddToCart(event, item);
-                               })
+                             // 3. Action Button (Right) - Circular Light Red with White Cart Icon
+                             Button({ type: ButtonType.Circle }) {
+                               Image($r('app.media.ic_tab_cart'))
+                                 .width(16)
+                                 .height(16)
+                                 .fillColor(Color.White) 
+                             }
+                             .width(32)
+                             .height(32)
+                             .backgroundColor('#FF6B6B') // Light Red / Salmon
+                             .onClick((event: ClickEvent) => {
+                               this.handleAddToCart(event, item);
+                             })
                            }
                            .width('100%')
-                           .padding(10)
+                           .padding(12)
                            .backgroundColor(Color.White)
                            .borderRadius(12)
-                           .shadow({ radius: 4, color: '#10000000', offsetY: 2 })
+                           .shadow({ radius: 8, color: 'rgba(0,0,0,0.05)', offsetY: 2 }) // Elevation
+                           .alignItems(VerticalAlign.Center)
                            .onClick(() => {
                              // Optional: Navigate to detail
-                             // But here we focus on direct Add-To-Cart flow requested
                            })
                          })
                        }
-                       .width('80%')
-                       .margin({ left: 40, top: 8 }) // Indent under AI avatar
+                       .width('85%') // Slightly narrower to fit bubble feel
+                       .margin({ left: 40, top: 12 }) // Indent under AI avatar
                     }
                   }
                   .alignItems(HorizontalAlign.Start)
@@ -290,32 +288,7 @@ export default struct AIChatDialog {
       .backgroundColor(Color.White)
       .borderRadius(16)
 
-      // Animation Ball (Overlay)
-      if (this.showBall) {
-        Image($r('app.media.ic_tab_cart')) // Use small cart icon or dot
-          .width(20)
-          .height(20)
-          .position({ x: 0, y: 0 }) // Relative to Stack, but we set values based on screen logic below?
-          // Wait, 'position' in Stack is relative to Stack top-left.
-          // Event screenX is global. 
-          // We need to map global to local or use global overlay.
-          // Dialog overlay is tricky. 
-          // Simplified: Position relative to the Dialog Content (Stack).
-          // We will use markAnchor to position at global X/Y if possible? NO.
-          // Best way in Dialog: Use `position` with values calculated relative to the Dialog.
-          // This is hard to get right without complex math.
-          // ALTERNATIVE: Just animate from "Click Position" (relative to card) to "Top Right" (Header).
-          // We can use `.position({ x: this.ballX, y: this.ballY })` where ballX/Y are updated.
-          // We need valid coordinates relative to the Stack.
-          // Let's assume the click event gives us usable local coordinates or we just use fixed offset for demo.
-          // Actually, `event.x` is relative to component. `event.windowX` is global.
-          // If we use `markAnchor` or `position` on a top-level Stack item, it's relative to Stack.
-          // Let's try to use `markAnchor` with `x/y` and assume we can approximate.
-          .position({ x: this.ballX, y: this.ballY }) 
-          .scale({ x: this.ballScale, y: this.ballScale })
-          .opacity(this.ballOpacity)
-          .zIndex(9999)
-      }
+
     }
   }
 }

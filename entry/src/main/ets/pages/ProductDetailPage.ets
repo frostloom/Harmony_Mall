@@ -25,6 +25,7 @@ import AIFloatingButton from '../view/AIFloatingButton';
 import AIChatDialog from '../view/AIChatDialog';
 import { CartManager } from '../common/utils/CartManager';
 import { FavoritesManager } from '../common/utils/FavoritesManager';
+import CouponDialog from '../view/CouponDialog';
 
 @Entry
 @Component
@@ -39,12 +40,33 @@ struct ProductDetailPage {
 
   // New State for Favorite
   @State isFavorite: boolean = false;
+  
+  // Coupon Hunter
+  @State hasCoupon: boolean = false;
+  @State isCouponClaimed: boolean = false; // Track if claimed
+
+  couponDialogController: CustomDialogController = new CustomDialogController({
+    builder: CouponDialog({
+      onReceive: () => {
+        promptAction.showToast({ message: '领取成功！下单自动抵扣' });
+        this.hasCoupon = false; // Stop dog animation
+        this.isCouponClaimed = true; // Activate discount
+      }
+    }),
+    autoCancel: true,
+    customStyle: true
+  });
+
+
 
   async aboutToAppear(): Promise<void> {
     const params = router.getParams() as Record<string, Object>;
     if (params && params.product) {
       this.product = params.product as ProductItem;
       await this.loadComments();
+      
+      // Coupon Hunter Logic: Price > 3000
+      this.checkCoupon();
     }
 
     // Get current user
@@ -56,6 +78,17 @@ struct ProductDetailPage {
       if (this.product && this.product.id) {
          this.isFavorite = await FavoritesManager.isFavorited(this.product.id, this.currentUsername);
       }
+    }
+  }
+
+  checkCoupon() {
+    if (this.product && this.product.price) {
+       // Parse price "¥4488" -> 4488
+       const priceStr = this.product.price.replace(/[^0-9]/g, '');
+       const price = parseInt(priceStr);
+       if (price > 3000) {
+         this.hasCoupon = true;
+       }
     }
   }
 
@@ -77,8 +110,6 @@ struct ProductDetailPage {
        const imageUrl = typeof this.product.image_url === 'string' 
           ? this.product.image_url 
           : JSON.stringify(this.product.image_url); // Simple resource handling or need real string path? 
-          // Note: FavoritesManager expects string. ProductItem.image_url is Resource.
-          // FlowItemComponent uses JSON.stringify. We follow that pattern.
        
        const success = await FavoritesManager.addFavorite(
          this.product.id,
@@ -181,7 +212,8 @@ struct ProductDetailPage {
 
   build() {
     Stack({ alignContent: Alignment.BottomEnd }) {
-      Column() {
+       // ... (keep existing Column content) ...
+       Column() {
         // Navigation Bar
         Row() {
           Text('←')
@@ -219,11 +251,36 @@ struct ProductDetailPage {
                 .backgroundColor(Color.White)
   
               Column() {
-                Text(this.product.price)
-                  .fontSize(24)
-                  .fontColor(Color.Red)
-                  .fontWeight(FontWeight.Bold)
+                // Price Display Logic
+                if (this.isCouponClaimed) {
+                  Row() {
+                     Text('¥' + (parseInt(this.product.price.replace(/[^0-9]/g, '')) - 200).toString())
+                      .fontSize(24)
+                      .fontColor(Color.Red)
+                      .fontWeight(FontWeight.Bold)
+                     
+                     Text(this.product.price)
+                      .fontSize(14)
+                      .fontColor(Color.Gray)
+                      .decoration({ type: TextDecorationType.LineThrough })
+                      .margin({ left: 8, bottom: 4 })
+                      
+                     Text('券后价')
+                      .fontSize(12)
+                      .fontColor(Color.Red)
+                      .border({ width: 1, color: Color.Red, radius: 2 })
+                      .padding({ left: 4, right: 4 })
+                      .margin({ left: 8, bottom: 4 })
+                  }
+                  .alignItems(VerticalAlign.Bottom)
                   .margin({ top: 16 })
+                } else {
+                  Text(this.product.price)
+                    .fontSize(24)
+                    .fontColor(Color.Red)
+                    .fontWeight(FontWeight.Bold)
+                    .margin({ top: 16 })
+                }
   
                 Text(this.product.name)
                   .fontSize(18)
@@ -477,61 +534,85 @@ struct ProductDetailPage {
       .width(Const.FULL_WIDTH)
       .height(Const.FULL_HEIGHT)
 
-      // FIXED BOTTOM BAR (Add to Cart)
+      // FIXED BOTTOM BAR (Keep as is)
       Row() {
-        Column() {
-           Image($r('app.media.ic_shopping_cart')) // Cart icon
-             .width(24).height(24)
-           Text('购物车').fontSize(10)
-        }
-        .width(50)
-        .alignItems(HorizontalAlign.Center)
-        .onClick(() => {
-           router.pushUrl({ url: 'pages/CartPage' });
-        })
-        
-        Column() {
-           // Dynamic Favorite Icon
-           Image(this.isFavorite ? $r('app.media.ic_favorite') : $r('app.media.ic_favorite_gray')) 
-             .width(24).height(24)
-           Text('收藏').fontSize(10)
-             .fontColor(this.isFavorite ? '#FFB800' : Color.Black)
-        }
-        .width(50)
-        .alignItems(HorizontalAlign.Center)
-        .onClick(() => {
-           this.toggleFavorite();
-        })
-        .width(50)
-        .alignItems(HorizontalAlign.Center)
-        
-        Button('加入购物车')
-          .backgroundColor('#FFB800')
-          .fontColor(Color.White)
-          .layoutWeight(1)
-          .height(40)
-          .margin({ left: 8, right: 4 })
-          .onClick(() => {
-             if (this.product) {
-                // Ensure specs selected
-                const color = (this.product.colors && this.product.colors.length > 0) ? this.product.colors[this.selectedColorIndex] : '默认';
-                const capacity = (this.product.capacities && this.product.capacities.length > 0) ? this.product.capacities[this.selectedCapacityIndex] : '默认';
-                
-                CartManager.addToCart(this.product, this.buyQuantity, color, capacity);
-                promptAction.showToast({ message: '已加入购物车' });
-             }
-          })
-          
-        Button('立即购买')
-          .backgroundColor('#F92F2F')
-          .fontColor(Color.White)
-          .layoutWeight(1)
-          .height(40)
-          .margin({ left: 4, right: 8 })
-          .onClick(() => {
-             // Logic for buy now
-             promptAction.showToast({ message: '正在跳转结算...' });
-          })
+         // ... (keep bottom bar content) ...
+         Column() {
+            Image($r('app.media.ic_shopping_cart')) // Cart icon
+              .width(24).height(24)
+            Text('购物车').fontSize(10)
+         }
+         .width(50)
+         .alignItems(HorizontalAlign.Center)
+         .onClick(() => {
+            router.pushUrl({ url: 'pages/CartPage' });
+         })
+         
+         Column() {
+            // Dynamic Favorite Icon
+            Image(this.isFavorite ? $r('app.media.ic_favorite') : $r('app.media.ic_favorite_gray')) 
+              .width(24).height(24)
+            Text('收藏').fontSize(10)
+              .fontColor(this.isFavorite ? '#FFB800' : Color.Black)
+         }
+         .width(50)
+         .alignItems(HorizontalAlign.Center)
+         .onClick(() => {
+            this.toggleFavorite();
+         })
+         .width(50)
+         .alignItems(HorizontalAlign.Center)
+         
+         Button('加入购物车')
+           .backgroundColor('#FFB800')
+           .fontColor(Color.White)
+           .layoutWeight(1)
+           .height(40)
+           .margin({ left: 8, right: 4 })
+           .onClick(() => {
+              if (this.product) {
+                 // Ensure specs selected
+                 const color = (this.product.colors && this.product.colors.length > 0) ? this.product.colors[this.selectedColorIndex] : '默认';
+                 const capacity = (this.product.capacities && this.product.capacities.length > 0) ? this.product.capacities[this.selectedCapacityIndex] : '默认';
+                 
+                 // Handle Discounted Price for Cart
+                 let finalProduct = this.product;
+                 if (this.isCouponClaimed) {
+                     // Create a shallow copy with updated price
+                     const originalPrice = parseInt(this.product.price.replace(/[^0-9]/g, ''));
+                     const newPrice = '¥' + (originalPrice - 200).toString();
+
+                     // Manually copy properties to avoid ArkTS spread error
+                     finalProduct = new ProductItem({
+                        id: this.product.id,
+                        name: this.product.name,
+                        price: newPrice,
+                        image_url: this.product.image_url,
+                        categoryId: this.product.categoryId, // Added categoryId
+                        colors: this.product.colors,
+                        capacities: this.product.capacities,
+                        description: this.product.description,
+                        discount: this.product.discount,
+                        promotion: this.product.promotion,
+                        bonus_points: this.product.bonus_points
+                     });
+                 }
+                 
+                 CartManager.addToCart(finalProduct, this.buyQuantity, color, capacity);
+                 promptAction.showToast({ message: this.isCouponClaimed ? '已加入购物车 (优惠价)' : '已加入购物车' });
+              }
+           })
+           
+         Button('立即购买')
+           .backgroundColor('#F92F2F')
+           .fontColor(Color.White)
+           .layoutWeight(1)
+           .height(40)
+           .margin({ left: 4, right: 8 })
+           .onClick(() => {
+              // Logic for buy now
+              promptAction.showToast({ message: '正在跳转结算...' });
+           })
       }
       .width('100%')
       .height(56)
@@ -542,6 +623,10 @@ struct ProductDetailPage {
       // AI Floating Panel
       AIFloatingButton({
         showSummarize: true,
+        hasCoupon: this.hasCoupon,
+        onCouponAction: () => {
+           this.couponDialogController.open();
+        },
         onChatAction: () => {
           this.dialogController.open();
         },
