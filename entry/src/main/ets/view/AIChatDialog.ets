@@ -28,6 +28,7 @@ export default struct AIChatDialog {
     { content: '您好！我是您的智能导购助手。想买点什么？\n试试输入：“推荐手机” 或 “电脑”', isUser: false }
   ];
   @State inputText: string = '';
+  @State isThinking: boolean = false;
   scroller: Scroller = new Scroller();
 
   aboutToAppear() {
@@ -47,19 +48,21 @@ export default struct AIChatDialog {
     }
     const userMsg: ChatMessage = { content: this.inputText, isUser: true };
     this.messages.push(userMsg);
+    this.inputText = '';
+    this.isThinking = true;
+    this.scroller.scrollEdge(Edge.Bottom);
     
-    // Call Local Mock AI
-    AIService.sendMessage(this.inputText).then((aiResponse) => {
+    // Call AI Service
+    AIService.sendMessage(userMsg.content).then((aiResponse) => {
       this.messages.push(aiResponse);
+      this.isThinking = false;
       this.scroller.scrollEdge(Edge.Bottom);
     }).catch((err: object) => {
         const errorMsg: ChatMessage = { content: '系统繁忙，请重试', isUser: false };
         this.messages.push(errorMsg);
+        this.isThinking = false;
         this.scroller.scrollEdge(Edge.Bottom);
     });
-
-    this.inputText = '';
-    this.scroller.scrollEdge(Edge.Bottom);
   }
 
   // Handle Add to Cart (No Animation, just Toast)
@@ -247,6 +250,30 @@ export default struct AIChatDialog {
               }
             }
           })
+
+          // Thinking Indicator
+          if (this.isThinking) {
+             ListItem() {
+               Row() {
+                 Image($r('app.media.ic_ai_assistant'))
+                   .width(32)
+                   .height(32)
+                   .borderRadius(16)
+                   .margin({ right: 8 })
+                   .backgroundColor('#F0F0F0')
+                 
+                 Text('AI 正在思考中...')
+                   .fontSize(14)
+                   .fontColor(Color.Gray)
+                   .backgroundColor('#F1F3F5')
+                   .padding(12)
+                   .borderRadius({ topLeft: 0, topRight: 16, bottomLeft: 16, bottomRight: 16 })
+               }
+               .width('100%')
+               .alignItems(VerticalAlign.Center)
+               .margin({ bottom: 8 })
+             }
+          }
         }
         .layoutWeight(1)
         .width('100%')
