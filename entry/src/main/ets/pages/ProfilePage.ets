@@ -67,6 +67,14 @@ export struct ProfileView {
   }
 
   refreshData(): void {
+    // Refresh coupon count - doesn't depend on currentUsername
+    getUnusedCouponCount().then((count: number) => {
+      this.couponCount = count;
+      console.log('ProfilePage: couponCount refreshed to', count);
+    }).catch((error: Error) => {
+      console.log('ProfilePage: Error refreshing couponCount', error);
+    });
+
     if (this.currentUsername) {
       FollowManager.getFollowingCount(this.currentUsername).then((count: number) => {
         this.followCount = count;
@@ -426,7 +434,7 @@ export struct ProfileView {
       this.StatBubble('收藏', `${this.favoriteCount}`, '#FFF3F8', () => this.handleViewFavorites())
       this.StatBubble('关注', `${this.followCount}`, '#EAF7FF', () => promptAction.showToast({ message: '关注功能开发中' }))
       this.StatBubble('足迹', `${this.historyCount}`, '#FFF6E5', () => this.handleViewHistory())
-      this.StatBubble('优惠券', `${this.couponCount}`, '#EAFBF0', () => promptAction.showToast({ message: '优惠券功能开发中' }))
+      this.StatBubble('优惠券', `${this.couponCount}`, '#EAFBF0', () => router.pushUrl({ url: 'pages/CouponListPage' }))
     }
     .width(Const.FULL_WIDTH)
     .padding({ top: 14, bottom: 6 })
@@ -461,7 +469,7 @@ export struct ProfileView {
       this.ActionChip('⭐ 收藏夹', '#FFE7F1', () => this.handleViewFavorites())
       this.ActionChip('👀 关注', '#EAF7FF', () => promptAction.showToast({ message: '关注功能开发中' }))
       this.ActionChip('👣 足迹', '#FFF6E5', () => this.handleViewHistory())
-      this.ActionChip('🎟️ 优惠券', '#EAFBF0', () => promptAction.showToast({ message: '优惠券功能开发中' }))
+      this.ActionChip('🎟️ 优惠券', '#EAFBF0', () => router.pushUrl({ url: 'pages/CouponListPage' }))
     }
     .width(Const.FULL_WIDTH)
     .margin({ top: 6, bottom: 12 })
