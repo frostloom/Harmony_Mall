@@ -1,30 +1,6 @@
 
-import http from '@ohos.net.http';
 import ProductItem from './ProductItem';
 import { waterFlowData } from './HomeViewModel';
-// Define interfaces for API request/response
-interface Message {
-  role: string;
-  content: string;
-}
-
-interface RequestBody {
-  model: string;
-  messages: Message[];
-  stream: boolean;
-}
-
-interface AiMessage {
-  content: string;
-}
-
-interface Choice {
-  message: AiMessage;
-}
-
-interface ApiResponse {
-  choices: Choice[];
-}
 
 export interface ChatMessage {
   content: string;
@@ -33,95 +9,58 @@ export interface ChatMessage {
 }
 
 /**
- * AI Service using DeepSeek API.
+ * AI Service (Local Mock)
  */
 export class AIService {
-  private static readonly API_KEY = '***REMOVED***';
-  private static readonly API_URL = 'https://api.deepseek.com/chat/completions';
 
   /**
-   * Send message to AI and get response.
+   * Send message to AI (Local Mock)
    * @param text User input
    * @returns Promise<ChatMessage>
    */
   public static async sendMessage(text: string): Promise<ChatMessage> {
-    const httpRequest = http.createHttp();
-    
-    // System prompt to guide the AI's behavior
-    const systemPrompt = `You are a helpful shopping assistant for a specific store. 
-    The store sells Phones (Category 1) and Computers (Category 2). 
-    If user asks for phones, give advice and MUST end your response with tag: [CATEGORY:1]. 
-    If computers/tablets, end with: [CATEGORY:2].
-    If no specific product intent, just reply naturally.
-    Keep response concise (under 50 words).`;
-    const requestBody: RequestBody = {
-      model: "deepseek-chat",
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: text }
-      ],
-      stream: false
+    // Simulate network delay 500ms
+    await new Promise<void>(resolve => setTimeout(() => resolve(), 500));
+
+    let content = '抱歉，我不明白您的意思。您可以试着说“推荐手机”或“电脑”。';
+    let recommendations: ProductItem[] | undefined = undefined;
+
+    const lowerText = text.toLowerCase();
+
+    if (lowerText.includes('p50')) {
+       content = '为您找到 HUAWEI P50 相关商品：';
+       // Mock P50 data using existing resources
+       const p50: ProductItem = new ProductItem({
+         id: 'product_p50_mock',
+         image_url: $r('app.media.ic_holder_mate50'), // Reuse Mate 50 image
+         name: 'HUAWEI P50 Pro',
+         discount: '',
+         price: '¥4488',
+         promotion: '热销',
+         bonus_points: '',
+         categoryId: 1,
+         description: '万象双环，传世设计。原色双影像单元，还原真实色彩。',
+         colors: ['可可茶金', '雪域白'],
+         capacities: ['8GB+256GB']
+       });
+       recommendations = [p50, ...waterFlowData.filter(item => item.categoryId === 1).slice(0, 2)];
+    } else if (lowerText.includes('手机') || lowerText.includes('phone') || lowerText.includes('mate')) {
+      content = '为您推荐以下热门手机：';
+      recommendations = waterFlowData.filter(item => item.categoryId === 1).slice(0, 3);
+    } else if (lowerText.includes('电脑') || lowerText.includes('计算机') || lowerText.includes('pc') || lowerText.includes('book')) {
+      content = '为您找到这些高性能电脑：';
+      recommendations = waterFlowData.filter(item => item.categoryId === 2).slice(0, 3);
+    } else {
+       // Default fallback
+       content = '我是您的智能导购助手。我可以为您推荐手机、电脑等商品，请告诉我您的需求。';
+    }
+
+    const chatMessage: ChatMessage = {
+      content: content,
+      isUser: false,
+      recommendations: recommendations
     };
 
-    try {
-      const response = await httpRequest.request(AIService.API_URL, {
-        method: http.RequestMethod.POST,
-        header: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${AIService.API_KEY}`
-        },
-        extraData: JSON.stringify(requestBody)
-      });
-      if (response.responseCode === 200) {
-        // Strict typing: avoiding 'any' by using defined interfaces
-        // httpRequest.request returns an object where result is string | Object | ArrayBuffer
-        // We know DeepSeek returns JSON string or object
-        let result: ApiResponse;
-        if (typeof response.result === 'string') {
-             result = JSON.parse(response.result) as ApiResponse;
-        } else {
-             // Assuming it might be pre-parsed object, though usually it's string for http module defaults
-             result = response.result as ApiResponse;
-        }
-        
-        const aiContent = result.choices[0].message.content;
-        
-        // Parse category tag
-        let recommendations: ProductItem[] | undefined = undefined;
-        let finalContent = aiContent;
-
-        if (aiContent.includes('[CATEGORY:1]')) {
-           recommendations = waterFlowData.filter(item => item.categoryId === 1).slice(0, 3);
-           finalContent = aiContent.replace('[CATEGORY:1]', '');
-        } else if (aiContent.includes('[CATEGORY:2]')) {
-           recommendations = waterFlowData.filter(item => item.categoryId === 2).slice(0, 3);
-           finalContent = aiContent.replace('[CATEGORY:2]', '');
-        }
-
-        const chatMessage: ChatMessage = {
-          content: finalContent.trim(),
-          isUser: false,
-          recommendations: recommendations
-        };
-        return chatMessage;
-
-      } else {
-        console.error('API Error Code:', response.responseCode);
-        const errorMessage: ChatMessage = {
-          content: '抱歉，网络连接似乎有点问题，请稍后再试。',
-          isUser: false
-        };
-        return errorMessage;
-      }
-    } catch (error) {
-      console.error('Network Error:', JSON.stringify(error));
-      const networkError: ChatMessage = {
-        content: '抱歉，我暂时无法连接到服务器。',
-        isUser: false
-      };
-      return networkError;
-    } finally {
-      httpRequest.destroy();
-    }
+    return chatMessage;
   }
 }

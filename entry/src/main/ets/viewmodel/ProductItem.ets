@@ -90,7 +90,7 @@ export default class ProductItem implements IProductItem {
   colors?: string[];
   capacities?: string[];
 
-  constructor(props: ProductItem) {
+  constructor(props: IProductItem) {
     this.id = props.id;
     this.image_url = props.image_url;
     this.name = props.name;
