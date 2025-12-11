@@ -286,6 +286,46 @@ export class CartManager {
   }
 
   /**
+   * Set selection status directly (not toggle).
+   */
+  static setSelection(cartId: number, isSelected: boolean): void {
+    let cartList: ICartItemData[] = AppStorage.Get<ICartItemData[]>(CartManager.STORAGE_KEY) || [];
+    let newCartList: ICartItemData[] = [];
+    for (let i = 0; i < cartList.length; i++) {
+      if (cartList[i].cartId === cartId) {
+        // 只有当状态真正变化时才更新
+        if (cartList[i].isSelected !== isSelected) {
+          let newItem: ICartItemData = {
+            cartId: cartList[i].cartId,
+            quantity: cartList[i].quantity,
+            selectedColor: cartList[i].selectedColor,
+            selectedCapacity: cartList[i].selectedCapacity,
+            isSelected: isSelected,
+            id: cartList[i].id,
+            image_url: cartList[i].image_url,
+            name: cartList[i].name,
+            discount: cartList[i].discount,
+            price: cartList[i].price,
+            promotion: cartList[i].promotion,
+            bonus_points: cartList[i].bonus_points,
+            categoryId: cartList[i].categoryId,
+            description: cartList[i].description,
+            colors: cartList[i].colors,
+            capacities: cartList[i].capacities,
+            originalPrice: cartList[i].originalPrice
+          };
+          newCartList.push(newItem);
+        } else {
+          newCartList.push(cartList[i]);
+        }
+      } else {
+        newCartList.push(cartList[i]);
+      }
+    }
+    AppStorage.SetOrCreate(CartManager.STORAGE_KEY, newCartList);
+  }
+
+  /**
    * Select/Deselect All.
    */
   static setAllSelection(isSelected: boolean): void {

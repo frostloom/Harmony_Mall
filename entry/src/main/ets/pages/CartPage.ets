@@ -38,6 +38,12 @@ export struct CartView {
 
   // 监听购物车列表变化，自动刷新总价和数量
   onCartListChange() {
+    console.log(`CartPage.onCartListChange: cartList.length=${this.cartList.length}`);
+    // 打印每个商品的状态
+    for (let i = 0; i < this.cartList.length; i++) {
+      const item = this.cartList[i];
+      console.log(`CartPage.onCartListChange: item[${i}] cartId=${item.cartId}, name=${item.name}, price=${item.price}, isSelected=${item.isSelected}`);
+    }
     this.refreshTotal();
     this.checkAllSelected();
   }
@@ -113,14 +119,25 @@ export struct CartView {
     this.refreshTotal();
   }
 
-  handleToggleSelect(item: ICartItemData) {
-    CartManager.toggleSelection(item.cartId);
+  handleToggleSelect(item: ICartItemData, value?: boolean) {
+    if (value !== undefined) {
+      // 使用 Checkbox 传来的明确值
+      CartManager.setSelection(item.cartId, value);
+    } else {
+      // 取反
+      CartManager.toggleSelection(item.cartId);
+    }
     this.refreshTotal();
     this.checkAllSelected();
   }
 
-  handleSelectAll() {
-    this.isAllSelected = !this.isAllSelected;
+  handleSelectAll(selectAll?: boolean) {
+    // 如果传入了明确的值，使用该值；否则取反
+    if (selectAll !== undefined) {
+      this.isAllSelected = selectAll;
+    } else {
+      this.isAllSelected = !this.isAllSelected;
+    }
     CartManager.setAllSelection(this.isAllSelected);
     this.refreshTotal();
   }
@@ -160,6 +177,9 @@ export struct CartView {
           .fontColor(Color.Black)
           .onClick(() => {
             this.isEditMode = !this.isEditMode;
+            // 切换模式时刷新数据，确保新添加的商品状态正确
+            this.refreshTotal();
+            this.checkAllSelected();
           })
           .margin({ right: 16 })
       }
@@ -174,16 +194,26 @@ export struct CartView {
           ForEach(this.cartList, (item: ICartItemData) => {
             ListItem() {
               Row() {
-                // Checkbox
-                Checkbox({ name: 'select', group: 'cart' })
-                  .select(item.isSelected)
-                  .selectedColor('#007DFF')
-                  .onChange((value: boolean) => {
-                    // Checkbox onChange might trigger unexpectedly, rely on click wrapper or handle carefully
-                    // Better to use custom radio or just click usage
-                    this.handleToggleSelect(item);
-                  })
-                  .margin({ right: 8 })
+                // 自定义选择框 - 完全控制行为
+                Stack() {
+                  if (item.isSelected) {
+                    Text('✓')
+                      .fontSize(12)
+                      .fontColor(Color.White)
+                  }
+                }
+                .width(20)
+                .height(20)
+                .borderRadius(10)
+                .backgroundColor(item.isSelected ? '#007DFF' : Color.Transparent)
+                .border({ width: 1.5, color: item.isSelected ? '#007DFF' : '#CCCCCC' })
+                .onClick(() => {
+                  // 点击单个商品：切换该商品的选中状态
+                  CartManager.toggleSelection(item.cartId);
+                  this.refreshTotal();
+                  this.checkAllSelected();
+                })
+                .margin({ right: 8 })
                 
                 // Image
                 Image(item.image_url)
@@ -282,17 +312,39 @@ export struct CartView {
 
       // Bottom Bar
       Row() {
+        // 全选区域 - 用自定义样式代替 Checkbox，完全控制行为
         Row() {
-           Checkbox()
-             .select(this.isAllSelected)
-             .selectedColor('#007DFF')
-             .onChange(() => {
-               this.handleSelectAll();
-             })
+           // 自定义选择框
+           Stack() {
+             if (this.isAllSelected) {
+               Text('✓')
+                 .fontSize(12)
+                 .fontColor(Color.White)
+             }
+           }
+           .width(18)
+           .height(18)
+           .borderRadius(9)
+           .backgroundColor(this.isAllSelected ? '#007DFF' : Color.Transparent)
+           .border({ width: 1.5, color: this.isAllSelected ? '#007DFF' : '#CCCCCC' })
+           
            Text('全选')
              .fontSize(14)
-             .margin({ left: 4 })
+             .margin({ left: 6 })
         }
+        .onClick(() => {
+          // 简单逻辑：点击就切换状态
+          if (this.isAllSelected) {
+            // 当前全选 -> 全不选
+            CartManager.setAllSelection(false);
+            this.isAllSelected = false;
+          } else {
+            // 当前非全选 -> 全选
+            CartManager.setAllSelection(true);
+            this.isAllSelected = true;
+          }
+          this.refreshTotal();
+        })
         
         Blank()
         
@@ -331,11 +383,21 @@ export struct CartView {
             .height(36)
             .fontSize(14)
             .onClick(() => {
-               // Delete selected
-               // Need to implement delete multiple in CartManager or iterate
-               const selected = this.cartList.filter(i => i.isSelected);
-               selected.forEach(i => CartManager.removeFromCart(i.cartId));
+               // Delete selected items
+               // 获取当前选中的商品ID列表（使用cartId）
+               const selectedCartIds: number[] = [];
+               for (let i = 0; i < this.cartList.length; i++) {
+                 if (this.cartList[i].isSelected) {
+                   selectedCartIds.push(this.cartList[i].cartId);
+                 }
+               }
+               console.log(`CartPage: deleting ${selectedCartIds.length} items`);
+               // 逐个删除
+               for (let i = 0; i < selectedCartIds.length; i++) {
+                 CartManager.removeFromCart(selectedCartIds[i]);
+               }
                this.refreshTotal();
+               this.checkAllSelected();
             })
         }
       }
@@ -358,7 +420,12 @@ export struct CartView {
       .height('100%')
       .type(ButtonType.Normal)
       .onClick(() => {
-        this.handleDelete(item);
+        // 使用 cartId 从最新的 cartList 中查找商品，避免闭包引用问题
+        const cartId = item.cartId;
+        console.log(`CartPage.DeleteButton: deleting cartId=${cartId}`);
+        CartManager.removeFromCart(cartId);
+        this.refreshTotal();
+        this.checkAllSelected();
       })
   }
 }
