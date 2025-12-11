@@ -71,7 +71,12 @@ export interface IProductItem {
   /**
    * Available capacities.
    */
+  /**
+   * Available capacities.
+   */
   capacities?: string[];
+
+  originalPrice?: string;
 }
 
 /**
@@ -89,6 +94,7 @@ export default class ProductItem implements IProductItem {
   description?: string;
   colors?: string[];
   capacities?: string[];
+  originalPrice?: string; // Added for Cart Discount
 
   constructor(props: IProductItem) {
     this.id = props.id;
@@ -102,5 +108,6 @@ export default class ProductItem implements IProductItem {
     this.description = props.description;
     this.colors = props.colors;
     this.capacities = props.capacities;
+    this.originalPrice = props.originalPrice;
   }
 }

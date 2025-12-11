@@ -594,7 +594,8 @@ struct ProductDetailPage {
                         description: this.product.description,
                         discount: this.product.discount,
                         promotion: this.product.promotion,
-                        bonus_points: this.product.bonus_points
+                        bonus_points: this.product.bonus_points,
+                        originalPrice: this.product.price // Store original price before discount
                      });
                  }
                  
