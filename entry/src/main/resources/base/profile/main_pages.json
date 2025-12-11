@@ -5,10 +5,13 @@
     "pages/HomePage",
     "pages/ProductDetailPage",
     "pages/ProfilePage",
+    "pages/UserProfilePage",
+    "pages/FollowListPage",
     "pages/FavoritesPage",
     "pages/CartPage",
     "pages/MainPage",
     "pages/MessagePage",
-    "pages/CouponListPage"
+    "pages/CouponListPage",
+    "pages/ChatPage"
   ]
 }
