@@ -1,0 +1,190 @@
+/*
+ * Copyright (c) 2023 Huawei Device Co., Ltd.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { relationalStore } from '@kit.ArkData';
+import { BusinessError } from '@kit.BasicServicesKit';
+
+/**
+ * Coupon data structure
+ */
+export interface ICoupon {
+  id: number;
+  name: string;
+  amount: number;
+  minSpend: number;
+  productCategory: string;
+  expiryDate: string;
+  isUsed: boolean;
+  claimedAt: string;
+}
+
+/**
+ * Coupon input data (for adding new coupons)
+ */
+export interface ICouponInput {
+  name: string;
+  amount: number;
+  minSpend: number;
+  productCategory: string;
+  expiryDate: string;
+}
+
+// Module-level variables (ArkTS compatible)
+const DB_NAME = 'CouponStore';
+const TABLE_NAME = 'coupons';
+let couponStore: relationalStore.RdbStore | null = null;
+
+/**
+ * Initialize the coupon database
+ */
+export async function initializeCouponManager(context: Context): Promise<void> {
+  if (couponStore) return;
+
+  const config: relationalStore.StoreConfig = {
+    name: DB_NAME + '.db',
+    securityLevel: relationalStore.SecurityLevel.S1
+  };
+
+  try {
+    couponStore = await relationalStore.getRdbStore(context, config);
+    
+    const createTableSql = `
+      CREATE TABLE IF NOT EXISTS ${TABLE_NAME} (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        amount INTEGER NOT NULL,
+        minSpend INTEGER DEFAULT 0,
+        productCategory TEXT,
+        expiryDate TEXT,
+        isUsed INTEGER DEFAULT 0,
+        claimedAt TEXT NOT NULL
+      )
+    `;
+    await couponStore.executeSql(createTableSql);
+    console.info('CouponManager: Database initialized');
+  } catch (err) {
+    const error = err as BusinessError;
+    console.error('CouponManager: Failed to initialize database', error.message);
+  }
+}
+
+/**
+ * Add a new coupon
+ */
+export async function addCoupon(coupon: ICouponInput): Promise<boolean> {
+  if (!couponStore) {
+    console.error('CouponManager: Database not initialized');
+    return false;
+  }
+
+  try {
+    const valueBucket: relationalStore.ValuesBucket = {
+      name: coupon.name,
+      amount: coupon.amount,
+      minSpend: coupon.minSpend,
+      productCategory: coupon.productCategory,
+      expiryDate: coupon.expiryDate,
+      isUsed: 0,
+      claimedAt: new Date().toISOString()
+    };
+
+    const rowId = await couponStore.insert(TABLE_NAME, valueBucket);
+    console.info('CouponManager: Added coupon with id', rowId);
+    return rowId > 0;
+  } catch (err) {
+    const error = err as BusinessError;
+    console.error('CouponManager: Failed to add coupon', error.message);
+    return false;
+  }
+}
+
+/**
+ * Get all coupons
+ */
+export async function getAllCoupons(): Promise<ICoupon[]> {
+  if (!couponStore) {
+    console.error('CouponManager: Database not initialized');
+    return [];
+  }
+
+  try {
+    const predicates = new relationalStore.RdbPredicates(TABLE_NAME);
+    predicates.orderByDesc('claimedAt');
+    
+    const resultSet = await couponStore.query(predicates);
+    const coupons: ICoupon[] = [];
+
+    while (resultSet.goToNextRow()) {
+      const coupon: ICoupon = {
+        id: resultSet.getLong(resultSet.getColumnIndex('id')),
+        name: resultSet.getString(resultSet.getColumnIndex('name')),
+        amount: resultSet.getLong(resultSet.getColumnIndex('amount')),
+        minSpend: resultSet.getLong(resultSet.getColumnIndex('minSpend')),
+        productCategory: resultSet.getString(resultSet.getColumnIndex('productCategory')),
+        expiryDate: resultSet.getString(resultSet.getColumnIndex('expiryDate')),
+        isUsed: resultSet.getLong(resultSet.getColumnIndex('isUsed')) === 1,
+        claimedAt: resultSet.getString(resultSet.getColumnIndex('claimedAt'))
+      };
+      coupons.push(coupon);
+    }
+    resultSet.close();
+    return coupons;
+  } catch (err) {
+    const error = err as BusinessError;
+    console.error('CouponManager: Failed to get coupons', error.message);
+    return [];
+  }
+}
+
+/**
+ * Get count of unused coupons
+ */
+export async function getUnusedCouponCount(): Promise<number> {
+  if (!couponStore) return 0;
+
+  try {
+    const predicates = new relationalStore.RdbPredicates(TABLE_NAME);
+    predicates.equalTo('isUsed', 0);
+    
+    const resultSet = await couponStore.query(predicates);
+    const count = resultSet.rowCount;
+    resultSet.close();
+    return count;
+  } catch (err) {
+    console.error('CouponManager: Failed to get coupon count', err);
+    return 0;
+  }
+}
+
+/**
+ * Mark a coupon as used
+ */
+export async function useCoupon(couponId: number): Promise<boolean> {
+  if (!couponStore) return false;
+
+  try {
+    const valueBucket: relationalStore.ValuesBucket = {
+      isUsed: 1
+    };
+    const predicates = new relationalStore.RdbPredicates(TABLE_NAME);
+    predicates.equalTo('id', couponId);
+
+    const affectedRows = await couponStore.update(valueBucket, predicates);
+    return affectedRows > 0;
+  } catch (err) {
+    console.error('CouponManager: Failed to use coupon', err);
+    return false;
+  }
+}

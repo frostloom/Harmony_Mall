@@ -81,9 +81,7 @@ export struct HomeView {
           this.dialogController.open();
         }
       })
-      .position({ right: 20, bottom: 40 })
-      .zIndex(999) 
-      .align(Alignment.BottomEnd)
+
     }
     .height('100%')
     .backgroundColor($r('app.color.home_background_color'))

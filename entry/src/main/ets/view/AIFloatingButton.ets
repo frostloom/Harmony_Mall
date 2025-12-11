@@ -14,6 +14,7 @@
  */
 
 import vibrator from '@ohos.vibrator';
+import display from '@ohos.display';
 
 @Component
 export default struct AIFloatingButton {
@@ -24,12 +25,47 @@ export default struct AIFloatingButton {
   // Panel State
   @State isExpanded: boolean = false;
   
+  // Floating & Drag State
+  @State positionX: number = 0;
+  @State positionY: number = 0;
+  @State isDragging: boolean = false;
+  @State idleOpacity: number = 0.6;
+  @State isDocked: boolean = false;  // Track if button is docked at edge
+  private screenWidth: number = 0;
+  private screenHeight: number = 0;
+  private buttonSize: number = 56;
+  private startX: number = 0;
+  private startY: number = 0;
+  
+  // Track which side the button is on
+  @State isOnLeftSide: boolean = false;
+  
+  // Get the appropriate icon based on current state
+  getButtonIcon(): Resource {
+    if (this.hasCoupon) {
+      return $r('app.media.ic_coupon_dog');
+    }
+    if (this.isDocked && !this.isDragging && !this.isExpanded) {
+      if (this.isOnLeftSide) {
+        return $r('app.media.ic_dog_dock_left');
+      } else {
+        return $r('app.media.ic_dog_dock_right');
+      }
+    }
+    return $r('app.media.ic_ai_assistant');
+  }
+  
   // Props
   @Prop showSummarize: boolean = false;
   @Prop @Watch('onCouponChange') hasCoupon: boolean = false;
 
   onCouponChange() {
     this.updateAnimationState();
+    if (this.hasCoupon) {
+        this.idleOpacity = 1.0; 
+    } else {
+        this.idleOpacity = 0.6;
+    }
   }
 
   // Callbacks
@@ -41,31 +77,22 @@ export default struct AIFloatingButton {
 
   aboutToAppear() {
     this.updateAnimationState();
+    
+    try {
+       const d = display.getDefaultDisplaySync();
+       this.screenWidth = this.getUIContext().px2vp(d.width);
+       this.screenHeight = this.getUIContext().px2vp(d.height);
+       
+       // Initial position: docked at right side, showing 50%
+       this.positionX = this.screenWidth - this.buttonSize / 2; 
+       this.positionY = this.screenHeight - 180;
+       this.isDocked = true;
+       this.isOnLeftSide = false; // Start on right side
+    } catch (err) {
+       console.error('Get display failed', err);
+    }
   }
 
-  // Monitor hasCoupon changes
-  /*
-  // Note: In ArkTS @Prop change might not auto-trigger a function unless we watch it.
-  // But purely reactive UI in build() updates. For animation we need a trigger.
-  // We can use @Watch or update in aboutToAppear if it's static, but hasCoupon is dynamic.
-  */
-  
-  // Use @Watch handler if supported, or just verify where hasCoupon changes. 
-  // Simplified: let's rely on build updates or manual calls? No, animation needs explicit start.
-  // Let's change @Prop to @Link or use @Watch. 
-  // To be safe with current setup, I'll use a polling/check or just @Watch.
-  // Let's add @Watch('onCouponChange') to hasCoupon
-  // But wait, the previous tool didn't add @Watch. I should add it now.
-  
-  // Actually, let's just use aboutToAppear and assume it's set initially, 
-  // and hopefully if it changes, the parent re-renders. 
-  // But animation won't switch automatically without a trigger.
-  // Let's modify the Prop definition first in a separate call? 
-  // No, I can't modify the Prop definition here easily without context.
-  // I will just add the animation methods here and hope to wire them up.
-  // Actually, I'll replace the whole struct header in a later step if needed. 
-  // For now, let's just add the animation logic.
-  
   startShakeAnimation() {
       animateTo({
         duration: 150,
@@ -73,12 +100,8 @@ export default struct AIFloatingButton {
         iterations: -1,
         playMode: PlayMode.Alternate
       }, () => {
-        this.shakeAngle = 15; // Shake between -15 and 15
+        this.shakeAngle = 10;
       })
-       // Wait, direct alternate works if I set initial to -15? 
-       // Better: keyframes or repeated animateTo.
-       // Simple sway: Rotate Z.
-       this.shakeAngle = 10;
   }
   
   stopShakeAnimation() {
@@ -90,11 +113,6 @@ export default struct AIFloatingButton {
   updateAnimationState() {
      if (this.hasCoupon) {
          this.stopBreathingAnimation();
-         
-         // simple sway loop
-         let toggle = false;
-         // Use an interval for manual sway if animateTo alternate is tricky for angle
-         // Or just use generic animateTo with autoreverse
          animateTo({
             duration: 800,
             curve: Curve.Smooth,
@@ -103,29 +121,17 @@ export default struct AIFloatingButton {
          }, () => {
             this.shakeAngle = 15;
          })
-         // For -15 to 15, we need to start at 0, go to 15, then...
-         // Actually, let's do a simple 0 -> 15 -> 0 -> -15 logic?
-         // ArkUI's repetition is simple.
-         // Let's try just setting it to 15 and assume alternate goes back to... start value? 
-         // No, alternate goes between "start state of animation" and "end state".
-         // If start is 0, it goes 0->15->0. That's a half shake.
-         // We want -15 -> 15.
      } else {
          this.stopShakeAnimation();
          this.startBreathingAnimation();
      }
   }
 
-  // ... --- Animations ---
-
-  /**
-   * Continuous breathing animation (Sine-like via EaseInOut)
-   */
   startBreathingAnimation() {
     if (this.isPressed || this.isExpanded || this.hasCoupon) return; 
     
     animateTo({
-      duration: 1500, // 3s cycle
+      duration: 1500,
       curve: Curve.EaseInOut,
       iterations: -1, 
       playMode: PlayMode.Alternate
@@ -172,93 +178,103 @@ export default struct AIFloatingButton {
   @Builder
   MenuButton(icon: Resource, text: string, onClick: () => void) {
     Row() {
-      // Text Label (White Bubble)
-      Text(text)
-        .fontSize(14)
-        .fontColor('#333333')
-        .fontWeight(FontWeight.Medium)
-        .padding({ left: 12, right: 12, top: 8, bottom: 8 })
+      if (this.isOnLeftSide) {
+        // Left side: Icon first, then text
+        Row() {
+          Image(icon)
+             .width(24)
+             .height(24)
+             .objectFit(ImageFit.Contain)
+        }
+        .width(40)
+        .height(40)
+        .borderRadius(20)
         .backgroundColor(Color.White)
-        .borderRadius(16)
-        .shadow({ radius: 4, color: '#10000000', offsetY: 1 })
-        .margin({ right: 12 })
+        .shadow({ radius: 8, color: '#10000000', offsetY: 2 })
+        .justifyContent(FlexAlign.Center)
+        
+        Text(text)
+          .fontSize(14)
+          .fontColor('#333333')
+          .fontWeight(FontWeight.Medium)
+          .padding({ left: 12, right: 12, top: 8, bottom: 8 })
+          .backgroundColor(Color.White)
+          .borderRadius(16)
+          .shadow({ radius: 4, color: '#10000000', offsetY: 1 })
+          .margin({ left: 12 })
+      } else {
+        // Right side: Text first, then icon
+        Text(text)
+          .fontSize(14)
+          .fontColor('#333333')
+          .fontWeight(FontWeight.Medium)
+          .padding({ left: 12, right: 12, top: 8, bottom: 8 })
+          .backgroundColor(Color.White)
+          .borderRadius(16)
+          .shadow({ radius: 4, color: '#10000000', offsetY: 1 })
+          .margin({ right: 12 })
 
-      // Icon Bubble
-      Row() {
-        Image(icon)
-           .width(24)
-           .height(24)
-           .objectFit(ImageFit.Contain)
+        Row() {
+          Image(icon)
+             .width(24)
+             .height(24)
+             .objectFit(ImageFit.Contain)
+        }
+        .width(40)
+        .height(40)
+        .borderRadius(20)
+        .backgroundColor(Color.White)
+        .shadow({ radius: 8, color: '#10000000', offsetY: 2 })
+        .justifyContent(FlexAlign.Center)
       }
-      .width(40)
-      .height(40)
-      .borderRadius(20)
-      .backgroundColor(Color.White)
-      .shadow({ radius: 8, color: '#10000000', offsetY: 2 })
-      .justifyContent(FlexAlign.Center)
     }
     .height(48)
     .margin({ bottom: 12 })
-    .justifyContent(FlexAlign.End) // Align to right (assuming button is on right)
+    .justifyContent(this.isOnLeftSide ? FlexAlign.Start : FlexAlign.End) 
     .onClick(() => {
        this.triggerHaptic();
-       this.togglePanel(); // Close panel
+       this.togglePanel();
        onClick();
     })
     .transition({ type: TransitionType.All, opacity: 0, translate: { y: 20 } })
   }
 
   build() {
+    // Simple Column layout: Menu above, Button below
     Column() {
-      // Expanded Menu (Conditional)
+      // Menu Panel - only shown when expanded
       if (this.isExpanded) {
         Column() {
-           // Summarize Button (Optional)
            if (this.showSummarize) {
              this.MenuButton($r('app.media.ic_corgi'), '总结评论', this.onSummarizeAction)
            }
-           
-           // Chat Button (Always)
            this.MenuButton($r('app.media.ic_corgi'), '聊天: 选购小助手', this.onChatAction)
         }
-        .alignItems(HorizontalAlign.End) // Align menu items to right
-        .padding({ right: 6 }) // Align with center of main button
+        .alignItems(this.isOnLeftSide ? HorizontalAlign.Start : HorizontalAlign.End)
+        .margin({ bottom: 8 })
       }
 
-
-
-// ... (keep animations) ...
-
-  // ... inside build ...
-  // ... inside build ...
       // Main Floating Button
       Stack({ alignContent: Alignment.Center }) {
-        Circle({ width: 56, height: 56 })
-          .fill(Color.White)
-          .shadow({ radius: this.shadowRadius, color: '#40000000', offsetX: 2, offsetY: 2 })
-        
-        // Dynamic Icon
-        Image(this.hasCoupon ? $r('app.media.ic_coupon_dog') : $r('app.media.ic_ai_assistant'))
-          .width(56)
-          .height(56)
+        Circle({ width: this.buttonSize, height: this.buttonSize })
+          .fill(Color.Transparent) 
+          
+        Image(this.getButtonIcon())
+          .width(this.buttonSize)
+          .height(this.buttonSize)
           .objectFit(ImageFit.Contain)
-          .rotate({ angle: this.shakeAngle }) // Bind rotation for sway
-
-        // Coupon Overlay (Red Packet) - Optional now if dog has it, but user asked to REPLACE ball with dog image.
-        // If the image "叼着优惠券.png" already implies holding a coupon, we might not need the overlay.
-        // But let's keep it minimal or remove if the user said "change floating ball to...".
-        // The user said: "把悬浮球换成...叼着优惠券.png". So we swap the main image.
-        // We can remove the separate overlay if the image self-contains it, or keep it if unsure.
-        // Assuming the image is the dog holding it. remove overlay to be clean?
-        // Let's keep the logic simple: Image source changes.
+          .rotate({ angle: this.shakeAngle })
       }
+      .clip(this.isDocked && !this.isExpanded)
       .width(56)
       .height(56)
       .scale({ 
         x: this.isPressed ? 0.95 : this.scaleRatio, 
         y: this.isPressed ? 0.95 : this.scaleRatio 
       })
+      .opacity(this.isDragging || this.isExpanded || this.hasCoupon ? 1.0 : this.idleOpacity)
       .onClick(() => {
+          if (this.isDragging) return;
           if (this.hasCoupon) {
              this.triggerHaptic();
              this.onCouponAction();
@@ -276,9 +292,63 @@ export default struct AIFloatingButton {
         }
       })
     }
-    .alignItems(HorizontalAlign.End) // Overall Column aligned Right
-    // .width(150) // Need width for text? No, let content size it.
-    // Ensure it doesn't clip events
-    .hitTestBehavior(HitTestMode.Default) 
+    .alignItems(this.isOnLeftSide ? HorizontalAlign.Start : HorizontalAlign.End)
+    // Position offset: move right when on left side, move left when on right side
+    .position({ 
+      x: this.isExpanded ? (this.isOnLeftSide ? 10 : this.positionX - 150) : this.positionX, 
+      y: this.positionY - (this.isExpanded ? 130 : 0) 
+    })
+    .zIndex(9999)
+    .gesture(
+      PanGesture({ fingers: 1 })
+      .onActionStart(() => {
+         this.isDragging = true;
+         this.isDocked = false;
+         this.startX = this.positionX;
+         this.startY = this.positionY;
+         animateTo({ duration: 200 }, () => {
+             this.idleOpacity = 1.0;
+         })
+      })
+      .onActionUpdate((event: GestureEvent) => {
+         if (event) {
+             this.positionX = this.startX + event.offsetX;
+             this.positionY = this.startY + event.offsetY;
+         }
+      })
+      .onActionEnd(() => {
+         this.isDragging = false;
+         const centerX = this.positionX + this.buttonSize / 2;
+         const screenMid = this.screenWidth / 2;
+         let targetX = 0;
+         const isDockedLeft = centerX < screenMid;
+         if (isDockedLeft) {
+             targetX = -(this.buttonSize / 2); // Hide 50% on left
+         } else {
+             targetX = this.screenWidth - this.buttonSize / 2; // Hide 50% on right
+         }
+         
+         let targetY = this.positionY;
+         if (targetY < 50) targetY = 50;
+         if (targetY > this.screenHeight - 150) targetY = this.screenHeight - 150;
+
+         animateTo({
+             duration: 400,
+             curve: Curve.Smooth,
+             onFinish: () => {
+                 this.isDocked = true;
+                 this.isOnLeftSide = isDockedLeft; // Update which side we're on
+                 if (!this.isExpanded && !this.hasCoupon) {
+                     animateTo({ duration: 500 }, () => {
+                        this.idleOpacity = 0.5;
+                     })
+                 }
+             }
+         }, () => {
+             this.positionX = targetX;
+             this.positionY = targetY;
+         })
+      })
+    )
   }
 }

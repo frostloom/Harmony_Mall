@@ -16,6 +16,7 @@
 import router from '@ohos.router';
 import { CommonConstants as Const } from '../common/constants/CommonConstants';
 import { UserManager } from '../common/utils/UserManager';
+import { getUnusedCouponCount, ICoupon } from '../common/utils/CouponManager';
 import promptAction from '@ohos.promptAction';
 import { BusinessError } from '@kit.BasicServicesKit';
 
@@ -71,11 +72,11 @@ export struct ProfileView {
       this.memberLevel = user.memberLevel || 1;
       this.points = user.points || 0;
 
-      // Load statistics (currently set to 0, can be loaded from database in the future)
+      // Load statistics
       this.favoriteCount = 0; // TODO: Load from favorites database
       this.followCount = 0; // TODO: Load from follows database
       this.historyCount = 0; // TODO: Load from history database
-      this.couponCount = 0; // TODO: Load from coupons database
+      this.couponCount = await getUnusedCouponCount(); // Loaded from CouponManager
 
       console.log('ProfilePage: User data loaded:', user.username, user.email, user.phone);
     }
@@ -112,7 +113,7 @@ export struct ProfileView {
                     .objectFit(ImageFit.Cover)
                     .border({ width: 2, color: Color.White })
                 } else {
-                  Image($r('app.media.icon'))
+                  Image($r('app.media.ic_psyduck'))
                     .width(70)
                     .height(70)
                     .borderRadius(35)
@@ -185,7 +186,7 @@ export struct ProfileView {
             })
             Divider().vertical(true).height(30).color('#E0E0E0')
             this.StatItem('优惠券', `${this.couponCount}`, () => {
-              promptAction.showToast({ message: '优惠券功能开发中' });
+              router.pushUrl({ url: 'pages/CouponListPage' });
             })
           }
           .width(Const.FULL_WIDTH)

@@ -26,6 +26,7 @@ import AIChatDialog from '../view/AIChatDialog';
 import { CartManager } from '../common/utils/CartManager';
 import { FavoritesManager } from '../common/utils/FavoritesManager';
 import CouponDialog from '../view/CouponDialog';
+import { addCoupon } from '../common/utils/CouponManager';
 
 @Entry
 @Component
@@ -49,9 +50,21 @@ struct ProductDetailPage {
   couponDialogController: CustomDialogController = new CustomDialogController({
     builder: CouponDialog({
       onReceive: () => {
-        promptAction.showToast({ message: '领取成功！下单自动抵扣' });
+        promptAction.showToast({ message: '领取成功！已保存至我的优惠券' });
         this.hasCoupon = false; // Stop dog animation
         this.isCouponClaimed = true; // Activate discount
+        
+        // Save coupon to CouponManager
+        const expiryDate = new Date();
+        expiryDate.setDate(expiryDate.getDate() + 7); // Valid for 7 days
+        
+        addCoupon({
+          name: '数码产品专属优惠券',
+          amount: 200,
+          minSpend: 3000,
+          productCategory: '数码产品',
+          expiryDate: expiryDate.toISOString()
+        });
       }
     }),
     autoCancel: true,
@@ -1285,7 +1298,7 @@ struct ProductDetailPage {
           this.dialogController.open();
         }
       })
-      .margin({ right: 20, bottom: 120 }) // Position above inputs
+
     }
     .width(Const.FULL_WIDTH)
     .height(Const.FULL_HEIGHT)
