@@ -189,11 +189,11 @@ export struct ChatPage {
                 .objectFit(ImageFit.Cover)
                 .margin({ right: 8 })
             } else {
-              Image($r('app.media.ic_tab_message'))
+              Image($r('app.media.icon'))
                 .width(36)
                 .height(36)
-                .fillColor('#C9D7FF')
-                .objectFit(ImageFit.Contain)
+                .borderRadius(18)
+                .objectFit(ImageFit.Cover)
                 .margin({ right: 8 })
             }
 

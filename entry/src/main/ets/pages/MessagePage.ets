@@ -151,12 +151,12 @@ export struct MessagePage {
 
       // Avatar - 使用默认图标而不是首字母 - 单独处理点击事件
       Stack() {
-        // Default avatar (icon)
-        Image($r('app.media.ic_tab_message'))
+        // Default avatar (icon.png)
+        Image($r('app.media.icon'))
           .width(50)
           .height(50)
-          .fillColor('#C9D7FF')
-          .objectFit(ImageFit.Contain)
+          .borderRadius(25)
+          .objectFit(ImageFit.Cover)
 
         // User avatar image (if exists)
         AsyncAvatarImage({ username: conversation.otherUsername })

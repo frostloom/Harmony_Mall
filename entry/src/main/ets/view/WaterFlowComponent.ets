@@ -50,14 +50,7 @@ export default struct WaterFlowComponent {
        });
     }
 
-    // 3. If keyword过滤后无数据，回退到当前分类的全量数据，避免空列表体验
-    if (filteredData.length === 0 && this.searchKeyword) {
-      filteredData = waterFlowData;
-      if (this.titleIndex > 0) {
-        filteredData = filteredData.filter((item) => item.categoryId === this.titleIndex);
-      }
-    }
-
+    // 无匹配时显示空列表
     this.datasource.setDataArray(filteredData);
     this.datasource.notifyDataReload();
   }

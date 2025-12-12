@@ -36,6 +36,9 @@ export default struct SearchComponent {
         .onChange((value: string) => {
           this.searchKeyword = value;
         })
+        .onSubmit((value: string) => {
+          this.searchKeyword = value;
+        })
       
       Button('搜索')
         .type(ButtonType.Normal)
@@ -45,10 +48,8 @@ export default struct SearchComponent {
         .fontColor(Color.White)
         .backgroundColor('#007DFF') // Standard Blue
         .onClick(() => {
-           // The search state is already bound to HomePage and watched by WaterFlowComponent.
-           // This button mainly provides visual confirmation or dismissing keyboard context if needed.
-           // In this demo, since it's real-time, it just affirms the action.
-           // FocusController.sendEvent to hide keyboard could be added if API available.
+           // Trigger search - the keyword is already bound via onChange
+           // This just provides visual feedback
         })
     }
     .width(Const.FULL_WIDTH)
