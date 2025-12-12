@@ -14,6 +14,8 @@
     "pages/MessagePage",
     "pages/CouponListPage",
     "pages/ChatPage",
-    "pages/SearchResultPage"
+    "pages/SearchResultPage",
+    "pages/PaymentPage",
+    "pages/OrderListPage"
   ]
 }

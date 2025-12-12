@@ -2,6 +2,7 @@
 import router from '@ohos.router';
 import { CommonConstants as Const } from '../common/constants/CommonConstants';
 import { CartManager, ICartItemData } from '../common/utils/CartManager';
+import { IOrderItem, IPaymentPageParams } from '../common/utils/OrderManager';
 import { getAllCoupons, ICoupon } from '../common/utils/CouponManager';
 import promptAction from '@ohos.promptAction';
 
@@ -323,6 +324,48 @@ export struct CartView {
     return total < 0 ? 0 : total;
   }
 
+  private buildPaymentItems(): IOrderItem[] {
+    const selected = this.cartList.filter(item => item.isSelected);
+    return selected.map((item: ICartItemData): IOrderItem => {
+      const orderItem: IOrderItem = {
+        id: item.id,
+        name: item.name,
+        price: item.price,
+        quantity: item.quantity,
+        image_url: item.image_url,
+        selectedColor: item.selectedColor,
+        selectedCapacity: item.selectedCapacity
+      };
+      return orderItem;
+    });
+  }
+
+  private navigateToPayment() {
+    const selected = this.cartList.filter(item => item.isSelected);
+    if (selected.length === 0) {
+      promptAction.showToast({ message: '请先选择要结算的商品' });
+      return;
+    }
+
+    const itemsPayload = this.buildPaymentItems();
+    const cartIds = selected.map(item => item.cartId);
+
+    const paymentParams: IPaymentPageParams = {
+      items: itemsPayload,
+      baseTotal: this.totalPrice,
+      appliedDiscount: this.appliedDiscount,
+      suggestedCouponAmount: this.bestCouponAmount,
+      fromCart: true,
+      cartIds: cartIds,
+      paymentMethod: 'wechat'
+    };
+
+    router.pushUrl({
+      url: 'pages/PaymentPage',
+      params: paymentParams
+    });
+  }
+
   private applyBestCoupon() {
     if (this.bestCouponAmount > 0) {
       this.appliedDiscount = this.bestCouponAmount;
@@ -592,7 +635,7 @@ export struct CartView {
             .height(40)
             .fontSize(16)
             .onClick(() => {
-               promptAction.showToast({ message: '结算功能开发中...' });
+               this.navigateToPayment();
             })
         } else {
            Button('删除')

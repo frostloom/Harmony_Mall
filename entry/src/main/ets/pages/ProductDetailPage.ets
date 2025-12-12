@@ -28,6 +28,7 @@ import { FavoritesManager } from '../common/utils/FavoritesManager';
 import { FootprintManager } from '../common/utils/FootprintManager';
 import CouponDialog from '../view/CouponDialog';
 import { addCoupon } from '../common/utils/CouponManager';
+import { IOrderItem, IPaymentPageParams } from '../common/utils/OrderManager';
 
 @Entry
 @Component
@@ -120,6 +121,13 @@ struct ProductDetailPage {
          );
       }
     }
+  }
+
+  // 解析价格字符串为数字
+  private parsePrice(priceText: string): number {
+    const digits = priceText.replace(/[^0-9.]/g, '');
+    const num = parseFloat(digits);
+    return isNaN(num) ? 0 : num;
   }
 
   checkCoupon() {
@@ -1376,8 +1384,49 @@ struct ProductDetailPage {
            .height(40)
            .margin({ left: 4, right: 8 })
            .onClick(() => {
-              // Logic for buy now
-              promptAction.showToast({ message: '正在跳转结算...' });
+             if (!this.product) {
+               promptAction.showToast({ message: '请选择商品' });
+               return;
+             }
+
+             const color = (this.product.colors && this.product.colors.length > 0) ? this.product.colors[this.selectedColorIndex] : '默认';
+             const capacity = (this.product.capacities && this.product.capacities.length > 0) ? this.product.capacities[this.selectedCapacityIndex] : '默认';
+
+             // 若已领取优惠券，价格减200
+             let priceText = this.product.price;
+             let couponDiscount = 0;
+             if (this.isCouponClaimed) {
+               const originalPrice = parseInt(this.product.price.replace(/[^0-9]/g, '')) || 0;
+               const discounted = Math.max(0, originalPrice - 200);
+               priceText = '¥' + discounted.toString();
+               couponDiscount = 200;
+             }
+
+             const item: IOrderItem = {
+               id: this.product.id,
+               name: this.product.name,
+               price: priceText,
+               quantity: this.buyQuantity,
+               image_url: this.product.image_url,
+               selectedColor: color,
+               selectedCapacity: capacity
+             };
+
+             const baseTotal = this.parsePrice(priceText) * this.buyQuantity;
+
+             const paymentParams: IPaymentPageParams = {
+               items: [item],
+               baseTotal: baseTotal,
+               appliedDiscount: couponDiscount,
+               suggestedCouponAmount: couponDiscount,
+               fromCart: false,
+               paymentMethod: 'wechat'
+             };
+
+             router.pushUrl({
+               url: 'pages/PaymentPage',
+               params: paymentParams
+             });
            })
       }
       .width('100%')

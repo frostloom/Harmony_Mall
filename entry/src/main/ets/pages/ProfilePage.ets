@@ -673,6 +673,7 @@ export struct ProfileView {
 
       this.RecordItem('浏览记录', () => this.handleViewHistory())
       this.RecordItem('收藏记录', () => this.handleViewFavorites())
+      this.RecordItem('我的订单', () => router.pushUrl({ url: 'pages/OrderListPage' }))
       this.RecordItem('客服中心', () => promptAction.showToast({ message: '客服中心功能开发中' }))
       this.RecordItem('设置', () => promptAction.showToast({ message: '设置功能开发中' }))
     }

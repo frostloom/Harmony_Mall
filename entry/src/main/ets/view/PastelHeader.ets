@@ -1,9 +1,12 @@
 import { CommonConstants as Const } from '../common/constants/CommonConstants';
 
+// Default builder to satisfy mandatory default value lint when parent does not pass content.
+@Builder function EmptyContent(): void {}
+
 @Component
 export default struct PastelHeader {
   @StorageLink('topRectHeight') topRectHeight: number = 0;
-  @BuilderParam content: () => void;
+  @BuilderParam content: () => void = EmptyContent;
 
   private calcSafeTop(): number {
     return this.getUIContext().px2vp(this.topRectHeight || 0);
