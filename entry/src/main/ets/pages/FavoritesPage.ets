@@ -67,6 +67,10 @@ struct FavoritesPage {
     }
   }
 
+  private getProduct(id: string) {
+    return waterFlowData.find(item => item.id === id);
+  }
+
   build() {
     Column() {
       // Navigation Bar
@@ -114,7 +118,7 @@ struct FavoritesPage {
               Column() {
                 // Clickable product area
                 Row() {
-                  Image(this.resolveImage(favorite.imageUrl))
+                  Image(this.getProduct(favorite.productId)?.image_url || this.resolveImage(favorite.imageUrl))
                     .width(90)
                     .height(90)
                     .objectFit(ImageFit.Contain)
@@ -122,14 +126,14 @@ struct FavoritesPage {
                     .backgroundColor('#F6F6F6')
 
                   Column() {
-                    Text(favorite.productName)
+                    Text(this.getProduct(favorite.productId)?.name || favorite.productName)
                       .fontSize(15)
                       .fontWeight(FontWeight.Bold)
                       .fontColor('#333333')
                       .maxLines(2)
                       .textOverflow({ overflow: TextOverflow.Ellipsis })
 
-                    Text(favorite.price)
+                    Text(this.getProduct(favorite.productId)?.price || favorite.price)
                       .fontSize(18)
                       .fontColor('#FF6B9D')
                       .fontWeight(FontWeight.Bold)

@@ -166,6 +166,10 @@ export struct UserProfilePage {
     }
   }
 
+  private getProduct(id: string) {
+    return waterFlowData.find(item => item.id === id);
+  }
+
   loadMoreFavorites(): void {
     if (this.loadingMoreFavorites || !this.hasMoreFavorites) return;
     this.loadingMoreFavorites = true;
@@ -746,7 +750,7 @@ export struct UserProfilePage {
       Column() {
         ForEach(this.userFavorites, (favorite: IFavorite, index: number) => {
           Row() {
-            Image(this.resolveImage(favorite.imageUrl))
+            Image(this.getProduct(favorite.productId)?.image_url || this.resolveImage(favorite.imageUrl))
               .width(60)
               .height(60)
               .borderRadius(8)
@@ -755,13 +759,13 @@ export struct UserProfilePage {
               .backgroundColor('#F5F5F5')
 
             Column() {
-              Text(favorite.productName)
+              Text(this.getProduct(favorite.productId)?.name || favorite.productName)
                 .fontSize(13)
                 .fontWeight(FontWeight.Medium)
                 .fontColor('#333333')
                 .maxLines(2)
 
-              Text(favorite.price)
+              Text(this.getProduct(favorite.productId)?.price || favorite.price)
                 .fontSize(14)
                 .fontColor('#FF6B9D')
                 .fontWeight(FontWeight.Bold)

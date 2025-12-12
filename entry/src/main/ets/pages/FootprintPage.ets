@@ -170,11 +170,15 @@ struct FootprintPage {
     .alignItems(HorizontalAlign.Center)
   }
 
+  private getProduct(id: string) {
+    return waterFlowData.find(item => item.id === id);
+  }
+
   @Builder
   buildItemCard(item: IFootprint) {
     Column() {
       Row() {
-        Image(this.parseImage(item.imageUrl))
+        Image(this.getProduct(item.productId)?.image_url || this.parseImage(item.imageUrl))
           .width(90)
           .height(90)
           .objectFit(ImageFit.Contain)
@@ -182,14 +186,14 @@ struct FootprintPage {
           .backgroundColor('#F6F6F6')
 
         Column() {
-          Text(item.productName)
+          Text(this.getProduct(item.productId)?.name || item.productName)
             .fontSize(15)
             .fontWeight(FontWeight.Bold)
             .fontColor('#333333')
             .maxLines(2)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
 
-          Text(item.price)
+          Text(this.getProduct(item.productId)?.price || item.price)
             .fontSize(18)
             .fontColor('#FF6B9D')
             .fontWeight(FontWeight.Bold)
