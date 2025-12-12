@@ -30,6 +30,7 @@ export default struct WaterFlowComponent {
   @StorageLink('bottomRectHeight') bottomRectHeight: number = 0;
   @Link @Watch('onSearchUpdated') searchKeyword: string;
   @Link @Watch('onSearchUpdated') titleIndex: number;
+  @Prop @Watch('onSearchUpdated') sortOrder: string = '';
   private datasource: WaterFlowDataSource = new WaterFlowDataSource();
   
   // Optional scroller for external control (e.g., scroll to top)
@@ -51,6 +52,19 @@ export default struct WaterFlowComponent {
        filteredData = filteredData.filter((item) => {
           return item.categoryId === this.titleIndex; 
        });
+    }
+
+    // 3. Sort by Price
+    if (this.sortOrder) {
+      filteredData.sort((a, b) => {
+        const priceA = parseFloat(a.price.replace('¥', ''));
+        const priceB = parseFloat(b.price.replace('¥', ''));
+        if (this.sortOrder === 'asc') {
+          return priceA - priceB;
+        } else {
+          return priceB - priceA;
+        }
+      });
     }
 
     // 无匹配时显示空列表

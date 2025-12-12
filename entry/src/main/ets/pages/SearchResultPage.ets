@@ -26,6 +26,8 @@ import AIChatDialog from '../view/AIChatDialog';
 struct SearchResultPage {
   @State searchKeyword: string = '';
   @State selectedCategoryIndex: number = 0; // Filter by category
+  @State sortOrder: string = ''; // 'asc' | 'desc' | ''
+  @State showPricePopup: boolean = false;
   @StorageLink('topRectHeight') topRectHeight: number = 0;
   
   // Scroller for WaterFlow - allows scroll-to-top functionality
@@ -77,7 +79,8 @@ struct SearchResultPage {
          WaterFlowComponent({
            searchKeyword: $searchKeyword,
            titleIndex: $selectedCategoryIndex,
-           scroller: this.waterFlowScroller
+           scroller: this.waterFlowScroller,
+           sortOrder: this.sortOrder // Pass sort order
          })
       }
       .width('100%')
@@ -107,9 +110,37 @@ struct SearchResultPage {
   FilterBar() {
     Row() {
       // Sort Tabs
-      this.SortTab('综合', true)
-      this.SortTab('销量', false)
-      this.SortTab('价格', false)
+      this.SortTab('综合', this.sortOrder === '', () => {
+         this.sortOrder = '';
+      })
+      this.SortTab('销量', false, () => {})
+      
+      // Price Tab with special logic
+      Row() {
+        Text('价格')
+          .fontSize(14)
+          .fontWeight(this.sortOrder !== '' ? FontWeight.Bold : FontWeight.Normal)
+          .fontColor(this.sortOrder !== '' ? '#FF6B9D' : '#333333')
+          .margin({ right: 4 })
+        
+        // Optional: indicate sort direction icon if desired, but user didn't explicitly ask for icon changes
+        // Just the ability to select options.
+      }
+      .margin({ right: 24 })
+      .onClick(() => {
+        this.showPricePopup = !this.showPricePopup;
+      })
+      .bindPopup(this.showPricePopup, {
+        builder: this.PriceSortPopup,
+        placement: Placement.Bottom,
+        popupColor: Color.White,
+        enableArrow: false,
+        onStateChange: (e) => {
+          if (!e.isVisible) {
+            this.showPricePopup = false;
+          }
+        }
+      })
       
       Blank()
       
@@ -137,14 +168,45 @@ struct SearchResultPage {
   }
 
   @Builder
-  SortTab(text: string, isSelected: boolean) {
+  PriceSortPopup() {
+    Column() {
+      // Option: Low to High
+      Text('价格从低到高')
+        .fontSize(14)
+        .fontColor(this.sortOrder === 'asc' ? '#FF6B9D' : '#333333')
+        .width('100%')
+        .padding({ top: 12, bottom: 12, left: 16, right: 16 })
+        .onClick(() => {
+          this.sortOrder = 'asc';
+          this.showPricePopup = false;
+        })
+
+      Divider().color('#F5F5F5')
+
+      // Option: High to Low
+      Text('价格从高到低')
+        .fontSize(14)
+        .fontColor(this.sortOrder === 'desc' ? '#FF6B9D' : '#333333')
+        .width('100%')
+        .padding({ top: 12, bottom: 12, left: 16, right: 16 })
+        .onClick(() => {
+          this.sortOrder = 'desc';
+          this.showPricePopup = false;
+        })
+    }
+    .width(140)
+    .backgroundColor(Color.White)
+    .borderRadius(8)
+    .shadow({ radius: 4, color: '#1A000000', offsetX: 0, offsetY: 2 })
+  }
+
+  @Builder
+  SortTab(text: string, isSelected: boolean, onClick: () => void) {
     Text(text)
       .fontSize(14)
       .fontWeight(isSelected ? FontWeight.Bold : FontWeight.Normal)
-      .fontColor(isSelected ? '#FF6B9D' : '#333333') // Using the "Modern Cute" pink
+      .fontColor(isSelected ? '#FF6B9D' : '#333333')
       .margin({ right: 24 })
-      .onClick(() => {
-        // Placeholder for sort logic
-      })
+      .onClick(onClick)
   }
 }

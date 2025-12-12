@@ -81,6 +81,9 @@ struct ProductDetailPage {
   @State showReplyInput: boolean = false;
   @StorageLink('topRectHeight') topRectHeight: number = 0;
 
+  // Scroller for scroll-to-top functionality
+  private pageScroller: Scroller = new Scroller();
+
   // Force refresh counter - increment this to force UI update
   @State refreshCounter: number = 0;
 
@@ -120,12 +123,30 @@ struct ProductDetailPage {
   }
 
   checkCoupon() {
-    if (this.product && this.product.price) {
+    if (this.product && this.product.price && this.product.id) {
+       // Check if coupon was already shown for this product
+       const shownProductsJson: string = AppStorage.get('couponShownProducts') as string || '[]';
+       let shownProducts: string[] = [];
+       try {
+         shownProducts = JSON.parse(shownProductsJson) as string[];
+       } catch (e) {
+         shownProducts = [];
+       }
+       
+       // If already shown for this product, don't show again
+       if (shownProducts.includes(this.product.id)) {
+         this.hasCoupon = false;
+         return;
+       }
+       
        // Parse price "¥4488" -> 4488
        const priceStr = this.product.price.replace(/[^0-9]/g, '');
        const price = parseInt(priceStr);
        if (price > 3000) {
          this.hasCoupon = true;
+         // Mark this product as shown
+         shownProducts.push(this.product.id);
+         AppStorage.setOrCreate('couponShownProducts', JSON.stringify(shownProducts));
        }
     }
   }
@@ -657,7 +678,7 @@ struct ProductDetailPage {
         .borderRadius({ bottomLeft: 24, bottomRight: 24 })
   
         if (this.product) {
-          Scroll() {
+          Scroll(this.pageScroller) {
             Column() {
               // Product Info
               Column() {
@@ -1391,6 +1412,13 @@ struct ProductDetailPage {
           // Store in AppStorage for Dialog to auto-send
           AppStorage.SetOrCreate('ai_init_prompt', prompt);
           this.dialogController.open();
+        },
+        onBackToTopAction: () => {
+          this.pageScroller.scrollTo({
+            xOffset: 0,
+            yOffset: 0,
+            animation: { duration: 500, curve: Curve.FastOutSlowIn }
+          });
         }
       })
 
