@@ -25,6 +25,7 @@ import AIFloatingButton from '../view/AIFloatingButton';
 import AIChatDialog from '../view/AIChatDialog';
 import { CartManager } from '../common/utils/CartManager';
 import { FavoritesManager } from '../common/utils/FavoritesManager';
+import { FootprintManager } from '../common/utils/FootprintManager';
 import CouponDialog from '../view/CouponDialog';
 import { addCoupon } from '../common/utils/CouponManager';
 
@@ -102,6 +103,18 @@ struct ProductDetailPage {
       // Check favorite status
       if (this.product && this.product.id) {
          this.isFavorite = await FavoritesManager.isFavorited(this.product.id, this.currentUsername);
+         
+         // 记录浏览足迹
+         const imageUrl = typeof this.product.image_url === 'string' 
+           ? this.product.image_url 
+           : JSON.stringify(this.product.image_url);
+         await FootprintManager.addFootprint(
+           this.product.id,
+           this.product.name,
+           this.product.price,
+           imageUrl,
+           this.currentUsername
+         );
       }
     }
   }

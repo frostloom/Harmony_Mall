@@ -20,6 +20,7 @@ import Logger from '../common/utils/Logger';
 import { UserManager } from '../common/utils/UserManager';
 import { CommentManager } from '../common/utils/CommentManager';
 import { FavoritesManager } from '../common/utils/FavoritesManager';
+import { FootprintManager } from '../common/utils/FootprintManager';
 import { initializeCouponManager } from '../common/utils/CouponManager';
 import { MessageManager } from '../common/utils/MessageManager';
 import { FollowManager } from '../common/utils/FollowManager';
@@ -32,10 +33,11 @@ export default class EntryAbility extends UIAbility {
     // Store context globally for pages to use
     globalThis.abilityContext = this.context;
 
-    // Initialize UserManager, CommentManager, FavoritesManager, CouponManager, MessageManager, and FollowManager
+    // Initialize UserManager, CommentManager, FavoritesManager, CouponManager, MessageManager, FootprintManager, and FollowManager
     await UserManager.init(this.context);
     await CommentManager.init(this.context);
     await FavoritesManager.init(this.context);
+    await FootprintManager.init(this.context);
     await initializeCouponManager(this.context);
     await MessageManager.init(this.context);
     await FollowManager.init(this.context);

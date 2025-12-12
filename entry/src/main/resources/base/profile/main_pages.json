@@ -8,6 +8,7 @@
     "pages/UserProfilePage",
     "pages/FollowListPage",
     "pages/FavoritesPage",
+    "pages/FootprintPage",
     "pages/CartPage",
     "pages/MainPage",
     "pages/MessagePage",

@@ -19,6 +19,7 @@ import { UserManager } from '../common/utils/UserManager';
 import { getUnusedCouponCount, ICoupon } from '../common/utils/CouponManager';
 import { FollowManager } from '../common/utils/FollowManager';
 import { FavoritesManager } from '../common/utils/FavoritesManager';
+import { FootprintManager } from '../common/utils/FootprintManager';
 import promptAction from '@ohos.promptAction';
 import { BusinessError } from '@kit.BasicServicesKit';
 
@@ -102,6 +103,13 @@ export struct ProfileView {
       }).catch((error: Error) => {
         console.log('ProfilePage: Error refreshing favoriteCount', error);
       });
+
+      FootprintManager.getFootprintCount(this.currentUsername).then((count: number) => {
+        this.historyCount = count;
+        console.log('ProfilePage: historyCount refreshed to', count);
+      }).catch((error: Error) => {
+        console.log('ProfilePage: Error refreshing historyCount', error);
+      });
     }
   }
   async loadUserData(): Promise<void> {
@@ -160,7 +168,13 @@ export struct ProfileView {
         }
 
         // Load other counts
-        this.historyCount = 0;
+        try {
+          this.historyCount = await FootprintManager.getFootprintCount(user.username);
+          console.log('ProfilePage: historyCount loaded =', this.historyCount);
+        } catch (err) {
+          console.log('ProfilePage: Error loading historyCount:', err);
+          this.historyCount = 0;
+        }
         this.couponCount = await getUnusedCouponCount();
 
         console.log('ProfilePage: All statistics loaded - favorites:', this.favoriteCount, 'following:', this.followCount, 'followers:', this.followerCount);
@@ -879,7 +893,9 @@ export struct ProfileView {
   }
 
   handleViewHistory(): void {
-    console.log('View history - feature under development');
+    router.pushUrl({
+      url: 'pages/FootprintPage'
+    });
   }
 
   handleViewFavorites(): void {
