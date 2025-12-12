@@ -2,6 +2,7 @@
 import router from '@ohos.router';
 import { CommonConstants as Const } from '../common/constants/CommonConstants';
 import { CartManager, ICartItemData } from '../common/utils/CartManager';
+import { getAllCoupons, ICoupon } from '../common/utils/CouponManager';
 import promptAction from '@ohos.promptAction';
 
 import PriceDetailDialog from '../view/PriceDetailDialog';
@@ -144,6 +145,10 @@ export struct CartView {
   @State selectedCount: number = 0;
   @State isAllSelected: boolean = true;
   @StorageLink('topRectHeight') topRectHeight: number = 0;
+  @State couponTip: string = '';
+  @State usableCouponCount: number = 0;
+  @State bestCouponAmount: number = 0;
+  @State appliedDiscount: number = 0;
   
   // For Dialog
   @State dialogProductTotal: number = 0;
@@ -183,6 +188,8 @@ export struct CartView {
     this.totalPrice = CartManager.getTotalPrice();
     this.selectedCount = CartManager.getSelectedCount();
     this.calculateDetails();
+    // 异步检测可用优惠券
+    this.checkAvailableCoupons();
   }
   
   calculateDetails() {
@@ -191,9 +198,9 @@ export struct CartView {
     
     // Calculate based on selected items
     const selected = this.cartList.filter(item => item.isSelected);
+    console.log(`CartPage.calculateDetails selected=${selected.length}`);
     selected.forEach(item => {
-       const priceStr = item.price.replace(/[^0-9]/g, '');
-       const price = parseInt(priceStr) || 0;
+       const price = this.parsePrice(item.price);
        
        // Detect if item has discount (Hack/Feature: Check if item has originalPrice property)
        // Since we haven't added it yet, let's assume if it looks like the discounted P50 price?
@@ -212,7 +219,7 @@ export struct CartView {
     });
     
     this.dialogProductTotal = rawTotal;
-    this.dialogDiscount = rawTotal - finalTotal;
+    this.dialogDiscount = rawTotal - finalTotal + this.appliedDiscount;
     // Update controller params if needed (Actually controller builder props are init only unless linked)
     // In ArkTS, passing primitives to Builder is by value usually unless using @Link.
     // PriceDetailDialog needs @Link or Consume/Provide.
@@ -228,6 +235,102 @@ export struct CartView {
     // But PriceDetailDialog has `@Prop` in my previous file creation?
     // Yes: `totalPrice: number = 0;`.
     // Props in CustomDialog usually update if passed from Parent State.
+  }
+
+  // 解析价格字符串为数字
+  private parsePrice(priceText: string | Resource): number {
+    if (typeof priceText !== 'string') {
+      return 0;
+    }
+    const digits = priceText.replace(/[^0-9.]/g, '');
+    const num = parseFloat(digits);
+    return isNaN(num) ? 0 : num;
+  }
+
+  private isCouponExpired(coupon: ICoupon): boolean {
+    return new Date(coupon.expiryDate) < new Date();
+  }
+
+  // 检测选中的商品能用哪些券：满足金额且品类匹配（空/ALL/全部/0 视为全品类）
+  async checkAvailableCoupons(): Promise<void> {
+    const selectedItems = this.cartList.filter(item => item.isSelected);
+    console.log(`CartPage.checkAvailableCoupons selectedItems=${selectedItems.length}`);
+    if (selectedItems.length === 0) {
+      this.couponTip = '';
+      this.usableCouponCount = 0;
+      this.bestCouponAmount = 0;
+      this.appliedDiscount = 0;
+      return;
+    }
+
+    const total = selectedItems.reduce((sum, item) => {
+      return sum + this.parsePrice(item.price) * item.quantity;
+    }, 0);
+    console.log(`CartPage.checkAvailableCoupons total=${total}`);
+    const categorySet = new Set<string>();
+    selectedItems.forEach(item => categorySet.add((item.categoryId || 0).toString()));
+    const nameSet = new Set<string>();
+    selectedItems.forEach(item => nameSet.add((item.name || '').toLowerCase()));
+
+    const coupons: ICoupon[] = await getAllCoupons();
+    console.log(`CartPage.checkAvailableCoupons coupons fetched=${coupons.length}`);
+    const usable = coupons.filter(coupon => {
+      if (coupon.isUsed || this.isCouponExpired(coupon)) {
+        return false;
+      }
+      const meetAmount = total >= coupon.minSpend;
+      if (!meetAmount) {
+        return false;
+      }
+      const category = (coupon.productCategory || '').trim();
+      if (
+        category === '' ||
+        category.toLowerCase() === 'all' ||
+        category === '全部' ||
+        category === '0'
+      ) {
+        return true;
+      }
+      // 支持数字品类ID匹配、名称包含匹配
+      if (categorySet.has(category)) {
+        return true;
+      }
+      const lower = category.toLowerCase();
+      for (const nm of nameSet) {
+        if (nm.includes(lower)) {
+          return true;
+        }
+      }
+      // 兜底：若金额满足但无法匹配品类，则认为可用，避免遗漏提示
+      return meetAmount;
+    });
+
+    this.usableCouponCount = usable.length;
+    this.bestCouponAmount = usable.length > 0 ? usable.reduce((max, c) => c.amount > max ? c.amount : max, 0) : 0;
+    if (usable.length > 0) {
+      this.couponTip = `有${usable.length}张可用优惠券，最高减¥${this.bestCouponAmount}`;
+      if (this.appliedDiscount > this.bestCouponAmount) {
+        this.appliedDiscount = this.bestCouponAmount;
+      }
+    } else {
+      this.couponTip = '';
+      this.appliedDiscount = 0;
+    }
+  }
+
+  private getPayableTotal(): number {
+    const total = this.totalPrice - this.appliedDiscount;
+    return total < 0 ? 0 : total;
+  }
+
+  private applyBestCoupon() {
+    if (this.bestCouponAmount > 0) {
+      this.appliedDiscount = this.bestCouponAmount;
+      this.calculateDetails();
+      promptAction.showToast({ message: `已为你使用最优券，立减¥${this.bestCouponAmount}` });
+    } else {
+      promptAction.showToast({ message: '暂无可用优惠券' });
+    }
   }
   
   checkAllSelected() {
@@ -386,6 +489,42 @@ export struct CartView {
         .backgroundColor('#F1F3F5')
       }
 
+      // Coupon hint bar above bottom bar
+      if (this.couponTip || this.usableCouponCount > 0) {
+        Row() {
+          Column() {
+            Text(`可用优惠券 ${this.usableCouponCount} 张`)
+              .fontSize(14)
+              .fontWeight(FontWeight.Medium)
+              .fontColor('#5A3E5E')
+            if (this.bestCouponAmount > 0) {
+              Text(`最高立减 ¥${this.bestCouponAmount}`)
+                .fontSize(12)
+                .fontColor('#FF6B9D')
+                .margin({ top: 2 })
+            }
+          }
+          .margin({ left: 12 })
+          
+          Blank()
+          
+          Button(this.bestCouponAmount > 0 ? '一键使用' : '暂无可用')
+            .height(32)
+            .padding({ left: 12, right: 12 })
+            .backgroundColor(this.bestCouponAmount > 0 ? '#FF6B9D' : '#E0E0E0')
+            .fontColor(Color.White)
+            .borderRadius(16)
+            .onClick(() => {
+              this.applyBestCoupon();
+            })
+        }
+        .width('100%')
+        .height(52)
+        .padding({ left: 12, right: 12 })
+        .backgroundColor('#FFF7FB')
+        .border({ width: 0.5, color: '#FFE5F1' })
+      }
+
       // Bottom Bar
       Row() {
         // 全选区域 - 用自定义样式代替 Checkbox，完全控制行为
@@ -428,7 +567,7 @@ export struct CartView {
           Row() {
              Text('合计:')
                .fontSize(14)
-             Text(`¥${this.totalPrice.toFixed(2)}`)
+             Text(`¥${this.getPayableTotal().toFixed(2)}`)
                .fontSize(18)
                .fontColor('#FF6B9D')
                .fontWeight(FontWeight.Bold)
@@ -442,7 +581,11 @@ export struct CartView {
           .onClick(() => {
              this.priceDetailController.open();
           })
-            
+          
+          if (this.couponTip) {
+            // 保留顶部提示条，这里不再重复显示
+          }
+             
           Button(`结算(${this.selectedCount})`)
             .backgroundColor('#FF6B9D')
             .width(100)

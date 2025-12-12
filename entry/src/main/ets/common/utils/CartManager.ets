@@ -35,7 +35,7 @@ export class CartManager {
    * Call this on app startup to ensure data integrity.
    */
   static initialize(): void {
-    let cartList: ICartItemData[] = AppStorage.Get<ICartItemData[]>(CartManager.STORAGE_KEY) || [];
+    const cartList: ICartItemData[] = AppStorage.Get<ICartItemData[]>(CartManager.STORAGE_KEY) || [];
     console.log(`CartManager.initialize: found ${cartList.length} items`);
     
     // 验证并修复数据
@@ -82,10 +82,7 @@ export class CartManager {
       }
     }
     
-    if (hasInvalidData) {
-      AppStorage.SetOrCreate(CartManager.STORAGE_KEY, validList);
-      console.log(`CartManager.initialize: cleaned up invalid data, ${validList.length} items remaining`);
-    }
+    AppStorage.SetOrCreate(CartManager.STORAGE_KEY, validList);
   }
 
   /**
