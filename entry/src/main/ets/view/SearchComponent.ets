@@ -14,6 +14,7 @@
  */
 
 import { CommonConstants as Const } from '../common/constants/CommonConstants';
+import router from '@ohos.router';
 
 /**
  * Search component.
@@ -23,9 +24,33 @@ import { CommonConstants as Const } from '../common/constants/CommonConstants';
 @Component
 export default struct SearchComponent {
   @Link searchKeyword: string;
+  @Prop isResultPage: boolean = false;
+  @Prop showBackButton: boolean = false;
+
+  private onSearch() {
+    if (!this.isResultPage) {
+      router.pushUrl({
+        url: 'pages/SearchResultPage',
+        params: {
+          keyword: this.searchKeyword
+        }
+      });
+    }
+  }
 
   build() {
     Row() {
+      if (this.showBackButton) {
+        Text('←')
+          .fontSize(24)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#333333')
+          .margin({ right: 12 })
+          .onClick(() => {
+            router.back();
+          })
+      }
+
       Search({ value: this.searchKeyword, placeholder: $r('app.string.search_text') })
         .width(Const.FULL_WIDTH)
         .layoutWeight(1)
@@ -38,6 +63,7 @@ export default struct SearchComponent {
         })
         .onSubmit((value: string) => {
           this.searchKeyword = value;
+          this.onSearch();
         })
       
       Button('搜索')
@@ -48,8 +74,7 @@ export default struct SearchComponent {
         .fontColor(Color.White)
         .backgroundColor('#007DFF') // Standard Blue
         .onClick(() => {
-           // Trigger search - the keyword is already bound via onChange
-           // This just provides visual feedback
+           this.onSearch();
         })
     }
     .width(Const.FULL_WIDTH)

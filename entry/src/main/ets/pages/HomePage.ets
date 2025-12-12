@@ -34,6 +34,7 @@ import router from '@ohos.router';
 export struct HomeView {
   @StorageLink('topRectHeight') topRectHeight: number = 0;
   @State searchKeyword: string = '';
+  @State private emptyKeyword: string = '';
   @State titleIndex: number = 0;
   @State currentUsername: string = '';
   
@@ -69,7 +70,7 @@ export struct HomeView {
         ClassifyComponent({ titleIndex: $titleIndex })
         SwiperComponent()
         WaterFlowComponent({ 
-          searchKeyword: $searchKeyword, 
+          searchKeyword: $emptyKeyword, 
           titleIndex: $titleIndex,
           scroller: this.waterFlowScroller
         })

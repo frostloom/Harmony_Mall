@@ -13,6 +13,7 @@
     "pages/MainPage",
     "pages/MessagePage",
     "pages/CouponListPage",
-    "pages/ChatPage"
+    "pages/ChatPage",
+    "pages/SearchResultPage"
   ]
 }
