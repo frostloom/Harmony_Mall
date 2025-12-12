@@ -36,6 +36,9 @@ export struct HomeView {
   @State searchKeyword: string = '';
   @State titleIndex: number = 0;
   @State currentUsername: string = '';
+  
+  // Scroller for WaterFlow - allows scroll-to-top functionality
+  private waterFlowScroller: Scroller = new Scroller();
 
   async aboutToAppear(): Promise<void> {
     const user = await UserManager.getCurrentUser();
@@ -65,7 +68,11 @@ export struct HomeView {
         SearchComponent({ searchKeyword: $searchKeyword })
         ClassifyComponent({ titleIndex: $titleIndex })
         SwiperComponent()
-        WaterFlowComponent({ searchKeyword: $searchKeyword, titleIndex: $titleIndex })
+        WaterFlowComponent({ 
+          searchKeyword: $searchKeyword, 
+          titleIndex: $titleIndex,
+          scroller: this.waterFlowScroller
+        })
       }
       .padding({
         left: $r('app.float.home_margin_left'),
@@ -78,6 +85,13 @@ export struct HomeView {
         showSummarize: false,
         onChatAction: () => {
           this.dialogController.open();
+        },
+        onBackToTopAction: () => {
+          this.waterFlowScroller.scrollTo({
+            xOffset: 0,
+            yOffset: 0,
+            animation: { duration: 500, curve: Curve.FastOutSlowIn }
+          });
         }
       })
 

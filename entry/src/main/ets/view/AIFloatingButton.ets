@@ -72,6 +72,7 @@ export default struct AIFloatingButton {
   onChatAction: () => void = () => {};
   onSummarizeAction: () => void = () => {};
   onCouponAction: () => void = () => {};
+  onBackToTopAction: () => void = () => {};
 
   @State shakeAngle: number = 0;
 
@@ -251,6 +252,7 @@ export default struct AIFloatingButton {
              this.MenuButton($r('app.media.ic_corgi'), '总结评论', this.onSummarizeAction)
            }
            this.MenuButton($r('app.media.ic_corgi'), '聊天: 选购小助手', this.onChatAction)
+           this.MenuButton($r('app.media.ic_arrow_up'), '回到顶部', this.onBackToTopAction)
         }
         .alignItems(this.isOnLeftSide ? HorizontalAlign.Start : HorizontalAlign.End)
         .margin({ bottom: 8 })

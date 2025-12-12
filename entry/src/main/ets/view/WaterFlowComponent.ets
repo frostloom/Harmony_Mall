@@ -31,6 +31,9 @@ export default struct WaterFlowComponent {
   @Link @Watch('onSearchUpdated') searchKeyword: string;
   @Link @Watch('onSearchUpdated') titleIndex: number;
   private datasource: WaterFlowDataSource = new WaterFlowDataSource();
+  
+  // Optional scroller for external control (e.g., scroll to top)
+  scroller: Scroller = new Scroller();
 
   onSearchUpdated() {
     let filteredData = waterFlowData;
@@ -59,7 +62,7 @@ export default struct WaterFlowComponent {
   }
 
   build() {
-    WaterFlow({ footer: (): void => this.itemFoot() }) {
+    WaterFlow({ scroller: this.scroller, footer: (): void => this.itemFoot() }) {
       LazyForEach(this.datasource, (item: ProductItem) => {
         FlowItem() {
           FlowItemComponent({ item: item })
