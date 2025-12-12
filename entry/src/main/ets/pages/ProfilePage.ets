@@ -62,7 +62,7 @@ export struct ProfileView {
   @StorageLink('profilePageRefresh') @Watch('onRefreshTriggered') refreshFlag: number = 0;
 
   onRefreshTriggered(): void {
-    console.log('ProfileView: Refresh triggered by tab switch, refreshFlag =', this.refreshFlag);
+    console.log('ProfileView: Refresh triggered, refreshFlag =', this.refreshFlag);
     this.refreshData();
   }
 
@@ -479,7 +479,7 @@ export struct ProfileView {
       .shadow({ color: 'rgba(0,0,0,0.05)', radius: 12, offsetY: 6 })
       .justifyContent(FlexAlign.Center)
       .alignItems(HorizontalAlign.Center)
-      .onClick(() => promptAction.showToast({ message: '关注功能开发中' }))
+      .onClick(() => router.pushUrl({ url: 'pages/FollowListPage' }))
 
       Column() {
         Text(`${this.historyCount}`)
@@ -550,7 +550,7 @@ export struct ProfileView {
   ActionRow() {
     Row() {
       this.ActionChip('⭐ 收藏夹', '#FFE7F1', () => this.handleViewFavorites())
-      this.ActionChip('👀 关注', '#EAF7FF', () => promptAction.showToast({ message: '关注功能开发中' }))
+      this.ActionChip('👀 关注', '#EAF7FF', () => router.pushUrl({ url: 'pages/FollowListPage' }))
       this.ActionChip('👣 足迹', '#FFF6E5', () => this.handleViewHistory())
       this.ActionChip('🎟️ 优惠券', '#EAFBF0', () => router.pushUrl({ url: 'pages/CouponListPage' }))
     }

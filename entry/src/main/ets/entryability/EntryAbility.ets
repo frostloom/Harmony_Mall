@@ -71,6 +71,9 @@ export default class EntryAbility extends UIAbility {
         avoidArea = windowClass.getWindowAvoidArea(type);
         let topRectHeight = avoidArea.topRect.height;
         AppStorage.setOrCreate('topRectHeight', topRectHeight);
+
+        // Initialize refresh flags
+        AppStorage.setOrCreate('followCountRefresh', 0);
       } catch (error) {
         // Cast error to BusinessError to access code and message
         const err = error as BusinessError;

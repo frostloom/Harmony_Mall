@@ -36,6 +36,22 @@ struct MainPage {
     }, 3000);
   }
 
+  // 页面显示时（包括从其他页面返回），刷新当前Tab数据
+  onPageShow(): void {
+    console.log('MainPage: onPageShow, currentIndex =', this.currentIndex);
+    // 如果当前在"我的"Tab，触发刷新
+    if (this.currentIndex === 3) {
+      const currentFlag = AppStorage.get<number>('profilePageRefresh') || 0;
+      AppStorage.set<number>('profilePageRefresh', currentFlag + 1);
+    }
+    // 如果当前在"消息"Tab，触发刷新
+    if (this.currentIndex === 1) {
+      this.updateUnreadCount();
+      const currentFlag = AppStorage.get<number>('messagePageRefresh') || 0;
+      AppStorage.set<number>('messagePageRefresh', currentFlag + 1);
+    }
+  }
+
   aboutToDisappear(): void {
     if (this.updateTimer !== -1) {
       clearInterval(this.updateTimer);

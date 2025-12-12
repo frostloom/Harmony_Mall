@@ -17,6 +17,11 @@ export struct FollowListPage {
   @State currentTabIndex: number = 0;
   @State isLoading: boolean = true;
   @State userAvatars: Map<string, string> = new Map();
+  @StorageLink('topRectHeight') topRectHeight: number = 0;
+
+  private getSafeTop(): number {
+    return this.getUIContext().px2vp(this.topRectHeight || 0);
+  }
 
   async aboutToAppear(): Promise<void> {
     // Get current user
@@ -134,84 +139,121 @@ export struct FollowListPage {
 
       // Action Button
       if (isFollowing) {
-        Button('取消关注')
-          .fontSize(12)
-          .height(32)
-          .padding({ left: 12, right: 12 })
-          .backgroundColor(Color.White)
-          .fontColor('#FF6B00')
-          .border({ width: 1, color: '#FF6B00' })
+        Text('取消关注')
+          .fontSize(13)
+          .fontColor('#FF6B9D')
+          .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+          .backgroundColor('#FFE7F1')
+          .borderRadius(12)
           .onClick(() => {
             this.handleUnfollow(username);
           })
       } else {
-        Button('移除')
-          .fontSize(12)
-          .height(32)
-          .padding({ left: 12, right: 12 })
-          .backgroundColor('#FF6B00')
-          .fontColor(Color.White)
+        Text('移除')
+          .fontSize(13)
+          .fontColor('#FF6B9D')
+          .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+          .backgroundColor('#FFE7F1')
+          .borderRadius(12)
           .onClick(() => {
             this.handleRemoveFollower(username);
           })
       }
     }
     .width('100%')
-    .padding(12)
+    .padding({ left: 16, right: 16, top: 14, bottom: 14 })
     .backgroundColor(Color.White)
+    .borderRadius(16)
+    .shadow({ color: 'rgba(0,0,0,0.05)', radius: 10, offsetY: 6 })
+    .margin({ bottom: 14, left: 16, right: 16 })
   }
 
   build() {
     Column() {
       // Navigation Bar
-      Row() {
-        Text('←')
-          .fontSize(28)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(Color.White)
-          .width(40)
-          .height(40)
-          .textAlign(TextAlign.Center)
-          .onClick(() => {
-            router.back();
-          })
-          .margin({ left: 8 })
+      Column() {
+        Blank().height(this.getSafeTop() + 4)
+        Row() {
+          Text('←')
+            .fontSize(26)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#5A3E5E')
+            .width(40)
+            .height(40)
+            .textAlign(TextAlign.Center)
+            .onClick(() => {
+              router.back();
+            })
+            .margin({ left: 8 })
 
-        Text('关注与粉丝')
-          .fontSize(18)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(Color.White)
-          .layoutWeight(1)
-          .textAlign(TextAlign.Center)
-          .margin({ right: 40 })
+          Text('关注与粉丝')
+            .fontSize(20)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#5A3E5E')
+            .margin({ left: 8 })
+        }
+        .width(Const.FULL_WIDTH)
+        .height(48)
+        .alignItems(VerticalAlign.Center)
+        .padding({ left: 8, bottom: 12 })
       }
-      .width('100%')
-      .height(56)
-      .backgroundColor($r('app.color.focus_color'))
-      .alignItems(VerticalAlign.Center)
+      .width(Const.FULL_WIDTH)
+      .linearGradient({
+        angle: 135,
+        colors: [
+          ['#FFE5F1', 0],
+          ['#FFF6E6', 1]
+        ]
+      })
+      .borderRadius({ bottomLeft: 24, bottomRight: 24 })
 
       // Tab Bar
       Row() {
-        Button(`关注 (${this.followingList.length})`)
-          .layoutWeight(1)
-          .height(48)
-          .backgroundColor(this.currentTabIndex === 0 ? $r('app.color.focus_color') : Color.White)
-          .fontColor(this.currentTabIndex === 0 ? Color.White : '#333333')
-          .onClick(() => {
-            this.currentTabIndex = 0;
-          })
+        Column() {
+          Text(`关注 (${this.followingList.length})`)
+            .fontSize(15)
+            .fontWeight(this.currentTabIndex === 0 ? FontWeight.Bold : FontWeight.Normal)
+            .fontColor(this.currentTabIndex === 0 ? '#FF6B9D' : '#666666')
+          
+          if (this.currentTabIndex === 0) {
+            Divider()
+              .width(40)
+              .strokeWidth(3)
+              .color('#FF6B9D')
+              .margin({ top: 6 })
+          }
+        }
+        .layoutWeight(1)
+        .height(48)
+        .justifyContent(FlexAlign.Center)
+        .onClick(() => {
+          this.currentTabIndex = 0;
+        })
 
-        Button(`粉丝 (${this.followerList.length})`)
-          .layoutWeight(1)
-          .height(48)
-          .backgroundColor(this.currentTabIndex === 1 ? $r('app.color.focus_color') : Color.White)
-          .fontColor(this.currentTabIndex === 1 ? Color.White : '#333333')
-          .onClick(() => {
-            this.currentTabIndex = 1;
-          })
+        Column() {
+          Text(`粉丝 (${this.followerList.length})`)
+            .fontSize(15)
+            .fontWeight(this.currentTabIndex === 1 ? FontWeight.Bold : FontWeight.Normal)
+            .fontColor(this.currentTabIndex === 1 ? '#FF6B9D' : '#666666')
+          
+          if (this.currentTabIndex === 1) {
+            Divider()
+              .width(40)
+              .strokeWidth(3)
+              .color('#FF6B9D')
+              .margin({ top: 6 })
+          }
+        }
+        .layoutWeight(1)
+        .height(48)
+        .justifyContent(FlexAlign.Center)
+        .onClick(() => {
+          this.currentTabIndex = 1;
+        })
       }
       .width('100%')
-      .backgroundColor('#F5F5F5')
+      .backgroundColor(Color.White)
+      .margin({ top: 12 })
 
       // Content
       if (this.isLoading) {
@@ -228,66 +270,78 @@ export struct FollowListPage {
         // Following List
         if (this.followingList.length === 0) {
           Column() {
-            Image($r('app.media.icon'))
-              .width(80)
-              .height(80)
-              .opacity(0.3)
+            Image($r('app.media.ic_favorite'))
+              .width(90)
+              .height(90)
+              .fillColor('#FF6B9D')
+              .opacity(0.2)
               .margin({ bottom: 16 })
 
             Text('还没有关注任何人')
               .fontSize(16)
-              .fontColor(Color.Gray)
+              .fontColor('#888888')
+              .margin({ bottom: 8 })
+
+            Text('去发现感兴趣的人吧～')
+              .fontSize(14)
+              .fontColor('#AAAAAA')
           }
-          .width('100%')
-          .height('100%')
+          .width(Const.FULL_WIDTH)
+          .layoutWeight(1)
           .justifyContent(FlexAlign.Center)
           .alignItems(HorizontalAlign.Center)
-          .backgroundColor('#F5F5F5')
         } else {
-          List({ space: 1 }) {
+          List() {
             ForEach(this.followingList, (username: string) => {
               ListItem() {
                 this.UserListItem(username, true)
               }
             }, (username: string) => username)
           }
+          .width(Const.FULL_WIDTH)
           .layoutWeight(1)
-          .backgroundColor('#F5F5F5')
+          .margin({ top: 12 })
         }
       } else {
         // Followers List
         if (this.followerList.length === 0) {
           Column() {
-            Image($r('app.media.icon'))
-              .width(80)
-              .height(80)
-              .opacity(0.3)
+            Image($r('app.media.ic_favorite'))
+              .width(90)
+              .height(90)
+              .fillColor('#FF6B9D')
+              .opacity(0.2)
               .margin({ bottom: 16 })
 
             Text('还没有粉丝')
               .fontSize(16)
-              .fontColor(Color.Gray)
+              .fontColor('#888888')
+              .margin({ bottom: 8 })
+
+            Text('分享精彩内容，吸引更多粉丝～')
+              .fontSize(14)
+              .fontColor('#AAAAAA')
           }
-          .width('100%')
-          .height('100%')
+          .width(Const.FULL_WIDTH)
+          .layoutWeight(1)
           .justifyContent(FlexAlign.Center)
           .alignItems(HorizontalAlign.Center)
-          .backgroundColor('#F5F5F5')
         } else {
-          List({ space: 1 }) {
+          List() {
             ForEach(this.followerList, (username: string) => {
               ListItem() {
                 this.UserListItem(username, false)
               }
             }, (username: string) => username)
           }
+          .width(Const.FULL_WIDTH)
           .layoutWeight(1)
-          .backgroundColor('#F5F5F5')
+          .margin({ top: 12 })
         }
       }
     }
-    .width('100%')
-    .height('100%')
-    .backgroundColor('#F5F5F5')
+    .width(Const.FULL_WIDTH)
+    .height(Const.FULL_HEIGHT)
+    .backgroundColor('#F7F8FA')
   }
 }
