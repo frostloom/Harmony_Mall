@@ -26,13 +26,13 @@ export default struct AIFloatingButton {
   @State isExpanded: boolean = false;
   
   // Floating & Drag State
-  @State positionX: number = 0;
-  @State positionY: number = 0;
+  @State positionX: number = 300;
+  @State positionY: number = 600;
   @State isDragging: boolean = false;
-  @State idleOpacity: number = 0.6;
+  @State idleOpacity: number = 1.0;
   @State isDocked: boolean = false;  // Track if button is docked at edge
-  private screenWidth: number = 0;
-  private screenHeight: number = 0;
+  private screenWidth: number = 360;
+  private screenHeight: number = 780;
   private buttonSize: number = 56;
   private startX: number = 0;
   private startY: number = 0;
@@ -80,16 +80,18 @@ export default struct AIFloatingButton {
     
     try {
        const d = display.getDefaultDisplaySync();
-       this.screenWidth = this.getUIContext().px2vp(d.width);
-       this.screenHeight = this.getUIContext().px2vp(d.height);
-       
-       // Initial position: docked at right side, showing 50%
-       this.positionX = this.screenWidth - this.buttonSize / 2; 
-       this.positionY = this.screenHeight - 180;
-       this.isDocked = true;
-       this.isOnLeftSide = false; // Start on right side
+       if (d && d.width > 0 && d.height > 0) {
+         this.screenWidth = this.getUIContext().px2vp(d.width);
+         this.screenHeight = this.getUIContext().px2vp(d.height);
+         // Position at bottom right, fully visible
+         this.positionX = this.screenWidth - this.buttonSize - 20; 
+         this.positionY = this.screenHeight - 250;
+       }
+       this.isDocked = false;
+       this.isOnLeftSide = false;
     } catch (err) {
        console.error('Get display failed', err);
+       // Keep default values: positionX=300, positionY=600
     }
   }
 

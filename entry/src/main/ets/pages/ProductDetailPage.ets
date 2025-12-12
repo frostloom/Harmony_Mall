@@ -902,6 +902,17 @@ struct ProductDetailPage {
                           .width(40)
                           .height(40)
                           .margin({ right: 12 })
+                          .onClick(() => {
+                            // 点击头像跳转到用户主页
+                            if (comment.username !== this.currentUsername) {
+                              router.pushUrl({
+                                url: 'pages/UserProfilePage',
+                                params: {
+                                  username: comment.username
+                                }
+                              });
+                            }
+                          })
 
                         // Comment Content
                         Column() {
@@ -1017,6 +1028,17 @@ struct ProductDetailPage {
                                 .width(28)
                                 .height(28)
                                 .margin({ right: 8 })
+                                .onClick(() => {
+                                  // 点击头像跳转到用户主页
+                                  if (reply.username !== this.currentUsername) {
+                                    router.pushUrl({
+                                      url: 'pages/UserProfilePage',
+                                      params: {
+                                        username: reply.username
+                                      }
+                                    });
+                                  }
+                                })
 
                               Column() {
                                 // Reply Header

@@ -82,6 +82,7 @@ export struct HomeView {
       })
 
     }
+    .width('100%')
     .height('100%')
     .backgroundColor($r('app.color.home_background_color'))
   }

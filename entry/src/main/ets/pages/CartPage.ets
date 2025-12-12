@@ -85,12 +85,23 @@ struct CartItemView {
                 }
               })
 
-            Text((this.getItem()?.quantity || 1).toString())
+            TextInput({ text: (this.getItem()?.quantity || 1).toString() })
+              .type(InputType.Number)
               .fontSize(14)
-              .width(32)
+              .width(40)
+              .height(24)
               .textAlign(TextAlign.Center)
               .backgroundColor('#FFF4E0')
+              .borderRadius(4)
+              .padding(0)
               .margin({ left: 2, right: 2 })
+              .onChange((value: string) => {
+                let qty = parseInt(value) || 1;
+                if (qty < 1) qty = 1;
+                if (qty > 99) qty = 99;
+                CartManager.updateQuantity(this.cartId, qty);
+                this.onRefresh();
+              })
 
             Text('+')
               .fontSize(14)
@@ -417,7 +428,7 @@ export struct CartView {
           Row() {
              Text('合计:')
                .fontSize(14)
-             Text(`¥${this.totalPrice}`)
+             Text(`¥${this.totalPrice.toFixed(2)}`)
                .fontSize(18)
                .fontColor('#FF6B9D')
                .fontWeight(FontWeight.Bold)
