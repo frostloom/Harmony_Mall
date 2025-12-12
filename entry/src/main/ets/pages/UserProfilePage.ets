@@ -13,6 +13,7 @@ import promptAction from '@ohos.promptAction';
 import { IUser } from '../viewmodel/User';
 import { IComment } from '../common/bean/Comment';
 import { IProductItem } from '../viewmodel/ProductItem';
+import { waterFlowData } from '../viewmodel/HomeViewModel';
 
 @Entry
 @Component
@@ -37,6 +38,17 @@ export struct UserProfilePage {
   @State userFavorites: IFavorite[] = [];
   @State commentsLoading: boolean = false;
   @State favoritesLoading: boolean = false;
+  // 分页相关
+  @State allComments: IComment[] = [];
+  @State allFavorites: IFavorite[] = [];
+  @State commentsPageSize: number = 5;
+  @State favoritesPageSize: number = 5;
+  @State commentsLoaded: number = 0;
+  @State favoritesLoaded: number = 0;
+  @State hasMoreComments: boolean = true;
+  @State hasMoreFavorites: boolean = true;
+  @State loadingMoreComments: boolean = false;
+  @State loadingMoreFavorites: boolean = false;
 
   async aboutToAppear(): Promise<void> {
     const params = router.getParams() as Record<string, Object>;
@@ -102,25 +114,88 @@ export struct UserProfilePage {
     try {
       this.commentsLoading = true;
       const allComments = await CommentManager.getAllComments();
-      this.userComments = allComments.filter((c: IComment) => c.username === this.targetUsername);
+      this.allComments = allComments.filter((c: IComment) => c.username === this.targetUsername);
+      // 初始加载第一页
+      this.commentsLoaded = 0;
+      this.userComments = [];
+      this.hasMoreComments = true;
+      this.loadMoreComments();
     } catch (error) {
       console.log('UserProfilePage: Error loading comments', error);
       this.userComments = [];
+      this.allComments = [];
     } finally {
       this.commentsLoading = false;
     }
+  }
+
+  loadMoreComments(): void {
+    if (this.loadingMoreComments || !this.hasMoreComments) return;
+    this.loadingMoreComments = true;
+    
+    const nextBatch = this.allComments.slice(this.commentsLoaded, this.commentsLoaded + this.commentsPageSize);
+    this.userComments = this.userComments.concat(nextBatch);
+    this.commentsLoaded += nextBatch.length;
+    this.hasMoreComments = this.commentsLoaded < this.allComments.length;
+    
+    this.loadingMoreComments = false;
   }
 
   async loadUserFavorites(): Promise<void> {
     try {
       this.favoritesLoading = true;
       const favorites = await FavoritesManager.getFavoritesByUsername(this.targetUsername);
-      this.userFavorites = favorites ?? [];
+      this.allFavorites = favorites ?? [];
+      // 初始加载第一页
+      this.favoritesLoaded = 0;
+      this.userFavorites = [];
+      this.hasMoreFavorites = true;
+      this.loadMoreFavorites();
     } catch (error) {
       console.log('UserProfilePage: Error loading favorites', error);
       this.userFavorites = [];
+      this.allFavorites = [];
     } finally {
       this.favoritesLoading = false;
+    }
+  }
+
+  loadMoreFavorites(): void {
+    if (this.loadingMoreFavorites || !this.hasMoreFavorites) return;
+    this.loadingMoreFavorites = true;
+    
+    const nextBatch = this.allFavorites.slice(this.favoritesLoaded, this.favoritesLoaded + this.favoritesPageSize);
+    this.userFavorites = this.userFavorites.concat(nextBatch);
+    this.favoritesLoaded += nextBatch.length;
+    this.hasMoreFavorites = this.favoritesLoaded < this.allFavorites.length;
+    
+    this.loadingMoreFavorites = false;
+  }
+
+  private resolveImage(img: string): Resource | string {
+    // Favorites may store Resource serialized as JSON string; try to parse back.
+    if (!img) {
+      return '';
+    }
+    try {
+      const parsed: Resource = JSON.parse(img) as Resource;
+      return parsed;
+    } catch (e) {
+      return img;
+    }
+  }
+
+  handleProductClick(productId: string): void {
+    // Find the product from waterFlowData
+    const product = waterFlowData.find(item => item.id === productId);
+
+    if (product) {
+      router.pushUrl({
+        url: 'pages/ProductDetailPage',
+        params: { product }
+      });
+    } else {
+      promptAction.showToast({ message: '商品信息不存在' });
     }
   }
 
@@ -292,8 +367,8 @@ export struct UserProfilePage {
   StatsCard() {
     Row() {
       this.StatBubble('粉丝', `${this.followerCount}`, '#FFF3F8')
-      this.StatBubble('评论', `${this.userComments.length}`, '#EAF7FF')
-      this.StatBubble('收藏', `${this.userFavorites.length}`, '#FFF6E5')
+      this.StatBubble('评论', `${this.allComments.length}`, '#EAF7FF')
+      this.StatBubble('收藏', `${this.allFavorites.length}`, '#FFF6E5')
     }
     .width('100%')
     .padding({ top: 14, bottom: 6 })
@@ -504,7 +579,7 @@ export struct UserProfilePage {
         .width(30)
         .height(30)
         .margin({ top: 20, bottom: 20 })
-    } else if (this.userComments.length === 0) {
+    } else if (this.allComments.length === 0) {
       Text('暂无评论')
         .fontSize(14)
         .fontColor('#999999')
@@ -554,7 +629,38 @@ export struct UserProfilePage {
           .backgroundColor('#FAFAFA')
           .borderRadius(12)
           .margin({ bottom: 8 })
-        }, (comment: IComment, index: number) => index.toString())
+          .onClick(() => {
+            this.handleProductClick(comment.productId);
+          })
+        }, (comment: IComment, index: number) => `comment_${comment.timestamp}_${index}`)
+        
+        // 加载更多按钮
+        if (this.hasMoreComments) {
+          Row() {
+            if (this.loadingMoreComments) {
+              LoadingProgress()
+                .width(20)
+                .height(20)
+                .margin({ right: 8 })
+            }
+            Text(this.loadingMoreComments ? '加载中...' : `加载更多 (${this.allComments.length - this.commentsLoaded})`)
+              .fontSize(13)
+              .fontColor('#FF6B9D')
+          }
+          .width('100%')
+          .justifyContent(FlexAlign.Center)
+          .padding({ top: 12, bottom: 16 })
+          .onClick(() => {
+            this.loadMoreComments();
+          })
+        } else if (this.userComments.length > 0) {
+          Text('已加载全部评论')
+            .fontSize(12)
+            .fontColor('#CCCCCC')
+            .width('100%')
+            .textAlign(TextAlign.Center)
+            .padding({ top: 12, bottom: 16 })
+        }
       }
       .width('100%')
       .padding({ left: 16, right: 16, bottom: 16 })
@@ -568,7 +674,7 @@ export struct UserProfilePage {
         .width(30)
         .height(30)
         .margin({ top: 20, bottom: 20 })
-    } else if (this.userFavorites.length === 0) {
+    } else if (this.allFavorites.length === 0) {
       Text('暂无收藏')
         .fontSize(14)
         .fontColor('#999999')
@@ -579,12 +685,11 @@ export struct UserProfilePage {
       Column() {
         ForEach(this.userFavorites, (favorite: IFavorite, index: number) => {
           Row() {
-            // Always use placeholder since imageUrl might be a resource reference string
-            Image($r('app.media.ic_holder_mate50'))
+            Image(this.resolveImage(favorite.imageUrl))
               .width(60)
               .height(60)
               .borderRadius(8)
-              .objectFit(ImageFit.Cover)
+              .objectFit(ImageFit.Contain)
               .margin({ right: 12 })
               .backgroundColor('#F5F5F5')
 
@@ -595,7 +700,7 @@ export struct UserProfilePage {
                 .fontColor('#333333')
                 .maxLines(2)
 
-              Text(`￥${favorite.price}`)
+              Text(favorite.price)
                 .fontSize(14)
                 .fontColor('#FF6B9D')
                 .fontWeight(FontWeight.Bold)
@@ -614,7 +719,38 @@ export struct UserProfilePage {
           .backgroundColor('#FAFAFA')
           .borderRadius(12)
           .margin({ bottom: 8 })
-        }, (favorite: IFavorite, index: number) => index.toString())
+          .onClick(() => {
+            this.handleProductClick(favorite.productId);
+          })
+        }, (favorite: IFavorite, index: number) => `fav_${favorite.productId}_${index}`)
+        
+        // 加载更多按钮
+        if (this.hasMoreFavorites) {
+          Row() {
+            if (this.loadingMoreFavorites) {
+              LoadingProgress()
+                .width(20)
+                .height(20)
+                .margin({ right: 8 })
+            }
+            Text(this.loadingMoreFavorites ? '加载中...' : `加载更多 (${this.allFavorites.length - this.favoritesLoaded})`)
+              .fontSize(13)
+              .fontColor('#FF6B9D')
+          }
+          .width('100%')
+          .justifyContent(FlexAlign.Center)
+          .padding({ top: 12, bottom: 16 })
+          .onClick(() => {
+            this.loadMoreFavorites();
+          })
+        } else if (this.userFavorites.length > 0) {
+          Text('已加载全部收藏')
+            .fontSize(12)
+            .fontColor('#CCCCCC')
+            .width('100%')
+            .textAlign(TextAlign.Center)
+            .padding({ top: 12, bottom: 16 })
+        }
       }
       .width('100%')
       .padding({ left: 16, right: 16, bottom: 16 })
