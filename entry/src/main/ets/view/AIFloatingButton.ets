@@ -72,6 +72,7 @@ export default struct AIFloatingButton {
   onChatAction: () => void = () => {};
   onSummarizeAction: () => void = () => {};
   onCouponAction: () => void = () => {};
+  onBackToTopAction: () => void = () => {};
 
   @State shakeAngle: number = 0;
 
@@ -129,21 +130,49 @@ export default struct AIFloatingButton {
      }
   }
 
+  // Flag to control breathing animation
+  @State isBreathing: boolean = false;
+
   startBreathingAnimation() {
-    if (this.isPressed || this.isExpanded || this.hasCoupon) return; 
-    
+    if (this.isPressed || this.isExpanded || this.hasCoupon || this.isBreathing) return; 
+    this.isBreathing = true;
+    this.breatheIn();
+  }
+
+  private breatheIn() {
+    if (!this.isBreathing) return;
     animateTo({
       duration: 1500,
       curve: Curve.EaseInOut,
-      iterations: -1, 
-      playMode: PlayMode.Alternate
+      onFinish: () => {
+        if (this.isBreathing) {
+          this.breatheOut();
+        }
+      }
     }, () => {
       this.scaleRatio = 1.08; 
       this.shadowRadius = 15;
-    })
+    });
+  }
+
+  private breatheOut() {
+    if (!this.isBreathing) return;
+    animateTo({
+      duration: 1500,
+      curve: Curve.EaseInOut,
+      onFinish: () => {
+        if (this.isBreathing) {
+          this.breatheIn();
+        }
+      }
+    }, () => {
+      this.scaleRatio = 1.0; 
+      this.shadowRadius = 10;
+    });
   }
 
   stopBreathingAnimation() {
+    this.isBreathing = false;
     animateTo({ duration: 100, curve: Curve.EaseOut }, () => {
       this.scaleRatio = 1.0;
       this.shadowRadius = 10;
@@ -251,6 +280,7 @@ export default struct AIFloatingButton {
              this.MenuButton($r('app.media.ic_corgi'), '总结评论', this.onSummarizeAction)
            }
            this.MenuButton($r('app.media.ic_corgi'), '聊天: 选购小助手', this.onChatAction)
+           this.MenuButton($r('app.media.ic_arrow_up'), '回到顶部', this.onBackToTopAction)
         }
         .alignItems(this.isOnLeftSide ? HorizontalAlign.Start : HorizontalAlign.End)
         .margin({ bottom: 8 })
@@ -305,9 +335,10 @@ export default struct AIFloatingButton {
       PanGesture({ fingers: 1 })
       .onActionStart(() => {
          this.isDragging = true;
-         this.isDocked = false;
+         // Save the actual starting position (including docked offset)
          this.startX = this.positionX;
          this.startY = this.positionY;
+         this.isDocked = false;
          animateTo({ duration: 200 }, () => {
              this.idleOpacity = 1.0;
          })

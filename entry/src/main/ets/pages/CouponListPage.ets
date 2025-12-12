@@ -15,8 +15,9 @@
 
 import router from '@ohos.router';
 import { CommonConstants as Const } from '../common/constants/CommonConstants';
-import { getAllCoupons, getUnusedCouponCount, ICoupon } from '../common/utils/CouponManager';
+import { getAllCoupons, ICoupon } from '../common/utils/CouponManager';
 import promptAction from '@ohos.promptAction';
+import PastelHeader from '../view/PastelHeader';
 
 // Grouped coupon type for stacked display
 interface GroupedCoupon {
@@ -27,6 +28,7 @@ interface GroupedCoupon {
 
 /**
  * CouponListPage - Display user's coupons with stacked grouping
+ * Style: Modern Cute (Pastel colors, rounded corners, soft shadows)
  */
 @Entry
 @Component
@@ -84,19 +86,19 @@ struct CouponListPage {
       // Background cards for stacked effect (show max 2 behind)
       if (group.count >= 3) {
         Row()
-          .width('96%')
-          .height(100)
-          .backgroundColor('#F8F8F8')
-          .borderRadius(8)
-          .position({ x: '2%', y: 8 })
+          .width('94%')
+          .height(110)
+          .backgroundColor('rgba(255, 229, 241, 0.6)') // Very light pink
+          .borderRadius(20)
+          .position({ x: '3%', y: 12 })
       }
       if (group.count >= 2) {
         Row()
-          .width('98%')
-          .height(100)
-          .backgroundColor('#FAFAFA')
-          .borderRadius(8)
-          .position({ x: '1%', y: 4 })
+          .width('97%')
+          .height(110)
+          .backgroundColor('rgba(255, 246, 230, 0.8)') // Very light orange
+          .borderRadius(20)
+          .position({ x: '1.5%', y: 6 })
       }
       
       // Main coupon card
@@ -105,35 +107,38 @@ struct CouponListPage {
         Column() {
           Row() {
             Text('¥')
-              .fontSize(16)
-              .fontColor(group.unusedCount === 0 ? '#999999' : '#D94838')
+              .fontSize(18)
+              .fontColor(group.unusedCount === 0 ? '#BDBDBD' : '#FF6B9D') // Pink for active
               .fontWeight(FontWeight.Bold)
+              .margin({ bottom: 4 })
             Text(`${group.coupon.amount}`)
-              .fontSize(36)
-              .fontColor(group.unusedCount === 0 ? '#999999' : '#D94838')
+              .fontSize(40)
+              .fontColor(group.unusedCount === 0 ? '#BDBDBD' : '#FF6B9D')
               .fontWeight(FontWeight.Bold)
           }
           .alignItems(VerticalAlign.Bottom)
           
           Text(`满${group.coupon.minSpend}可用`)
             .fontSize(12)
-            .fontColor(group.unusedCount === 0 ? '#999999' : '#D94838')
-            .margin({ top: 4 })
+            .fontColor(group.unusedCount === 0 ? '#BDBDBD' : '#FF6B9D')
+            .opacity(0.8)
+            .margin({ top: 2 })
         }
-        .width(100)
+        .width(110)
         .height('100%')
         .justifyContent(FlexAlign.Center)
         .alignItems(HorizontalAlign.Center)
-        .backgroundColor(group.unusedCount === 0 ? '#F5F5F5' : '#FFF5F5')
-        .borderRadius({ topLeft: 8, bottomLeft: 8 })
+        .backgroundColor(group.unusedCount === 0 ? '#F5F5F5' : '#FFF0F5') // Lavender blush
+        .borderRadius({ topLeft: 20, bottomLeft: 20 })
+        .border({ width: { right: 1 }, color: '#F0F0F0', style: BorderStyle.Dashed })
 
         // Right side - Details
         Column() {
           Row() {
             Text(group.coupon.name)
-              .fontSize(16)
-              .fontWeight(FontWeight.Medium)
-              .fontColor(group.unusedCount === 0 ? '#999999' : '#333333')
+              .fontSize(17)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(group.unusedCount === 0 ? '#BDBDBD' : '#333333')
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
               .layoutWeight(1)
@@ -141,25 +146,32 @@ struct CouponListPage {
             // Count badge
             if (group.count > 1) {
               Text(`x${group.count}`)
-                .fontSize(12)
+                .fontSize(11)
                 .fontColor(Color.White)
-                .backgroundColor('#FF6B9D')
+                .fontWeight(FontWeight.Bold)
+                .backgroundColor('#FFB347') // Pastel Orange
                 .padding({ left: 8, right: 8, top: 2, bottom: 2 })
-                .borderRadius(10)
+                .borderRadius(12)
                 .margin({ left: 8 })
             }
           }
           .width('100%')
+          .alignItems(VerticalAlign.Center)
 
           Text(`${this.formatDate(group.coupon.expiryDate)} 到期`)
             .fontSize(12)
-            .fontColor(this.isExpired(group.coupon.expiryDate) ? '#D94838' : '#999999')
-            .margin({ top: 6 })
+            .fontColor(this.isExpired(group.coupon.expiryDate) ? '#E57373' : '#9E9E9E')
+            .margin({ top: 8 })
 
-          Text(`${group.coupon.productCategory}可用`)
-            .fontSize(12)
-            .fontColor('#999999')
-            .margin({ top: 4 })
+          Row() {
+             Text(group.coupon.productCategory)
+              .fontSize(10)
+              .fontColor('#FF8BA7')
+              .backgroundColor('#FFF0F5')
+              .padding({ left: 6, right: 6, top: 2, bottom: 2 })
+              .borderRadius(4)
+              .margin({ top: 6 })
+          }
         }
         .layoutWeight(1)
         .height('100%')
@@ -172,88 +184,107 @@ struct CouponListPage {
           if (group.unusedCount === 0) {
             Text('已用完')
               .fontSize(12)
-              .fontColor('#999999')
-              .padding({ left: 12, right: 12, top: 6, bottom: 6 })
-              .borderRadius(4)
+              .fontColor('#BDBDBD')
+              .fontWeight(FontWeight.Medium)
+              .padding({ left: 10, right: 10, top: 6, bottom: 6 })
+              .borderRadius(12)
               .backgroundColor('#F0F0F0')
           } else {
             Column() {
-              Button('使用')
+              Button('去使用')
                 .fontSize(12)
                 .fontColor(Color.White)
-                .backgroundColor('#D94838')
-                .height(28)
-                .padding({ left: 16, right: 16 })
+                .fontWeight(FontWeight.Bold)
+                .backgroundEffect({ radius: 0 }) // Reset
+                .linearGradient({
+                  angle: 135,
+                  colors: [['#FF9A9E', 0], ['#FECFEF', 1]] // Gradient pink
+                })
+                .height(30)
+                .padding({ left: 12, right: 12 })
                 .onClick(() => {
-                  router.pushUrl({ url: 'pages/MainPage' });
+                  router.pushUrl({ url: 'pages/HomePage' }); // Assuming HomePage is main
                   promptAction.showToast({ message: '去购物使用优惠券吧！' });
                 })
+                .shadow({ radius: 4, color: 'rgba(255, 107, 157, 0.4)', offsetY: 2 })
               
               if (group.unusedCount > 1) {
-                Text(`还有${group.unusedCount}张`)
+                Text(`剩 ${group.unusedCount} 张`)
                   .fontSize(10)
-                  .fontColor('#D94838')
-                  .margin({ top: 4 })
+                  .fontColor('#FF6B9D')
+                  .margin({ top: 6 })
               }
             }
           }
         }
-        .width(70)
+        .width(80)
         .height('100%')
         .justifyContent(FlexAlign.Center)
         .alignItems(HorizontalAlign.Center)
+        .padding({ right: 8 })
       }
       .width('100%')
-      .height(100)
+      .height(110)
       .backgroundColor(Color.White)
-      .borderRadius(8)
-      .shadow({ radius: 4, color: '#10000000', offsetY: 2 })
+      .borderRadius(20)
+      .shadow({ radius: 10, color: 'rgba(255, 229, 241, 0.5)', offsetY: 4 }) // Soft pink shadow
     }
     .width('100%')
-    .height(group.count >= 3 ? 116 : (group.count >= 2 ? 112 : 108))
-    .margin({ bottom: 12 })
+    .height(group.count >= 3 ? 122 : (group.count >= 2 ? 116 : 110))
+    .margin({ bottom: 16 })
   }
 
-  build() {
+  @Builder
+  PageContent() {
     Column() {
-      // Navigation Bar
+      // Header Content (Title + Back)
       Row() {
-        Text('<')
-          .fontSize(24)
-          .fontColor(Color.White)
-          .fontWeight(FontWeight.Bold)
-          .onClick(() => {
-            router.back();
-          })
+        Button({ type: ButtonType.Circle, stateEffect: true }) {
+          Text('<')
+            .fontSize(24)
+            .fontColor('#333333')
+            .fontWeight(FontWeight.Bold)
+            .textAlign(TextAlign.Center)
+        }
+        .width(40)
+        .height(40)
+        .backgroundColor('rgba(255,255,255,0.5)')
+        .onClick(() => {
+          router.back();
+        })
+        .margin({ left: 16 })
         
         Text('我的优惠券')
-          .fontSize(18)
+          .fontSize(20)
           .fontWeight(FontWeight.Bold)
-          .fontColor(Color.White)
-          .margin({ left: 16 })
+          .fontColor('#333333')
+          .margin({ left: 12 })
         
         if (this.totalCount > 0) {
-          Text(`(${this.totalCount}张)`)
-            .fontSize(14)
-            .fontColor('rgba(255,255,255,0.8)')
-            .margin({ left: 4 })
+          Text(`${this.totalCount}`)
+            .fontSize(12)
+            .fontColor(Color.White)
+            .fontWeight(FontWeight.Bold)
+            .backgroundColor('#FFB347')
+            .padding({ left: 6, right: 6, top: 2, bottom: 2 })
+            .borderRadius(10)
+            .margin({ left: 6, top: 4 })
         }
         
         Blank()
       }
-      .width(Const.FULL_WIDTH)
+      .width('100%')
       .height(56)
-      .backgroundColor($r('app.color.focus_color'))
       .alignItems(VerticalAlign.Center)
-      .padding({ left: 16, right: 16 })
 
-      // Content
+      // Content List
       if (this.isLoading) {
         Column() {
           LoadingProgress()
-            .width(48)
-            .height(48)
-          Text('加载中...')
+            .width(40)
+            .height(40)
+            .color('#FF6B9D')
+          Text('正在获取优惠...')
             .fontSize(14)
             .fontColor('#999999')
             .margin({ top: 12 })
@@ -261,52 +292,79 @@ struct CouponListPage {
         .width('100%')
         .layoutWeight(1)
         .justifyContent(FlexAlign.Center)
-        .alignItems(HorizontalAlign.Center)
       } else if (this.groupedCoupons.length === 0) {
         // Empty State
         Column() {
-          Image($r('app.media.ic_coupon'))
-            .width(80)
-            .height(80)
-            .opacity(0.5)
-          Text('暂无优惠券')
-            .fontSize(16)
-            .fontColor('#999999')
-            .margin({ top: 16 })
-          Text('去逛逛商品，发现隐藏优惠吧~')
+          // Placeholder for cute empty image
+          Image($r('app.media.ic_coupon')) // Reusing existing reference
+            .width(100)
+            .height(100)
+            .opacity(0.3)
+            .fillColor('#FF6B9D') // Tint it pink if possible, or just opacity
+          
+          Text('还没有优惠券哦')
+            .fontSize(18)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#333333')
+            .margin({ top: 20 })
+          
+          Text('快去商城逛逛，发现 hidden gems!')
             .fontSize(14)
-            .fontColor('#CCCCCC')
+            .fontColor('#999999')
             .margin({ top: 8 })
           
-          Button('去发现')
-            .fontSize(14)
+          Button('去 逛 逛')
+            .fontSize(16)
             .fontColor(Color.White)
-            .backgroundColor($r('app.color.focus_color'))
-            .margin({ top: 24 })
+            .fontWeight(FontWeight.Bold)
+            .width(140)
+            .height(44)
+            .linearGradient({
+              angle: 90,
+              colors: [['#FF9A9E', 0], ['#FECFEF', 1]]
+            })
+            .margin({ top: 32 })
+            .shadow({ radius: 8, color: 'rgba(255, 154, 158, 0.4)', offsetY: 4 })
             .onClick(() => {
-              router.pushUrl({ url: 'pages/MainPage' });
+              router.pushUrl({ url: 'pages/HomePage' });
             })
         }
         .width('100%')
         .layoutWeight(1)
         .justifyContent(FlexAlign.Center)
-        .alignItems(HorizontalAlign.Center)
       } else {
-        // Coupon List with Stacked Display
+        // Coupon List
         List() {
           ForEach(this.groupedCoupons, (group: GroupedCoupon, index: number) => {
             ListItem() {
               this.StackedCouponCard(group, index)
             }
           })
+          
+          // Bottom padding
+          ListItem() {
+             Row().height(20)
+          }
         }
         .width('100%')
         .layoutWeight(1)
-        .padding({ left: 16, right: 16, top: 16 })
+        .padding({ left: 16, right: 16, top: 8 })
+        .scrollBar(BarState.Off)
       }
     }
     .width('100%')
     .height('100%')
-    .backgroundColor('#F5F5F5')
+  }
+
+  build() {
+    Column() {
+      PastelHeader({
+        content: () => {
+          this.PageContent()
+        }
+      })
+    }
+    .width('100%')
+    .height('100%')
   }
 }

@@ -50,6 +50,12 @@ export struct UserProfilePage {
   @State loadingMoreComments: boolean = false;
   @State loadingMoreFavorites: boolean = false;
 
+  @StorageLink('topRectHeight') topRectHeight: number = 0;
+
+  private calcSafeTop(): number {
+    return this.getUIContext().px2vp(this.topRectHeight || 0);
+  }
+
   async aboutToAppear(): Promise<void> {
     const params = router.getParams() as Record<string, Object>;
     if (params && params.username) {
@@ -160,6 +166,10 @@ export struct UserProfilePage {
     }
   }
 
+  private getProduct(id: string) {
+    return waterFlowData.find(item => item.id === id);
+  }
+
   loadMoreFavorites(): void {
     if (this.loadingMoreFavorites || !this.hasMoreFavorites) return;
     this.loadingMoreFavorites = true;
@@ -254,10 +264,10 @@ export struct UserProfilePage {
           .margin({ right: 40 })
       }
       .width('100%')
-      .height(56)
+      .height(56 + this.calcSafeTop())
+      .padding({ top: this.calcSafeTop() })
       .backgroundColor(Color.Transparent)
       .alignItems(VerticalAlign.Center)
-      .position({ x: 0, y: 0 })
       .zIndex(10)
 
       if (this.isLoading) {
@@ -289,6 +299,7 @@ export struct UserProfilePage {
         }
         .layoutWeight(1)
         .scrollBar(BarState.Auto)
+
       }
     }
     .width('100%')
@@ -366,9 +377,63 @@ export struct UserProfilePage {
   @Builder
   StatsCard() {
     Row() {
-      this.StatBubble('粉丝', `${this.followerCount}`, '#FFF3F8')
-      this.StatBubble('评论', `${this.allComments.length}`, '#EAF7FF')
-      this.StatBubble('收藏', `${this.allFavorites.length}`, '#FFF6E5')
+      // 粉丝 - #FFF3F8
+      Column() {
+        Text(`${this.followerCount}`)
+          .fontSize(19)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#333333')
+        Text('粉丝')
+          .fontSize(12)
+          .fontColor('#777777')
+          .margin({ top: 4 })
+      }
+      .width('28%')
+      .padding({ top: 14, bottom: 14 })
+      .backgroundColor('#FFF3F8')
+      .borderRadius(14)
+      .shadow({ color: 'rgba(0,0,0,0.05)', radius: 12, offsetY: 6 })
+      .justifyContent(FlexAlign.Center)
+      .alignItems(HorizontalAlign.Center)
+
+      // 评论 - #EAF7FF
+      Column() {
+        Text(`${this.allComments.length}`)
+          .fontSize(19)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#333333')
+        Text('评论')
+          .fontSize(12)
+          .fontColor('#777777')
+          .margin({ top: 4 })
+      }
+      .width('28%')
+      .padding({ top: 14, bottom: 14 })
+      .backgroundColor('#EAF7FF')
+      .borderRadius(14)
+      .shadow({ color: 'rgba(0,0,0,0.05)', radius: 12, offsetY: 6 })
+      .justifyContent(FlexAlign.Center)
+      .alignItems(HorizontalAlign.Center)
+
+      // 收藏 - #FFF6E5
+      Column() {
+        Text(`${this.allFavorites.length}`)
+          .fontSize(19)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#333333')
+        Text('收藏')
+          .fontSize(12)
+          .fontColor('#777777')
+          .margin({ top: 4 })
+      }
+      .width('28%')
+      .padding({ top: 14, bottom: 14 })
+      .backgroundColor('#FFF6E5')
+      .borderRadius(14)
+
+      .shadow({ color: 'rgba(0,0,0,0.05)', radius: 12, offsetY: 6 })
+      .justifyContent(FlexAlign.Center)
+      .alignItems(HorizontalAlign.Center)
     }
     .width('100%')
     .padding({ top: 14, bottom: 6 })
@@ -685,7 +750,7 @@ export struct UserProfilePage {
       Column() {
         ForEach(this.userFavorites, (favorite: IFavorite, index: number) => {
           Row() {
-            Image(this.resolveImage(favorite.imageUrl))
+            Image(this.getProduct(favorite.productId)?.image_url || this.resolveImage(favorite.imageUrl))
               .width(60)
               .height(60)
               .borderRadius(8)
@@ -694,13 +759,13 @@ export struct UserProfilePage {
               .backgroundColor('#F5F5F5')
 
             Column() {
-              Text(favorite.productName)
+              Text(this.getProduct(favorite.productId)?.name || favorite.productName)
                 .fontSize(13)
                 .fontWeight(FontWeight.Medium)
                 .fontColor('#333333')
                 .maxLines(2)
 
-              Text(favorite.price)
+              Text(this.getProduct(favorite.productId)?.price || favorite.price)
                 .fontSize(14)
                 .fontColor('#FF6B9D')
                 .fontWeight(FontWeight.Bold)
