@@ -9,11 +9,16 @@ import { IProductItem } from '../viewmodel/ProductItem';
 @Component
 struct OrderListPage {
   @StorageLink('orders_list') orderList: IOrder[] = [];
+  @StorageLink('topRectHeight') topRectHeight: number = 0;
 
   aboutToAppear() {
     // 确保初始化时有数据结构
     const existing = OrderManager.getOrders();
     AppStorage.SetOrCreate('orders_list', existing);
+  }
+
+  private getSafeTop(): number {
+    return this.getUIContext().px2vp(this.topRectHeight || 0);
   }
 
   private formatTime(value: string): string {
@@ -79,29 +84,65 @@ struct OrderListPage {
 
   build() {
     Column() {
-      Row() {
-        Text('返回')
-          .fontSize(16)
-          .fontColor('#FF6B9D')
-          .onClick(() => router.back())
-        Blank()
-        Text('我的订单')
-          .fontSize(18)
-          .fontWeight(FontWeight.Bold)
-        Blank()
-        Text('  ').fontSize(16)
+      // 顶部导航栏 - 与其他页面统一风格
+      Column() {
+        Blank().height(this.getSafeTop() + 4)
+        Row() {
+          Text('←')
+            .fontSize(26)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#5A3E5E')
+            .width(40)
+            .height(40)
+            .textAlign(TextAlign.Center)
+            .onClick(() => {
+              router.back();
+            })
+            .margin({ left: 8 })
+
+          Text('我的订单')
+            .fontSize(20)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#5A3E5E')
+            .margin({ left: 8 })
+        }
+        .width(Const.FULL_WIDTH)
+        .height(48)
+        .alignItems(VerticalAlign.Center)
+        .padding({ left: 8, bottom: 12 })
       }
-      .width('100%')
-      .padding({ left: 16, right: 16, top: 12, bottom: 12 })
+      .width(Const.FULL_WIDTH)
+      .linearGradient({
+        angle: 135,
+        colors: [
+          ['#FFE5F1', 0],
+          ['#FFF6E6', 1]
+        ]
+      })
+      .borderRadius({ bottomLeft: 24, bottomRight: 24 })
 
       if (this.orderList.length === 0) {
+        // 空状态 - 与其他页面统一风格
         Column() {
+          Image($r('app.media.ic_tab_cart'))
+            .width(90)
+            .height(90)
+            .fillColor('#FF6B9D')
+            .opacity(0.2)
+            .margin({ bottom: 16 })
+
           Text('暂无订单')
-            .fontSize(15)
-            .fontColor('#777777')
-            .margin({ top: 40 })
+            .fontSize(16)
+            .fontColor('#888888')
+            .margin({ bottom: 8 })
+
+          Text('快去挑选心仪的商品吧～')
+            .fontSize(14)
+            .fontColor('#AAAAAA')
         }
-        .width('100%')
+        .width(Const.FULL_WIDTH)
+        .layoutWeight(1)
+        .justifyContent(FlexAlign.Center)
         .alignItems(HorizontalAlign.Center)
       } else {
         List() {
@@ -186,22 +227,25 @@ struct OrderListPage {
                       this.handleRebuy(order);
                     })
                 }
+                .width(Const.FULL_WIDTH)
+                .justifyContent(FlexAlign.End)
               }
-              .width('100%')
-              .padding(16)
+              .width(Const.FULL_WIDTH)
+              .padding({ left: 16, right: 16, top: 14, bottom: 14 })
               .backgroundColor(Color.White)
               .borderRadius(16)
               .shadow({ color: 'rgba(0,0,0,0.05)', radius: 10, offsetY: 6 })
-              .margin({ left: 12, right: 12, bottom: 12 })
+              .margin({ bottom: 14, left: 16, right: 16 })
             }
-          })
+          }, (order: IOrder) => order.orderId.toString())
         }
-        .width('100%')
+        .width(Const.FULL_WIDTH)
+        .layoutWeight(1)
+        .margin({ top: 12 })
       }
     }
     .width(Const.FULL_WIDTH)
     .height(Const.FULL_HEIGHT)
-    .backgroundColor('#F5F7FB')
+    .backgroundColor('#F7F8FA')
   }
 }
-

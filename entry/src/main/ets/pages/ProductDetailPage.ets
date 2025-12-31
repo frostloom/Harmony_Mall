@@ -27,7 +27,7 @@ import { CartManager } from '../common/utils/CartManager';
 import { FavoritesManager } from '../common/utils/FavoritesManager';
 import { FootprintManager } from '../common/utils/FootprintManager';
 import CouponDialog from '../view/CouponDialog';
-import { addCoupon } from '../common/utils/CouponManager';
+import { addCoupon, getAllCoupons, ICoupon } from '../common/utils/CouponManager';
 import { IOrderItem, IPaymentPageParams } from '../common/utils/OrderManager';
 
 @Entry
@@ -1383,7 +1383,7 @@ struct ProductDetailPage {
            .layoutWeight(1)
            .height(40)
            .margin({ left: 4, right: 8 })
-           .onClick(() => {
+           .onClick(async () => {
              if (!this.product) {
                promptAction.showToast({ message: '请选择商品' });
                return;
@@ -1392,33 +1392,59 @@ struct ProductDetailPage {
              const color = (this.product.colors && this.product.colors.length > 0) ? this.product.colors[this.selectedColorIndex] : '默认';
              const capacity = (this.product.capacities && this.product.capacities.length > 0) ? this.product.capacities[this.selectedCapacityIndex] : '默认';
 
-             // 若已领取优惠券，价格减200
-             let priceText = this.product.price;
-             let couponDiscount = 0;
-             if (this.isCouponClaimed) {
-               const originalPrice = parseInt(this.product.price.replace(/[^0-9]/g, '')) || 0;
-               const discounted = Math.max(0, originalPrice - 200);
-               priceText = '¥' + discounted.toString();
-               couponDiscount = 200;
+             // 计算原始价格
+             const originalPrice = parseInt(this.product.price.replace(/[^0-9]/g, '')) || 0;
+             const totalPrice = originalPrice * this.buyQuantity;
+
+             // 查询可用优惠券（从CouponManager获取）
+             let suggestedCoupon = 0;
+             try {
+               const coupons = await getAllCoupons();
+               // 找到最大可用优惠券金额（满足门槛且未过期的）
+               const now = new Date();
+               for (const coupon of coupons) {
+                 // 检查是否已使用
+                 if (coupon.isUsed) {
+                   continue;
+                 }
+                 // 检查是否过期
+                 if (coupon.expiryDate) {
+                   const expiry = new Date(coupon.expiryDate);
+                   if (expiry < now) {
+                     continue;
+                   }
+                 }
+                 // 检查是否满足门槛
+                 if (totalPrice >= coupon.minSpend) {
+                   if (coupon.amount > suggestedCoupon) {
+                     suggestedCoupon = coupon.amount;
+                   }
+                 }
+               }
+             } catch (e) {
+               console.error('获取优惠券失败:', JSON.stringify(e));
+             }
+
+             // 如果在当前商品页领取了优惠券，也考虑进去
+             if (this.isCouponClaimed && 200 > suggestedCoupon) {
+               suggestedCoupon = 200;
              }
 
              const item: IOrderItem = {
                id: this.product.id,
                name: this.product.name,
-               price: priceText,
+               price: this.product.price, // 传递原价，让支付页面计算折扣
                quantity: this.buyQuantity,
                image_url: this.product.image_url,
                selectedColor: color,
                selectedCapacity: capacity
              };
 
-             const baseTotal = this.parsePrice(priceText) * this.buyQuantity;
-
              const paymentParams: IPaymentPageParams = {
                items: [item],
-               baseTotal: baseTotal,
-               appliedDiscount: couponDiscount,
-               suggestedCouponAmount: couponDiscount,
+               baseTotal: totalPrice,
+               appliedDiscount: 0, // 不预先扣除，让支付页面根据用户选择决定
+               suggestedCouponAmount: suggestedCoupon,
                fromCart: false,
                paymentMethod: 'wechat'
              };

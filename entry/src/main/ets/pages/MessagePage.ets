@@ -12,11 +12,19 @@ export struct MessagePage {
   @State conversations: IConversation[] = [];
   @State currentUsername: string = '';
   @State isLoading: boolean = true;
-  @StorageLink('messagePageRefresh') refreshFlag: number = 0;
+  @StorageLink('messagePageRefresh') @Watch('onRefreshFlagChange') refreshFlag: number = 0;
   @StorageLink('topRectHeight') topRectHeight: number = 0;
   private refreshTimer: number = -1;
   @State isEditMode: boolean = false;
   @State selectedConversations: Set<string> = new Set();
+
+  // 监听刷新标志变化，立即刷新会话列表
+  onRefreshFlagChange(): void {
+    console.log('MessagePage: refreshFlag changed to', this.refreshFlag);
+    if (this.currentUsername) {
+      this.loadConversations();
+    }
+  }
 
   async aboutToAppear(): Promise<void> {
     console.log('MessagePage: aboutToAppear called');
@@ -352,7 +360,7 @@ export struct MessagePage {
             ListItem() {
               this.ConversationItem(conversation)
             }
-          }, (conversation: IConversation) => conversation.conversationId)
+          }, (conversation: IConversation) => `${conversation.conversationId}_${conversation.unreadCount}_${conversation.lastMessageTime}`)
         }
         .layoutWeight(1)
         .backgroundColor('#F5F5F5')

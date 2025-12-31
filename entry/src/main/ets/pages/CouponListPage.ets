@@ -203,7 +203,10 @@ struct CouponListPage {
                 .height(30)
                 .padding({ left: 12, right: 12 })
                 .onClick(() => {
-                  router.pushUrl({ url: 'pages/HomePage' }); // Assuming HomePage is main
+                  // 返回首页（带滑动动画）
+                  router.back({
+                    url: 'pages/MainPage'
+                  });
                   promptAction.showToast({ message: '去购物使用优惠券吧！' });
                 })
                 .shadow({ radius: 4, color: 'rgba(255, 107, 157, 0.4)', offsetY: 2 })

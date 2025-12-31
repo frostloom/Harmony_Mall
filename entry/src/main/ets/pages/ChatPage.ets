@@ -57,6 +57,16 @@ export struct ChatPage {
     await MessageManager.markConversationAsRead(this.conversationId, this.currentUsername);
   }
 
+  // 离开页面时再次确保消息已读，并触发消息列表刷新
+  async aboutToDisappear(): Promise<void> {
+    if (this.conversationId && this.currentUsername) {
+      await MessageManager.markConversationAsRead(this.conversationId, this.currentUsername);
+      // 触发 MessagePage 刷新
+      const currentFlag = AppStorage.get<number>('messagePageRefresh') || 0;
+      AppStorage.set<number>('messagePageRefresh', currentFlag + 1);
+    }
+  }
+
   async loadMessages(): Promise<void> {
     this.messages = await MessageManager.getConversationMessages(this.conversationId);
     
@@ -160,8 +170,88 @@ export struct ChatPage {
   }
 
   build() {
-    Column() {
-      // Navigation bar
+    Stack({ alignContent: Alignment.Top }) {
+      // 主内容区域
+      Column() {
+        // 占位：为固定导航栏留出空间
+        Blank().height(this.getSafeTop() + 64)
+
+        // Messages area - 消息列表区域
+        Scroll(this.scroller) {
+          Column() {
+            if (this.messages.length === 0) {
+              Column() {
+                Text('暂无消息')
+                  .fontSize(16)
+                  .fontColor('#AAAAAA')
+                  .margin({ top: 100 })
+              }
+              .width('100%')
+              .justifyContent(FlexAlign.Center)
+              .alignItems(HorizontalAlign.Center)
+            } else {
+              ForEach(this.messages, (message: IMessage) => {
+                this.MessageBubble(message)
+              }, (message: IMessage) => message.id)
+            }
+
+            // Extra space at bottom
+            Row()
+              .height(20)
+          }
+          .width('100%')
+        }
+        .layoutWeight(1)
+        .scrollBar(BarState.Auto)
+        .backgroundColor('#F7F8FA')
+        .align(Alignment.Top)
+        .onAreaChange(() => {
+          // 键盘弹出/收起时自动滚动到底部
+          setTimeout(() => {
+            this.scroller.scrollEdge(Edge.Bottom);
+          }, 100);
+        })
+
+        // Input area - 输入区域
+        Row() {
+          TextInput({ placeholder: '说点什么...', text: this.inputMessage })
+            .layoutWeight(1)
+            .height(40)
+            .backgroundColor('#F6F6F6')
+            .borderRadius(20)
+            .padding({ left: 16, right: 16 })
+            .onChange((value: string) => {
+              this.inputMessage = value;
+            })
+            .onSubmit(() => {
+              this.sendMessage();
+            })
+            .onFocus(() => {
+              // 获取焦点时滚动到底部
+              setTimeout(() => {
+                this.scroller.scrollEdge(Edge.Bottom);
+              }, 200);
+            })
+
+          Button('发送')
+            .fontSize(14)
+            .height(40)
+            .backgroundColor('#FF6B9D')
+            .fontColor(Color.White)
+            .margin({ left: 12 })
+            .onClick(() => {
+              this.sendMessage();
+            })
+        }
+        .width('100%')
+        .padding({ left: 12, right: 12, top: 12, bottom: 12 })
+        .backgroundColor(Color.White)
+        .shadow({ radius: 8, color: '#10000000', offsetY: -2 })
+      }
+      .width('100%')
+      .height('100%')
+
+      // Navigation bar - 固定在顶部（使用绝对定位）
       Column() {
         Blank().height(this.getSafeTop() + 4)
         Row() {
@@ -172,7 +262,12 @@ export struct ChatPage {
             .width(40)
             .height(40)
             .textAlign(TextAlign.Center)
-            .onClick(() => {
+            .onClick(async () => {
+              // 先标记消息已读
+              if (this.conversationId && this.currentUsername) {
+                await MessageManager.markConversationAsRead(this.conversationId, this.currentUsername);
+              }
+              // 再触发刷新
               const currentFlag = AppStorage.get<number>('messagePageRefresh') || 0;
               AppStorage.set<number>('messagePageRefresh', currentFlag + 1);
               router.back();
@@ -218,69 +313,12 @@ export struct ChatPage {
         ]
       })
       .borderRadius({ bottomLeft: 24, bottomRight: 24 })
-
-      // Messages area
-      Scroll(this.scroller) {
-        Column() {
-          if (this.messages.length === 0) {
-            Column() {
-              Text('暂无消息')
-                .fontSize(16)
-                .fontColor('#AAAAAA')
-                .margin({ top: 100 })
-            }
-            .width('100%')
-            .justifyContent(FlexAlign.Center)
-            .alignItems(HorizontalAlign.Center)
-          } else {
-            ForEach(this.messages, (message: IMessage) => {
-              this.MessageBubble(message)
-            }, (message: IMessage) => message.id)
-          }
-
-          // Extra space at bottom
-          Row()
-            .height(20)
-        }
-        .width('100%')
-      }
-      .layoutWeight(1)
-      .scrollBar(BarState.Auto)
-      .backgroundColor('#F7F8FA')
-      .align(Alignment.Top)
-
-      // Input area
-      Row() {
-        TextInput({ placeholder: '说点什么...', text: this.inputMessage })
-          .layoutWeight(1)
-          .height(40)
-          .backgroundColor('#F6F6F6')
-          .borderRadius(20)
-          .padding({ left: 16, right: 16 })
-          .onChange((value: string) => {
-            this.inputMessage = value;
-          })
-          .onSubmit(() => {
-            this.sendMessage();
-          })
-
-        Button('发送')
-          .fontSize(14)
-          .height(40)
-          .backgroundColor('#FF6B9D')
-          .fontColor(Color.White)
-          .margin({ left: 12 })
-          .onClick(() => {
-            this.sendMessage();
-          })
-      }
-      .width('100%')
-      .padding(12)
-      .backgroundColor(Color.White)
-      .shadow({ radius: 8, color: '#10000000', offsetY: -2 })
+      .position({ x: 0, y: 0 })
+      .expandSafeArea([SafeAreaType.KEYBOARD], [SafeAreaEdge.BOTTOM])
     }
     .width('100%')
     .height('100%')
     .backgroundColor('#F7F8FA')
   }
 }
+

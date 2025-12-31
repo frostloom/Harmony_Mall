@@ -15,6 +15,7 @@
 
 import vibrator from '@ohos.vibrator';
 import display from '@ohos.display';
+import { preferences } from '@kit.ArkData';
 
 @Component
 export default struct AIFloatingButton {
@@ -84,15 +85,59 @@ export default struct AIFloatingButton {
        if (d && d.width > 0 && d.height > 0) {
          this.screenWidth = this.getUIContext().px2vp(d.width);
          this.screenHeight = this.getUIContext().px2vp(d.height);
-         // Position at bottom right, fully visible
-         this.positionX = this.screenWidth - this.buttonSize - 20; 
+         // 默认停靠在右边缘，隐藏一半
+         this.positionX = this.screenWidth - this.buttonSize / 2; 
          this.positionY = this.screenHeight - 250;
        }
-       this.isDocked = false;
+       // 默认停靠在右侧
+       this.isDocked = true;
        this.isOnLeftSide = false;
+       this.idleOpacity = 0.5;
+       
+       // 从Preferences读取保存的位置
+       this.loadSavedPosition();
     } catch (err) {
        console.error('Get display failed', err);
        // Keep default values: positionX=300, positionY=600
+    }
+  }
+  
+  // 加载保存的位置
+  async loadSavedPosition() {
+    try {
+      const context = getContext(this);
+      const store = await preferences.getPreferences(context, 'ai_button_position');
+      const savedX = await store.get('positionX', -1) as number;
+      const savedY = await store.get('positionY', -1) as number;
+      const savedIsLeft = await store.get('isOnLeftSide', false) as boolean;
+      
+      if (savedX !== -1 && savedY !== -1) {
+        // 验证位置是否在有效范围内
+        let validY = savedY;
+        if (validY < 50) validY = 50;
+        if (validY > this.screenHeight - 150) validY = this.screenHeight - 150;
+        
+        this.positionX = savedX;
+        this.positionY = validY;
+        this.isOnLeftSide = savedIsLeft;
+        this.isDocked = true;
+      }
+    } catch (err) {
+      console.error('Load position failed', err);
+    }
+  }
+  
+  // 保存位置到Preferences
+  async savePosition(x: number, y: number, isLeft: boolean) {
+    try {
+      const context = getContext(this);
+      const store = await preferences.getPreferences(context, 'ai_button_position');
+      await store.put('positionX', x);
+      await store.put('positionY', y);
+      await store.put('isOnLeftSide', isLeft);
+      await store.flush();
+    } catch (err) {
+      console.error('Save position failed', err);
     }
   }
 
@@ -371,6 +416,8 @@ export default struct AIFloatingButton {
              onFinish: () => {
                  this.isDocked = true;
                  this.isOnLeftSide = isDockedLeft; // Update which side we're on
+                 // 保存位置到Preferences
+                 this.savePosition(targetX, targetY, isDockedLeft);
                  if (!this.isExpanded && !this.hasCoupon) {
                      animateTo({ duration: 500 }, () => {
                         this.idleOpacity = 0.5;

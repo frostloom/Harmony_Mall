@@ -638,28 +638,50 @@ export struct CartView {
                this.navigateToPayment();
             })
         } else {
-           Button('删除')
-            .backgroundColor('#E92F2F') // Red for delete
-            .fontColor(Color.White)
-            .width(80)
-            .height(36)
+           // 编辑模式 - 删除按钮
+           Text(`删除(${this.selectedCount})`)
             .fontSize(14)
+            .fontColor(this.selectedCount > 0 ? '#FF6B9D' : '#CCCCCC')
+            .padding({ left: 20, right: 20, top: 10, bottom: 10 })
+            .backgroundColor(this.selectedCount > 0 ? '#FFE7F1' : '#F5F5F5')
+            .borderRadius(20)
             .onClick(() => {
-               // Delete selected items
-               // 获取当前选中的商品ID列表（使用cartId）
-               const selectedCartIds: number[] = [];
-               for (let i = 0; i < this.cartList.length; i++) {
-                 if (this.cartList[i].isSelected) {
-                   selectedCartIds.push(this.cartList[i].cartId);
+               if (this.selectedCount === 0) {
+                 promptAction.showToast({ message: '请选择要删除的商品' });
+                 return;
+               }
+               // 显示确认对话框
+               AlertDialog.show({
+                 title: '确认删除',
+                 message: `确定要删除选中的 ${this.selectedCount} 件商品吗？`,
+                 autoCancel: true,
+                 alignment: DialogAlignment.Center,
+                 primaryButton: {
+                   value: '取消',
+                   fontColor: '#666666',
+                   action: () => {}
+                 },
+                 secondaryButton: {
+                   value: '删除',
+                   fontColor: '#FF6B9D',
+                   action: () => {
+                     // 获取当前选中的商品ID列表
+                     const selectedCartIds: number[] = [];
+                     for (let i = 0; i < this.cartList.length; i++) {
+                       if (this.cartList[i].isSelected) {
+                         selectedCartIds.push(this.cartList[i].cartId);
+                       }
+                     }
+                     // 逐个删除
+                     for (let i = 0; i < selectedCartIds.length; i++) {
+                       CartManager.removeFromCart(selectedCartIds[i]);
+                     }
+                     this.refreshTotal();
+                     this.checkAllSelected();
+                     promptAction.showToast({ message: `已删除 ${selectedCartIds.length} 件商品` });
+                   }
                  }
-               }
-               console.log(`CartPage: deleting ${selectedCartIds.length} items`);
-               // 逐个删除
-               for (let i = 0; i < selectedCartIds.length; i++) {
-                 CartManager.removeFromCart(selectedCartIds[i]);
-               }
-               this.refreshTotal();
-               this.checkAllSelected();
+               });
             })
         }
       }
@@ -675,19 +697,37 @@ export struct CartView {
 
   @Builder
   DeleteButton(item: ICartItemData) {
-    Button('删除')
-      .backgroundColor('#FF3B30')
+    Text('删除')
+      .fontSize(14)
       .fontColor(Color.White)
-      .width(80)
+      .width(70)
       .height('100%')
-      .type(ButtonType.Normal)
+      .backgroundColor('#FF6B9D')
+      .textAlign(TextAlign.Center)
       .onClick(() => {
-        // 使用 cartId 从最新的 cartList 中查找商品，避免闭包引用问题
         const cartId = item.cartId;
-        console.log(`CartPage.DeleteButton: deleting cartId=${cartId}`);
-        CartManager.removeFromCart(cartId);
-        this.refreshTotal();
-        this.checkAllSelected();
+        const itemName = item.name || '该商品';
+        AlertDialog.show({
+          title: '确认删除',
+          message: `确定要删除「${itemName}」吗？`,
+          autoCancel: true,
+          alignment: DialogAlignment.Center,
+          primaryButton: {
+            value: '取消',
+            fontColor: '#666666',
+            action: () => {}
+          },
+          secondaryButton: {
+            value: '删除',
+            fontColor: '#FF6B9D',
+            action: () => {
+              CartManager.removeFromCart(cartId);
+              this.refreshTotal();
+              this.checkAllSelected();
+              promptAction.showToast({ message: '已删除' });
+            }
+          }
+        });
       })
   }
 }
