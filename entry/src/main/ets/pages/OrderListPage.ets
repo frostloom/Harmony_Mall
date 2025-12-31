@@ -4,6 +4,7 @@ import { CommonConstants as Const } from '../common/constants/CommonConstants';
 import { IOrder, IOrderItem, OrderManager } from '../common/utils/OrderManager';
 import { CartManager } from '../common/utils/CartManager';
 import { IProductItem } from '../viewmodel/ProductItem';
+import { restoreCoupon } from '../common/utils/CouponManager';
 
 @Entry
 @Component
@@ -162,21 +163,72 @@ struct OrderListPage {
                   .fontSize(12)
                   .fontColor('#999999')
 
-                // 商品列表（简要）
-                Column({ space: 6 }) {
-                  ForEach(order.items, (item: IOrderItem, idx: number) => {
+                // 商品列表（带图片和详情）
+                Column({ space: 10 }) {
+                  ForEach(order.items, (item: IOrderItem) => {
                     Row() {
-                      Text(`${idx + 1}. ${item.name}`)
-                        .fontSize(14)
-                        .maxLines(1)
-                        .textOverflow({ overflow: TextOverflow.Ellipsis })
-                      Blank()
-                      Text(item.price || '')
-                        .fontSize(14)
-                        .fontColor('#FF6B9D')
+                      // 商品图片
+                      Image(this.resolveImage(item.image_url))
+                        .width(70)
+                        .height(70)
+                        .objectFit(ImageFit.Contain)
+                        .backgroundColor('#F6F6F6')
+                        .borderRadius(8)
+
+                      // 商品信息
+                      Column() {
+                        Text(item.name)
+                          .fontSize(14)
+                          .fontWeight(FontWeight.Medium)
+                          .fontColor('#333333')
+                          .maxLines(2)
+                          .textOverflow({ overflow: TextOverflow.Ellipsis })
+
+                        // 规格信息
+                        Row() {
+                          if (item.selectedColor && item.selectedColor !== '默认') {
+                            Text(item.selectedColor)
+                              .fontSize(11)
+                              .fontColor('#888888')
+                              .backgroundColor('#F5F5F5')
+                              .padding({ left: 6, right: 6, top: 2, bottom: 2 })
+                              .borderRadius(4)
+                              .margin({ right: 6 })
+                          }
+                          if (item.selectedCapacity && item.selectedCapacity !== '默认') {
+                            Text(item.selectedCapacity)
+                              .fontSize(11)
+                              .fontColor('#888888')
+                              .backgroundColor('#F5F5F5')
+                              .padding({ left: 6, right: 6, top: 2, bottom: 2 })
+                              .borderRadius(4)
+                          }
+                        }
+                        .margin({ top: 4 })
+
+                        // 价格和数量
+                        Row() {
+                          Text(item.price || '')
+                            .fontSize(14)
+                            .fontWeight(FontWeight.Medium)
+                            .fontColor('#FF6B9D')
+                          Blank()
+                          Text(`x${item.quantity}`)
+                            .fontSize(13)
+                            .fontColor('#888888')
+                        }
+                        .width('100%')
+                        .margin({ top: 6 })
+                      }
+                      .layoutWeight(1)
+                      .alignItems(HorizontalAlign.Start)
+                      .margin({ left: 12 })
                     }
+                    .width('100%')
+                    .alignItems(VerticalAlign.Top)
                   })
                 }
+                .margin({ top: 8, bottom: 8 })
 
                 Row() {
                   if (order.couponUsed && order.couponAmount > 0) {
@@ -185,27 +237,43 @@ struct OrderListPage {
                       .fontColor('#4AA3FF')
                       .padding({ right: 10 })
                   }
+                  if (order.isCancelled) {
+                    Text('已取消')
+                      .fontSize(12)
+                      .fontColor('#999999')
+                      .padding({ right: 10 })
+                  }
                   Blank()
                   Text(`实付：¥${order.finalTotal.toFixed(2)}`)
                     .fontSize(16)
                     .fontWeight(FontWeight.Bold)
-                    .fontColor('#FF6B9D')
+                    .fontColor(order.isCancelled ? '#999999' : '#FF6B9D')
+                    .decoration(order.isCancelled ? { type: TextDecorationType.LineThrough } : undefined)
                 }
 
-                // 操作按钮：申请退货、查看物流、再买一单
-                Row({ space: 10 }) {
-                  Button('申请退货')
-                    .fontSize(13)
-                    .height(34)
-                    .padding({ left: 12, right: 12 })
-                    .backgroundColor('#FFEFF5')
-                    .fontColor('#FF6B9D')
-                    .borderRadius(16)
-                    .onClick(() => {
-                      promptAction.showToast({ message: '已收到申请，客服将尽快联系你' });
-                    })
+                // 操作按钮：取消订单、查看物流、再买一单
+                if (!order.isCancelled) {
+                  Row({ space: 10 }) {
+                    Button('取消订单')
+                      .fontSize(13)
+                      .height(34)
+                      .padding({ left: 12, right: 12 })
+                      .backgroundColor('#FFEFF5')
+                      .fontColor('#FF6B9D')
+                      .borderRadius(16)
+                      .onClick(async () => {
+                        // 取消订单
+                        OrderManager.cancelOrder(order.orderId);
+                        // 如果使用了优惠券，退回优惠券
+                        if (order.couponUsed && order.usedCouponId) {
+                          await restoreCoupon(order.usedCouponId);
+                          promptAction.showToast({ message: '订单已取消，优惠券已退回' });
+                        } else {
+                          promptAction.showToast({ message: '订单已取消' });
+                        }
+                      })
 
-                  Button('查看物流')
+                    Button('查看物流')
                     .fontSize(13)
                     .height(34)
                     .padding({ left: 12, right: 12 })
@@ -226,9 +294,10 @@ struct OrderListPage {
                     .onClick(() => {
                       this.handleRebuy(order);
                     })
+                  }
+                  .width(Const.FULL_WIDTH)
+                  .justifyContent(FlexAlign.End)
                 }
-                .width(Const.FULL_WIDTH)
-                .justifyContent(FlexAlign.End)
               }
               .width(Const.FULL_WIDTH)
               .padding({ left: 16, right: 16, top: 14, bottom: 14 })
@@ -237,7 +306,7 @@ struct OrderListPage {
               .shadow({ color: 'rgba(0,0,0,0.05)', radius: 10, offsetY: 6 })
               .margin({ bottom: 14, left: 16, right: 16 })
             }
-          }, (order: IOrder) => order.orderId.toString())
+          }, (order: IOrder) => `${order.orderId}_${order.isCancelled}`)
         }
         .width(Const.FULL_WIDTH)
         .layoutWeight(1)

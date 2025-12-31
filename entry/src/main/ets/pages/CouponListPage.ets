@@ -203,10 +203,9 @@ struct CouponListPage {
                 .height(30)
                 .padding({ left: 12, right: 12 })
                 .onClick(() => {
-                  // 返回首页（带滑动动画）
-                  router.back({
-                    url: 'pages/MainPage'
-                  });
+                  // 设置切换到首页 Tab
+                  AppStorage.setOrCreate<number>('switchToTab', 0);
+                  router.back();
                   promptAction.showToast({ message: '去购物使用优惠券吧！' });
                 })
                 .shadow({ radius: 4, color: 'rgba(255, 107, 157, 0.4)', offsetY: 2 })
@@ -342,7 +341,7 @@ struct CouponListPage {
             ListItem() {
               this.StackedCouponCard(group, index)
             }
-          })
+          }, (group: GroupedCoupon) => `${group.coupon.id}_${group.count}_${group.unusedCount}`)
           
           // Bottom padding
           ListItem() {

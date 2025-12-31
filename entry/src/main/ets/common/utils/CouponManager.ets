@@ -188,3 +188,48 @@ export async function useCoupon(couponId: number): Promise<boolean> {
     return false;
   }
 }
+
+/**
+ * Restore a used coupon (mark as unused)
+ */
+export async function restoreCoupon(couponId: number): Promise<boolean> {
+  if (!couponStore) return false;
+
+  try {
+    const valueBucket: relationalStore.ValuesBucket = {
+      isUsed: 0
+    };
+    const predicates = new relationalStore.RdbPredicates(TABLE_NAME);
+    predicates.equalTo('id', couponId);
+
+    const affectedRows = await couponStore.update(valueBucket, predicates);
+    console.info('CouponManager: Restored coupon', couponId, 'affected rows:', affectedRows);
+    return affectedRows > 0;
+  } catch (err) {
+    console.error('CouponManager: Failed to restore coupon', err);
+    return false;
+  }
+}
+
+/**
+ * Find best available coupon for given amount
+ */
+export async function findBestCoupon(totalAmount: number): Promise<ICoupon | null> {
+  const coupons = await getAllCoupons();
+  const now = new Date();
+  let bestCoupon: ICoupon | null = null;
+  
+  for (const coupon of coupons) {
+    if (coupon.isUsed) continue;
+    if (coupon.expiryDate) {
+      const expiry = new Date(coupon.expiryDate);
+      if (expiry < now) continue;
+    }
+    if (totalAmount >= coupon.minSpend) {
+      if (!bestCoupon || coupon.amount > bestCoupon.amount) {
+        bestCoupon = coupon;
+      }
+    }
+  }
+  return bestCoupon;
+}

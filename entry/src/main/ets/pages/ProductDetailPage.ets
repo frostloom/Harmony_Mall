@@ -1348,32 +1348,9 @@ struct ProductDetailPage {
                  const color = (this.product.colors && this.product.colors.length > 0) ? this.product.colors[this.selectedColorIndex] : '默认';
                  const capacity = (this.product.capacities && this.product.capacities.length > 0) ? this.product.capacities[this.selectedCapacityIndex] : '默认';
                  
-                 // Handle Discounted Price for Cart
-                 let finalProduct = this.product;
-                 if (this.isCouponClaimed) {
-                     // Create a shallow copy with updated price
-                     const originalPrice = parseInt(this.product.price.replace(/[^0-9]/g, ''));
-                     const newPrice = '¥' + (originalPrice - 200).toString();
-
-                     // Manually copy properties to avoid ArkTS spread error
-                     finalProduct = new ProductItem({
-                        id: this.product.id,
-                        name: this.product.name,
-                        price: newPrice,
-                        image_url: this.product.image_url,
-                        categoryId: this.product.categoryId, // Added categoryId
-                        colors: this.product.colors,
-                        capacities: this.product.capacities,
-                        description: this.product.description,
-                        discount: this.product.discount,
-                        promotion: this.product.promotion,
-                        bonus_points: this.product.bonus_points,
-                        originalPrice: this.product.price // Store original price before discount
-                     });
-                 }
-                 
-                 CartManager.addToCart(finalProduct, this.buyQuantity, color, capacity);
-                 promptAction.showToast({ message: this.isCouponClaimed ? '已加入购物车 (优惠价)' : '已加入购物车' });
+                 // 加入购物车时使用原价，优惠券折扣在结算时计算
+                 CartManager.addToCart(this.product, this.buyQuantity, color, capacity);
+                 promptAction.showToast({ message: '已加入购物车' });
               }
            })
            

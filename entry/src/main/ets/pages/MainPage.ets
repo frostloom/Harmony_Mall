@@ -13,8 +13,18 @@ import { UserManager } from '../common/utils/UserManager';
 struct MainPage {
   @State currentIndex: number = 0;
   @State unreadMessageCount: number = 0;
+  @StorageLink('switchToTab') @Watch('onSwitchTabChange') switchToTab: number = -1;
   private tabsController: TabsController = new TabsController();
   private updateTimer: number = -1;
+
+  // 监听 Tab 切换请求
+  onSwitchTabChange(): void {
+    if (this.switchToTab >= 0 && this.switchToTab <= 3) {
+      this.currentIndex = this.switchToTab;
+      this.tabsController.changeIndex(this.switchToTab);
+      this.switchToTab = -1; // 重置
+    }
+  }
 
   async aboutToAppear(): Promise<void> {
     // 检查是否有传入的 tabIndex 参数
@@ -27,6 +37,7 @@ struct MainPage {
     // Initialize global refresh flags
     AppStorage.setOrCreate('messagePageRefresh', 0);
     AppStorage.setOrCreate('profilePageRefresh', 0);
+    AppStorage.setOrCreate('switchToTab', -1);
     
     await this.updateUnreadCount();
     
@@ -39,6 +50,14 @@ struct MainPage {
   // 页面显示时（包括从其他页面返回），刷新当前Tab数据
   onPageShow(): void {
     console.log('MainPage: onPageShow, currentIndex =', this.currentIndex);
+    
+    // 检查是否需要切换到指定Tab（从其他页面返回时）
+    if (this.switchToTab >= 0 && this.switchToTab <= 3) {
+      this.currentIndex = this.switchToTab;
+      this.tabsController.changeIndex(this.switchToTab);
+      this.switchToTab = -1; // 重置
+    }
+    
     // 如果当前在"我的"Tab，触发刷新
     if (this.currentIndex === 3) {
       const currentFlag = AppStorage.get<number>('profilePageRefresh') || 0;

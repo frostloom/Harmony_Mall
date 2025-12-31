@@ -521,8 +521,8 @@ export struct CartView {
                  // 从商品详情页进入，返回上一页
                  router.back();
                } else {
-                 // 从导航栏Tab进入，跳转到首页Tab
-                 router.replaceUrl({ url: 'pages/MainPage', params: { tabIndex: 0 } });
+                 // 从导航栏Tab进入，平滑切换到首页Tab
+                 AppStorage.set<number>('switchToTab', 0);
                }
              })
         }

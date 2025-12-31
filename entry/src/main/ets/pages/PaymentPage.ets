@@ -3,6 +3,7 @@ import promptAction from '@ohos.promptAction';
 import { CommonConstants as Const } from '../common/constants/CommonConstants';
 import { CartManager } from '../common/utils/CartManager';
 import { IOrderItem, IPaymentPageParams, OrderManager, PaymentChannel } from '../common/utils/OrderManager';
+import { findBestCoupon, useCoupon, ICoupon } from '../common/utils/CouponManager';
 
 @Entry
 @Component
@@ -13,6 +14,7 @@ struct PaymentPage {
   @State useCoupon: boolean = false;
   @State paymentMethod: PaymentChannel = 'wechat';
   @State fromCart: boolean = false;
+  @State selectedCoupon: ICoupon | null = null; // 选中的优惠券
   @State cartIds: number[] = [];
   @StorageLink('topRectHeight') topRectHeight: number = 0;
 
@@ -20,21 +22,27 @@ struct PaymentPage {
     return this.getUIContext().px2vp(this.topRectHeight || 0);
   }
 
-  aboutToAppear() {
+  async aboutToAppear() {
     const params = router.getParams() as IPaymentPageParams;
     if (params) {
       this.items = params.items || [];
       this.baseTotal = Number(params.baseTotal) || 0;
 
-      const applied = Number(params.appliedDiscount || 0);
-      const suggested = Number(params.suggestedCouponAmount || 0);
-      this.couponAmount = applied > 0 ? applied : suggested;
-      this.useCoupon = applied > 0;
-
       const method: PaymentChannel = params.paymentMethod === 'alipay' ? 'alipay' : 'wechat';
       this.paymentMethod = method;
       this.fromCart = params.fromCart === true;
       this.cartIds = params.cartIds || [];
+
+      // 查找最佳可用优惠券
+      const bestCoupon = await findBestCoupon(this.baseTotal);
+      if (bestCoupon) {
+        this.selectedCoupon = bestCoupon;
+        this.couponAmount = bestCoupon.amount;
+        this.useCoupon = true; // 默认使用优惠券
+      } else {
+        this.couponAmount = 0;
+        this.useCoupon = false;
+      }
     }
   }
 
@@ -48,10 +56,17 @@ struct PaymentPage {
     return finalVal > 0 ? finalVal : 0;
   }
 
-  private handlePayDone() {
+  private async handlePayDone() {
     if (this.items.length === 0) {
       promptAction.showToast({ message: '没有需要支付的商品' });
       return;
+    }
+
+    // 如果使用了优惠券，标记优惠券为已使用
+    let usedCouponId: number | undefined = undefined;
+    if (this.useCoupon && this.selectedCoupon) {
+      await useCoupon(this.selectedCoupon.id);
+      usedCouponId = this.selectedCoupon.id;
     }
 
     OrderManager.createOrder({
@@ -59,6 +74,7 @@ struct PaymentPage {
       baseTotal: this.baseTotal,
       couponUsed: this.useCoupon && this.couponAmount > 0,
       couponAmount: this.couponAmount,
+      usedCouponId: usedCouponId,
       paymentMethod: this.paymentMethod
     });
 

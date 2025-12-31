@@ -57,16 +57,6 @@ export struct ChatPage {
     await MessageManager.markConversationAsRead(this.conversationId, this.currentUsername);
   }
 
-  // 离开页面时再次确保消息已读，并触发消息列表刷新
-  async aboutToDisappear(): Promise<void> {
-    if (this.conversationId && this.currentUsername) {
-      await MessageManager.markConversationAsRead(this.conversationId, this.currentUsername);
-      // 触发 MessagePage 刷新
-      const currentFlag = AppStorage.get<number>('messagePageRefresh') || 0;
-      AppStorage.set<number>('messagePageRefresh', currentFlag + 1);
-    }
-  }
-
   async loadMessages(): Promise<void> {
     this.messages = await MessageManager.getConversationMessages(this.conversationId);
     

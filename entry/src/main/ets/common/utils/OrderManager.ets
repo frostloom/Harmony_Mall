@@ -16,9 +16,11 @@ export interface IOrder {
   baseTotal: number;
   couponUsed: boolean;
   couponAmount: number;
+  usedCouponId?: number; // 使用的优惠券ID，取消订单时退回
   finalTotal: number;
   paymentMethod: PaymentChannel;
   createdAt: string;
+  isCancelled?: boolean; // 是否已取消
 }
 
 export interface IPaymentPageParams {
@@ -36,6 +38,7 @@ export interface ICreateOrderParams {
   baseTotal: number;
   couponUsed: boolean;
   couponAmount: number;
+  usedCouponId?: number;
   paymentMethod: PaymentChannel;
 }
 
@@ -64,12 +67,24 @@ export class OrderManager {
       baseTotal: params.baseTotal || 0,
       couponUsed: params.couponUsed,
       couponAmount: params.couponUsed ? params.couponAmount : 0,
+      usedCouponId: params.usedCouponId,
       finalTotal,
       paymentMethod: params.paymentMethod,
-      createdAt: new Date().toISOString()
+      createdAt: new Date().toISOString(),
+      isCancelled: false
     };
     OrderManager.addOrder(order);
     return order;
+  }
+
+  // 取消订单
+  static cancelOrder(orderId: number): boolean {
+    const orders = OrderManager.getOrders();
+    const idx = orders.findIndex(o => o.orderId === orderId);
+    if (idx === -1) return false;
+    orders[idx].isCancelled = true;
+    AppStorage.SetOrCreate(OrderManager.STORAGE_KEY, [...orders]);
+    return true;
   }
 }
 
