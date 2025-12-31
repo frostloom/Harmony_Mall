@@ -38,22 +38,44 @@ struct OrderListPage {
     return method === 'alipay' ? '支付宝' : '微信支付';
   }
 
-  private resolveImage(img?: Resource | string): Resource {
-    if (!img) {
-      return $r('app.media.ic_holder_50e');
+  // 根据产品 ID 获取图片资源
+  private getProductImage(productId: string | undefined): Resource {
+    const imageMap: Record<string, Resource> = {
+      'product_001': $r('app.media.ic_holder_50e'),
+      'product_002': $r('app.media.ic_holder_xs2'),
+      'product_003': $r('app.media.ic_holder_computer'),
+      'product_004': $r('app.media.ic_holder_mouse'),
+      'product_005': $r('app.media.ic_holder_pad'),
+      'product_006': $r('app.media.ic_holder_mate50'),
+      'product_007': $r('app.media.ic_holder_60pro'),
+      'product_008': $r('app.media.ic_holder_50e'),
+      'product_009': $r('app.media.ic_holder_xs2'),
+      'product_010': $r('app.media.ic_holder_computer'),
+      'product_011': $r('app.media.ic_holder_mouse'),
+      'product_012': $r('app.media.ic_holder_pad'),
+      'product_013': $r('app.media.ic_holder_mate50'),
+      'product_014': $r('app.media.ic_holder_60pro'),
+      'product_015': $r('app.media.ic_holder_70plus'),
+      'product_016': $r('app.media.ic_holder_mate80'),
+      'product_017': $r('app.media.ic_holder_xiaoxin'),
+      'product_018': $r('app.media.ic_holder_huipu'),
+    };
+    if (productId && imageMap[productId]) {
+      return imageMap[productId];
     }
-    if (typeof img === 'string') {
-      try {
-        const parsed: Resource = JSON.parse(img) as Resource;
-        return parsed;
-      } catch (e) {
-        return $r('app.media.ic_holder_50e');
-      }
-    }
-    return img;
+    return $r('app.media.ic_holder_50e');
   }
 
-  private handleRebuy(order: IOrder) {
+  private resolveImage(item: IOrderItem): Resource {
+    // 优先使用产品 ID 映射
+    if (item.id) {
+      return this.getProductImage(item.id);
+    }
+    // 兜底逻辑
+    return $r('app.media.ic_holder_50e');
+  }
+
+  private async handleRebuy(order: IOrder) {
     if (!order || !order.items || order.items.length === 0) {
       promptAction.showToast({ message: '暂无可重购的商品' });
       return;
@@ -65,7 +87,7 @@ struct OrderListPage {
         id: item.id,
         name: item.name,
         price: item.price,
-        image_url: this.resolveImage(item.image_url),
+        image_url: this.resolveImage(item),
         discount: '',
         promotion: '',
         bonus_points: '',
@@ -77,7 +99,7 @@ struct OrderListPage {
       const color = item.selectedColor || '默认';
       const capacity = item.selectedCapacity || '默认';
       const qty = item.quantity > 0 ? item.quantity : 1;
-      CartManager.addToCart(product, qty, color, capacity);
+      await CartManager.addToCart(product, qty, color, capacity);
     }
 
     promptAction.showToast({ message: '已加入购物车' });
@@ -168,7 +190,7 @@ struct OrderListPage {
                   ForEach(order.items, (item: IOrderItem) => {
                     Row() {
                       // 商品图片
-                      Image(this.resolveImage(item.image_url))
+                      Image(this.resolveImage(item))
                         .width(70)
                         .height(70)
                         .objectFit(ImageFit.Contain)
@@ -212,10 +234,10 @@ struct OrderListPage {
                             .fontSize(14)
                             .fontWeight(FontWeight.Medium)
                             .fontColor('#FF6B9D')
-                          Blank()
                           Text(`x${item.quantity}`)
                             .fontSize(13)
                             .fontColor('#888888')
+                            .margin({ left: 10 })
                         }
                         .width('100%')
                         .margin({ top: 6 })
@@ -263,7 +285,7 @@ struct OrderListPage {
                       .borderRadius(16)
                       .onClick(async () => {
                         // 取消订单
-                        OrderManager.cancelOrder(order.orderId);
+                        await OrderManager.cancelOrder(order.orderId);
                         // 如果使用了优惠券，退回优惠券
                         if (order.couponUsed && order.usedCouponId) {
                           await restoreCoupon(order.usedCouponId);
@@ -297,6 +319,7 @@ struct OrderListPage {
                   }
                   .width(Const.FULL_WIDTH)
                   .justifyContent(FlexAlign.End)
+                  .padding({ right: 12 })
                 }
               }
               .width(Const.FULL_WIDTH)

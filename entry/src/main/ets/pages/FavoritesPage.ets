@@ -162,6 +162,7 @@ struct FavoritesPage {
                 }
                 .width(Const.FULL_WIDTH)
                 .justifyContent(FlexAlign.End)
+                .padding({ right: 12 })
                 .margin({ top: 12 })
               }
               .width(Const.FULL_WIDTH)

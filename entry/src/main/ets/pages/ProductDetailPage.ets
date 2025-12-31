@@ -1342,14 +1342,14 @@ struct ProductDetailPage {
            .layoutWeight(1)
            .height(40)
            .margin({ left: 8, right: 4 })
-           .onClick(() => {
+           .onClick(async () => {
               if (this.product) {
                  // Ensure specs selected
                  const color = (this.product.colors && this.product.colors.length > 0) ? this.product.colors[this.selectedColorIndex] : '默认';
                  const capacity = (this.product.capacities && this.product.capacities.length > 0) ? this.product.capacities[this.selectedCapacityIndex] : '默认';
                  
                  // 加入购物车时使用原价，优惠券折扣在结算时计算
-                 CartManager.addToCart(this.product, this.buyQuantity, color, capacity);
+                 await CartManager.addToCart(this.product, this.buyQuantity, color, capacity);
                  promptAction.showToast({ message: '已加入购物车' });
               }
            })
@@ -1407,12 +1407,18 @@ struct ProductDetailPage {
                suggestedCoupon = 200;
              }
 
+             // 将 Resource 转换为字符串存储（用于 JSON 序列化）
+             let imageUrlStr = '';
+             if (this.product.image_url) {
+               imageUrlStr = this.product.id || JSON.stringify(this.product.image_url);
+             }
+
              const item: IOrderItem = {
                id: this.product.id,
                name: this.product.name,
                price: this.product.price, // 传递原价，让支付页面计算折扣
                quantity: this.buyQuantity,
-               image_url: this.product.image_url,
+               image_url: imageUrlStr,
                selectedColor: color,
                selectedCapacity: capacity
              };

@@ -21,6 +21,7 @@ import { BusinessError } from '@kit.BasicServicesKit';
  */
 export interface ICoupon {
   id: number;
+  username: string; // 用户名，绑定账号
   name: string;
   amount: number;
   minSpend: number;
@@ -45,6 +46,7 @@ export interface ICouponInput {
 const DB_NAME = 'CouponStore';
 const TABLE_NAME = 'coupons';
 let couponStore: relationalStore.RdbStore | null = null;
+let currentCouponUsername: string = '';
 
 /**
  * Initialize the coupon database
@@ -60,9 +62,11 @@ export async function initializeCouponManager(context: Context): Promise<void> {
   try {
     couponStore = await relationalStore.getRdbStore(context, config);
     
+    // 新表结构包含 username 字段
     const createTableSql = `
       CREATE TABLE IF NOT EXISTS ${TABLE_NAME} (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
+        username TEXT NOT NULL DEFAULT '',
         name TEXT NOT NULL,
         amount INTEGER NOT NULL,
         minSpend INTEGER DEFAULT 0,
@@ -73,6 +77,15 @@ export async function initializeCouponManager(context: Context): Promise<void> {
       )
     `;
     await couponStore.executeSql(createTableSql);
+    
+    // 检查是否需要迁移旧数据（添加 username 列）
+    try {
+      await couponStore.executeSql(`ALTER TABLE ${TABLE_NAME} ADD COLUMN username TEXT NOT NULL DEFAULT ''`);
+      console.info('CouponManager: Added username column to existing table');
+    } catch (e) {
+      // 列已存在，忽略错误
+    }
+    
     console.info('CouponManager: Database initialized');
   } catch (err) {
     const error = err as BusinessError;
@@ -81,16 +94,37 @@ export async function initializeCouponManager(context: Context): Promise<void> {
 }
 
 /**
- * Add a new coupon
+ * Set current user for coupon operations
+ */
+export function setCurrentCouponUser(username: string): void {
+  currentCouponUsername = username;
+  console.info('CouponManager: Set current user to', username);
+}
+
+/**
+ * Get current coupon username
+ */
+export function getCurrentCouponUser(): string {
+  return currentCouponUsername;
+}
+
+/**
+ * Add a new coupon for current user
  */
 export async function addCoupon(coupon: ICouponInput): Promise<boolean> {
   if (!couponStore) {
     console.error('CouponManager: Database not initialized');
     return false;
   }
+  
+  if (!currentCouponUsername) {
+    console.error('CouponManager: No user set');
+    return false;
+  }
 
   try {
     const valueBucket: relationalStore.ValuesBucket = {
+      username: currentCouponUsername,
       name: coupon.name,
       amount: coupon.amount,
       minSpend: coupon.minSpend,
@@ -101,7 +135,7 @@ export async function addCoupon(coupon: ICouponInput): Promise<boolean> {
     };
 
     const rowId = await couponStore.insert(TABLE_NAME, valueBucket);
-    console.info('CouponManager: Added coupon with id', rowId);
+    console.info('CouponManager: Added coupon with id', rowId, 'for user', currentCouponUsername);
     return rowId > 0;
   } catch (err) {
     const error = err as BusinessError;
@@ -111,16 +145,22 @@ export async function addCoupon(coupon: ICouponInput): Promise<boolean> {
 }
 
 /**
- * Get all coupons
+ * Get all coupons for current user
  */
 export async function getAllCoupons(): Promise<ICoupon[]> {
   if (!couponStore) {
     console.error('CouponManager: Database not initialized');
     return [];
   }
+  
+  if (!currentCouponUsername) {
+    console.error('CouponManager: No user set');
+    return [];
+  }
 
   try {
     const predicates = new relationalStore.RdbPredicates(TABLE_NAME);
+    predicates.equalTo('username', currentCouponUsername);
     predicates.orderByDesc('claimedAt');
     
     const resultSet = await couponStore.query(predicates);
@@ -129,6 +169,7 @@ export async function getAllCoupons(): Promise<ICoupon[]> {
     while (resultSet.goToNextRow()) {
       const coupon: ICoupon = {
         id: resultSet.getLong(resultSet.getColumnIndex('id')),
+        username: resultSet.getString(resultSet.getColumnIndex('username')),
         name: resultSet.getString(resultSet.getColumnIndex('name')),
         amount: resultSet.getLong(resultSet.getColumnIndex('amount')),
         minSpend: resultSet.getLong(resultSet.getColumnIndex('minSpend')),
@@ -149,13 +190,14 @@ export async function getAllCoupons(): Promise<ICoupon[]> {
 }
 
 /**
- * Get count of unused coupons
+ * Get count of unused coupons for current user
  */
 export async function getUnusedCouponCount(): Promise<number> {
-  if (!couponStore) return 0;
+  if (!couponStore || !currentCouponUsername) return 0;
 
   try {
     const predicates = new relationalStore.RdbPredicates(TABLE_NAME);
+    predicates.equalTo('username', currentCouponUsername);
     predicates.equalTo('isUsed', 0);
     
     const resultSet = await couponStore.query(predicates);
@@ -169,10 +211,10 @@ export async function getUnusedCouponCount(): Promise<number> {
 }
 
 /**
- * Mark a coupon as used
+ * Mark a coupon as used (for current user)
  */
 export async function useCoupon(couponId: number): Promise<boolean> {
-  if (!couponStore) return false;
+  if (!couponStore || !currentCouponUsername) return false;
 
   try {
     const valueBucket: relationalStore.ValuesBucket = {
@@ -180,6 +222,7 @@ export async function useCoupon(couponId: number): Promise<boolean> {
     };
     const predicates = new relationalStore.RdbPredicates(TABLE_NAME);
     predicates.equalTo('id', couponId);
+    predicates.equalTo('username', currentCouponUsername);
 
     const affectedRows = await couponStore.update(valueBucket, predicates);
     return affectedRows > 0;
@@ -190,10 +233,10 @@ export async function useCoupon(couponId: number): Promise<boolean> {
 }
 
 /**
- * Restore a used coupon (mark as unused)
+ * Restore a used coupon (mark as unused) for current user
  */
 export async function restoreCoupon(couponId: number): Promise<boolean> {
-  if (!couponStore) return false;
+  if (!couponStore || !currentCouponUsername) return false;
 
   try {
     const valueBucket: relationalStore.ValuesBucket = {
@@ -201,9 +244,10 @@ export async function restoreCoupon(couponId: number): Promise<boolean> {
     };
     const predicates = new relationalStore.RdbPredicates(TABLE_NAME);
     predicates.equalTo('id', couponId);
+    predicates.equalTo('username', currentCouponUsername);
 
     const affectedRows = await couponStore.update(valueBucket, predicates);
-    console.info('CouponManager: Restored coupon', couponId, 'affected rows:', affectedRows);
+    console.info('CouponManager: Restored coupon', couponId, 'for user', currentCouponUsername, 'affected rows:', affectedRows);
     return affectedRows > 0;
   } catch (err) {
     console.error('CouponManager: Failed to restore coupon', err);
@@ -212,7 +256,7 @@ export async function restoreCoupon(couponId: number): Promise<boolean> {
 }
 
 /**
- * Find best available coupon for given amount
+ * Find best available coupon for given amount (for current user)
  */
 export async function findBestCoupon(totalAmount: number): Promise<ICoupon | null> {
   const coupons = await getAllCoupons();

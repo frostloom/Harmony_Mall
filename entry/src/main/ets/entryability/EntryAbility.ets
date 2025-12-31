@@ -21,9 +21,42 @@ import { UserManager } from '../common/utils/UserManager';
 import { CommentManager } from '../common/utils/CommentManager';
 import { FavoritesManager } from '../common/utils/FavoritesManager';
 import { FootprintManager } from '../common/utils/FootprintManager';
-import { initializeCouponManager } from '../common/utils/CouponManager';
+import { initializeCouponManager, setCurrentCouponUser } from '../common/utils/CouponManager';
 import { MessageManager } from '../common/utils/MessageManager';
 import { FollowManager } from '../common/utils/FollowManager';
+import { CartManager } from '../common/utils/CartManager';
+import { OrderManager } from '../common/utils/OrderManager';
+
+/**
+ * 加载用户相关数据（登录成功后调用）
+ */
+export async function loadUserData(username: string): Promise<void> {
+  Logger.info('EntryAbility', `Loading user data for: ${username}`);
+  
+  // 设置当前用户名到 AppStorage 供其他组件使用
+  AppStorage.setOrCreate('currentUsername', username);
+  
+  // 加载购物车数据
+  await CartManager.loadUserCart(username);
+  
+  // 加载订单数据
+  await OrderManager.loadUserOrders(username);
+  
+  // 设置优惠券当前用户
+  setCurrentCouponUser(username);
+  
+  Logger.info('EntryAbility', 'User data loaded successfully');
+}
+
+/**
+ * 清除用户数据（登出时调用）
+ */
+export function clearUserData(): void {
+  AppStorage.setOrCreate('currentUsername', '');
+  AppStorage.setOrCreate('shopping_cart_list', []);
+  AppStorage.setOrCreate('orders_list', []);
+  setCurrentCouponUser('');
+}
 
 /**
  * Lift cycle management of Ability.
@@ -41,10 +74,22 @@ export default class EntryAbility extends UIAbility {
     await initializeCouponManager(this.context);
     await MessageManager.init(this.context);
     await FollowManager.init(this.context);
+    
+    // 初始化购物车和订单 Manager
+    await CartManager.init(this.context);
+    await OrderManager.init(this.context);
 
     // Check if user is logged in
     const isLoggedIn = await UserManager.isLoggedIn();
-    const initialPage = isLoggedIn ? 'pages/MainPage' : 'pages/LoginPage';
+    let initialPage = isLoggedIn ? 'pages/MainPage' : 'pages/LoginPage';
+    
+    // 如果已登录，加载用户数据
+    if (isLoggedIn) {
+      const currentUser = await UserManager.getCurrentUser();
+      if (currentUser && currentUser.username) {
+        await loadUserData(currentUser.username);
+      }
+    }
 
     // Main window is created, set main page for this ability
     windowStage.loadContent(initialPage, (err, data) => {

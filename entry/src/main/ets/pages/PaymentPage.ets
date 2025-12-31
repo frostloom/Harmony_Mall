@@ -69,7 +69,7 @@ struct PaymentPage {
       usedCouponId = this.selectedCoupon.id;
     }
 
-    OrderManager.createOrder({
+    await OrderManager.createOrder({
       items: this.items,
       baseTotal: this.baseTotal,
       couponUsed: this.useCoupon && this.couponAmount > 0,
@@ -80,7 +80,7 @@ struct PaymentPage {
 
     // 如果来自购物车，支付成功后移除已选中商品
     if (this.fromCart && this.cartIds.length > 0) {
-      this.cartIds.forEach(id => CartManager.removeFromCart(id));
+      await CartManager.removeSelectedItems(this.cartIds);
     }
 
     promptAction.showToast({ message: '支付完成，已生成订单' });

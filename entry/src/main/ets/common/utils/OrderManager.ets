@@ -1,9 +1,11 @@
+import { preferences } from '@kit.ArkData';
+
 export interface IOrderItem {
   id?: string;
   name: string;
   price: string;
   quantity: number;
-  image_url?: Resource | string;
+  image_url?: string; // 改为 string 以支持 JSON 序列化
   selectedColor?: string;
   selectedCapacity?: string;
 }
@@ -42,21 +44,79 @@ export interface ICreateOrderParams {
   paymentMethod: PaymentChannel;
 }
 
+// 模块级变量
+let orderPreferences: preferences.Preferences | null = null;
+let currentOrderUsername: string = '';
+let cachedOrderList: IOrder[] = [];
+
 export class OrderManager {
-  private static readonly STORAGE_KEY = 'orders_list';
+  private static readonly PREFERENCE_NAME = 'order_preferences';
+
+  /**
+   * Initialize order manager with context
+   */
+  static async init(context: Context): Promise<void> {
+    try {
+      orderPreferences = await preferences.getPreferences(context, OrderManager.PREFERENCE_NAME);
+      console.info('OrderManager: Preferences initialized');
+    } catch (err) {
+      console.error('OrderManager: Failed to init preferences', err);
+    }
+  }
+
+  /**
+   * Load orders for specific user
+   */
+  static async loadUserOrders(username: string): Promise<void> {
+    if (!orderPreferences || !username) {
+      cachedOrderList = [];
+      return;
+    }
+    
+    currentOrderUsername = username;
+    const key = `orders_${username}`;
+    
+    try {
+      const ordersJson = await orderPreferences.get(key, '[]') as string;
+      cachedOrderList = JSON.parse(ordersJson);
+      // 同步到 AppStorage 供 UI 响应式更新
+      AppStorage.setOrCreate('orders_list', cachedOrderList);
+      console.info(`OrderManager: Loaded ${cachedOrderList.length} orders for user ${username}`);
+    } catch (err) {
+      console.error('OrderManager: Failed to load orders', err);
+      cachedOrderList = [];
+    }
+  }
+
+  /**
+   * Save orders to persistent storage
+   */
+  private static async saveOrders(): Promise<void> {
+    if (!orderPreferences || !currentOrderUsername) return;
+    
+    const key = `orders_${currentOrderUsername}`;
+    try {
+      await orderPreferences.put(key, JSON.stringify(cachedOrderList));
+      await orderPreferences.flush();
+      // 同步到 AppStorage 供 UI 响应式更新
+      AppStorage.setOrCreate('orders_list', [...cachedOrderList]);
+    } catch (err) {
+      console.error('OrderManager: Failed to save orders', err);
+    }
+  }
 
   static getOrders(): IOrder[] {
-    return AppStorage.Get<IOrder[]>(OrderManager.STORAGE_KEY) || [];
+    return cachedOrderList;
   }
 
-  static addOrder(order: IOrder): void {
-    const current = OrderManager.getOrders();
+  static async addOrder(order: IOrder): Promise<void> {
     // prepend newest order
-    const newList = [order, ...current];
-    AppStorage.SetOrCreate(OrderManager.STORAGE_KEY, newList);
+    cachedOrderList = [order, ...cachedOrderList];
+    AppStorage.setOrCreate('orders_list', cachedOrderList);
+    await OrderManager.saveOrders();
   }
 
-  static createOrder(params: ICreateOrderParams): IOrder {
+  static async createOrder(params: ICreateOrderParams): Promise<IOrder> {
     const finalTotal = Math.max(
       0,
       params.baseTotal - (params.couponUsed ? params.couponAmount : 0)
@@ -73,18 +133,27 @@ export class OrderManager {
       createdAt: new Date().toISOString(),
       isCancelled: false
     };
-    OrderManager.addOrder(order);
+    await OrderManager.addOrder(order);
     return order;
   }
 
   // 取消订单
-  static cancelOrder(orderId: number): boolean {
-    const orders = OrderManager.getOrders();
-    const idx = orders.findIndex(o => o.orderId === orderId);
+  static async cancelOrder(orderId: number): Promise<boolean> {
+    const idx = cachedOrderList.findIndex(o => o.orderId === orderId);
     if (idx === -1) return false;
-    orders[idx].isCancelled = true;
-    AppStorage.SetOrCreate(OrderManager.STORAGE_KEY, [...orders]);
+    
+    cachedOrderList[idx].isCancelled = true;
+    cachedOrderList = [...cachedOrderList]; // 创建新数组触发更新
+    AppStorage.setOrCreate('orders_list', cachedOrderList);
+    await OrderManager.saveOrders();
     return true;
+  }
+
+  /**
+   * Get current username
+   */
+  static getCurrentUsername(): string {
+    return currentOrderUsername;
   }
 }
 

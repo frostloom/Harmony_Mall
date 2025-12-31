@@ -67,9 +67,9 @@ export default struct AIChatDialog {
 
   // Handle Add to Cart (No Animation, just Toast)
   // 支持 ProductItem 类和 IProductItem 接口
-  handleAddToCart(event: ClickEvent, item: IProductItem) {
+  async handleAddToCart(event: ClickEvent, item: IProductItem) {
     // Add to Cart Logic (Data)
-    CartManager.addToCart(
+    await CartManager.addToCart(
       item, 
       1, 
       item.colors && item.colors.length > 0 ? item.colors[0] : '', 

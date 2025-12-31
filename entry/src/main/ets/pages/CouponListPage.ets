@@ -44,7 +44,9 @@ struct CouponListPage {
   async loadCoupons(): Promise<void> {
     this.isLoading = true;
     const allCoupons = await getAllCoupons();
-    this.totalCount = allCoupons.length;
+    
+    // 只统计可用的优惠券（未使用且未过期）
+    this.totalCount = allCoupons.filter(c => !c.isUsed && !this.isExpired(c.expiryDate)).length;
     
     // Group coupons by name + amount + minSpend + productCategory
     const groups = new Map<string, GroupedCoupon>();
@@ -143,9 +145,9 @@ struct CouponListPage {
               .textOverflow({ overflow: TextOverflow.Ellipsis })
               .layoutWeight(1)
             
-            // Count badge
-            if (group.count > 1) {
-              Text(`x${group.count}`)
+            // Count badge - 只显示可用的数量
+            if (group.unusedCount > 1) {
+              Text(`x${group.unusedCount}`)
                 .fontSize(11)
                 .fontColor(Color.White)
                 .fontWeight(FontWeight.Bold)

@@ -18,6 +18,8 @@ import { UserManager } from '../common/utils/UserManager';
 import { CommonConstants as Const } from '../common/constants/CommonConstants';
 import promptAction from '@ohos.promptAction';
 import { common } from '@kit.AbilityKit';
+import { loadUserData } from '../entryability/EntryAbility';
+import { BusinessError } from '@kit.BasicServicesKit';
 
 /**
  * Login page.
@@ -148,15 +150,19 @@ struct LoginPage {
 
     this.isLoading = true;
 
-    UserManager.login(this.username, this.password).then((success: boolean) => {
-      this.isLoading = false;
-
+    UserManager.login(this.username, this.password).then(async (success: boolean) => {
       if (success) {
+        // 登录成功后加载用户数据
+        await loadUserData(this.username);
+        
+        this.isLoading = false;
+        
         // 简单的页面跳转
         router.replaceUrl({
           url: 'pages/MainPage'
         });
       } else {
+        this.isLoading = false;
         promptAction.showToast({
           message: '❌ 用户名或密码错误',
           duration: 2000

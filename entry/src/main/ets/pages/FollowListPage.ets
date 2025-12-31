@@ -161,7 +161,7 @@ export struct FollowListPage {
       }
     }
     .width('100%')
-    .padding({ left: 16, right: 16, top: 14, bottom: 14 })
+    .padding({ left: 16, right: 28, top: 14, bottom: 14 })
     .backgroundColor(Color.White)
     .borderRadius(16)
     .shadow({ color: 'rgba(0,0,0,0.05)', radius: 10, offsetY: 6 })

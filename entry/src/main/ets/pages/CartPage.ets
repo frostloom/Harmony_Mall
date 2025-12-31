@@ -8,6 +8,34 @@ import promptAction from '@ohos.promptAction';
 
 import PriceDetailDialog from '../view/PriceDetailDialog';
 
+// 根据产品 ID 获取图片资源
+function getProductImage(productId: string | undefined): Resource {
+  const imageMap: Record<string, Resource> = {
+    'product_001': $r('app.media.ic_holder_50e'),
+    'product_002': $r('app.media.ic_holder_xs2'),
+    'product_003': $r('app.media.ic_holder_computer'),
+    'product_004': $r('app.media.ic_holder_mouse'),
+    'product_005': $r('app.media.ic_holder_pad'),
+    'product_006': $r('app.media.ic_holder_mate50'),
+    'product_007': $r('app.media.ic_holder_60pro'),
+    'product_008': $r('app.media.ic_holder_50e'),
+    'product_009': $r('app.media.ic_holder_xs2'),
+    'product_010': $r('app.media.ic_holder_computer'),
+    'product_011': $r('app.media.ic_holder_mouse'),
+    'product_012': $r('app.media.ic_holder_pad'),
+    'product_013': $r('app.media.ic_holder_mate50'),
+    'product_014': $r('app.media.ic_holder_60pro'),
+    'product_015': $r('app.media.ic_holder_70plus'),
+    'product_016': $r('app.media.ic_holder_mate80'),
+    'product_017': $r('app.media.ic_holder_xiaoxin'),
+    'product_018': $r('app.media.ic_holder_huipu'),
+  };
+  if (productId && imageMap[productId]) {
+    return imageMap[productId];
+  }
+  return $r('app.media.ic_holder_50e'); // 默认图片
+}
+
 // 购物车商品子组件 - 自己监听数据变化，避免图片闪烁
 @Component
 struct CartItemView {
@@ -41,8 +69,8 @@ struct CartItemView {
       })
       .margin({ right: 8 })
 
-      // Image - 只在首次加载
-      Image(this.getItem()?.image_url || '')
+      // Image - 根据产品 ID 获取对应图片
+      Image(getProductImage(this.getItem()?.id))
         .width(80)
         .height(80)
         .objectFit(ImageFit.Contain)

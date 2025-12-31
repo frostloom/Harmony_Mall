@@ -41,6 +41,9 @@ export default struct AIFloatingButton {
   // Track which side the button is on
   @State isOnLeftSide: boolean = false;
   
+  // 当前用户名，用于位置存储绑定
+  @StorageLink('currentUsername') currentUsername: string = '';
+  
   // Get the appropriate icon based on current state
   getButtonIcon(): Resource {
     if (this.hasCoupon) {
@@ -94,7 +97,7 @@ export default struct AIFloatingButton {
        this.isOnLeftSide = false;
        this.idleOpacity = 0.5;
        
-       // 从Preferences读取保存的位置
+       // 从Preferences读取保存的位置（绑定用户）
        this.loadSavedPosition();
     } catch (err) {
        console.error('Get display failed', err);
@@ -102,14 +105,17 @@ export default struct AIFloatingButton {
     }
   }
   
-  // 加载保存的位置
+  // 加载保存的位置（绑定用户）
   async loadSavedPosition() {
     try {
       const context = getContext(this);
       const store = await preferences.getPreferences(context, 'ai_button_position');
-      const savedX = await store.get('positionX', -1) as number;
-      const savedY = await store.get('positionY', -1) as number;
-      const savedIsLeft = await store.get('isOnLeftSide', false) as boolean;
+      
+      // 使用用户名作为键前缀
+      const userPrefix = this.currentUsername || 'default';
+      const savedX = await store.get(`${userPrefix}_positionX`, -1) as number;
+      const savedY = await store.get(`${userPrefix}_positionY`, -1) as number;
+      const savedIsLeft = await store.get(`${userPrefix}_isOnLeftSide`, false) as boolean;
       
       if (savedX !== -1 && savedY !== -1) {
         // 验证位置是否在有效范围内
@@ -127,14 +133,17 @@ export default struct AIFloatingButton {
     }
   }
   
-  // 保存位置到Preferences
+  // 保存位置到Preferences（绑定用户）
   async savePosition(x: number, y: number, isLeft: boolean) {
     try {
       const context = getContext(this);
       const store = await preferences.getPreferences(context, 'ai_button_position');
-      await store.put('positionX', x);
-      await store.put('positionY', y);
-      await store.put('isOnLeftSide', isLeft);
+      
+      // 使用用户名作为键前缀
+      const userPrefix = this.currentUsername || 'default';
+      await store.put(`${userPrefix}_positionX`, x);
+      await store.put(`${userPrefix}_positionY`, y);
+      await store.put(`${userPrefix}_isOnLeftSide`, isLeft);
       await store.flush();
     } catch (err) {
       console.error('Save position failed', err);
