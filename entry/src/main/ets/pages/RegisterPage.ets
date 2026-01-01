@@ -32,6 +32,12 @@ struct RegisterPage {
   @State phone: string = '';
   @State isLoading: boolean = false;
   @State existingUsers: string[] = [];
+  @StorageLink('topRectHeight') topRectHeight: number = 0;
+
+  // 获取安全区域顶部高度
+  getSafeTop(): number {
+    return this.getUIContext().px2vp(this.topRectHeight || 0);
+  }
 
   async aboutToAppear(): Promise<void> {
     // Load existing usernames for debugging
@@ -41,25 +47,44 @@ struct RegisterPage {
 
   build() {
     Column() {
-      // Navigation Bar
-      Row() {
-        Text('< 返回')
-          .fontSize(16)
-          .fontColor($r('app.color.focus_color'))
-          .onClick(() => {
-            router.back();
-          })
-          .margin({ left: 16 })
+      // Navigation Bar with pastel macaron style
+      Column() {
+        Blank().height(this.getSafeTop() + 4) // safe padding for notch devices
+        Row() {
+          Text('←')
+            .fontSize(24)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#5A3E5E')
+            .width(40)
+            .height(40)
+            .textAlign(TextAlign.Center)
+            .onClick(() => {
+              router.back();
+            })
+            .margin({ left: 8 })
 
-        Text($r('app.string.register_title'))
-          .fontSize(20)
-          .fontWeight(FontWeight.Bold)
-          .margin({ left: 16 })
+          Text($r('app.string.register_title'))
+            .fontSize(20)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#5A3E5E')
+            .margin({ left: 8 })
+
+          Blank()
+        }
+        .width(Const.FULL_WIDTH)
+        .height(48)
+        .alignItems(VerticalAlign.Center)
+        .padding({ bottom: 12 })
       }
       .width(Const.FULL_WIDTH)
-      .height(56)
-      .alignItems(VerticalAlign.Center)
-      .backgroundColor(Color.White)
+      .linearGradient({
+        angle: 135,
+        colors: [
+          ['#FFE5F1', 0],
+          ['#FFF6E6', 1]
+        ]
+      })
+      .borderRadius({ bottomLeft: 24, bottomRight: 24 })
 
       // Register Form - Scrollable Area
       Scroll() {

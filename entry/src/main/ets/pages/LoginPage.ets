@@ -30,26 +30,46 @@ struct LoginPage {
   @State username: string = '';
   @State password: string = '';
   @State isLoading: boolean = false;
+  @StorageLink('topRectHeight') topRectHeight: number = 0;
+
+  // 获取安全区域顶部高度
+  getSafeTop(): number {
+    return this.getUIContext().px2vp(this.topRectHeight || 0);
+  }
 
   build() {
     Column() {
+      // Top gradient header
+      Column() {
+        Blank().height(this.getSafeTop())
+      }
+      .width('100%')
+      .linearGradient({
+        angle: 135,
+        colors: [
+          ['#FFE5F1', 0],
+          ['#FFF6E6', 1]
+        ]
+      })
+      .borderRadius({ bottomLeft: 24, bottomRight: 24 })
+
       // Logo and Title
       Column() {
         Image($r('app.media.icon'))
           .width(100)
           .height(100)
-          .margin({ top: 80, bottom: 20 })
+          .margin({ top: 40, bottom: 20 })
           .borderRadius(20)
 
         Text('鸿蒙商城')
           .fontSize(28)
           .fontWeight(FontWeight.Bold)
-          .fontColor($r('app.color.focus_color'))
+          .fontColor('#5A3E5E')
           .margin({ bottom: 10 })
 
         Text('欢迎使用')
           .fontSize(16)
-          .fontColor(Color.Gray)
+          .fontColor('#999999')
       }
 
       // Login Form

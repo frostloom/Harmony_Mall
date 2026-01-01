@@ -4,6 +4,7 @@
     "pages/RegisterPage",
     "pages/HomePage",
     "pages/ProductDetailPage",
+    "pages/CommentDetailPage",
     "pages/ProfilePage",
     "pages/UserProfilePage",
     "pages/FollowListPage",

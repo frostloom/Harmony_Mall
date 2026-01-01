@@ -14,6 +14,7 @@
  */
 
 import router from '@ohos.router';
+import inputMethod from '@ohos.inputMethod';
 import { CommonConstants as Const } from '../common/constants/CommonConstants';
 import ProductItem from '../viewmodel/ProductItem';
 import { CommentManager } from '../common/utils/CommentManager';
@@ -222,6 +223,9 @@ struct ProductDetailPage {
     // 保存输入内容并清空输入框
     const commentContent = this.commentInput;
     this.commentInput = '';
+    
+    // 立即隐藏软键盘
+    inputMethod.getController().stopInputSession();
 
     // 调用服务器发布评论
     const success = await CommentManager.addComment(
@@ -326,6 +330,9 @@ struct ProductDetailPage {
     this.showReplyInput = false;
     this.replyingToCommentId = '';
     this.replyingToUsername = '';
+    
+    // 立即隐藏软键盘
+    inputMethod.getController().stopInputSession();
 
     // 调用服务器保存回复
     const success = await CommentManager.addReply(
@@ -355,6 +362,8 @@ struct ProductDetailPage {
     this.replyingToCommentId = '';
     this.replyingToUsername = '';
     this.replyInput = '';
+    // 隐藏软键盘
+    inputMethod.getController().stopInputSession();
   }
 
   async handleDeleteReply(commentId: string, replyId: string): Promise<void> {
@@ -706,6 +715,7 @@ struct ProductDetailPage {
                     .backgroundColor('#F5F5F5')
                     .borderRadius(20)
                     .padding({ left: 16, right: 16 })
+                    .enableKeyboardOnFocus(false)
                     .onChange((value: string) => {
                       this.commentInput = value;
                     })
@@ -849,10 +859,10 @@ struct ProductDetailPage {
                       .width('100%')
                       .alignItems(VerticalAlign.Top)
 
-                      // Replies (楼中楼)
+                      // Replies (楼中楼) - 最多显示3条
                       if (comment.replies && comment.replies.length > 0) {
                         Column() {
-                          ForEach(comment.replies, (reply: IReply) => {
+                          ForEach(comment.replies.slice(0, 3), (reply: IReply) => {
                             Row() {
                               // Reply Avatar - 动态获取用户最新头像
                               ReplyAvatarComponent({ username: reply.username })
@@ -993,6 +1003,32 @@ struct ProductDetailPage {
                             .padding({ top: 8, bottom: 8 })
                             .alignItems(VerticalAlign.Top)
                           }, (reply: IReply) => reply.id + '_' + this.refreshCounter)
+                          
+                          // 查看更多回复按钮
+                          if (comment.replies.length > 3) {
+                            Row() {
+                              Text(`查看全部 ${comment.replies.length} 条回复`)
+                                .fontSize(13)
+                                .fontColor('#FF6B00')
+                              Text(' >')
+                                .fontSize(13)
+                                .fontColor('#FF6B00')
+                            }
+                            .width('100%')
+                            .justifyContent(FlexAlign.Center)
+                            .padding({ top: 10, bottom: 6 })
+                            .onClick(() => {
+                              router.pushUrl({
+                                url: 'pages/CommentDetailPage',
+                                params: {
+                                  comment: comment,
+                                  productId: this.product?.id,
+                                  currentUsername: this.currentUsername,
+                                  currentUserAvatar: this.currentUserAvatar
+                                }
+                              });
+                            })
+                          }
                         }
                         .width('100%')
                         .padding({ left: 52, top: 8, bottom: 8 })
@@ -1036,6 +1072,7 @@ struct ProductDetailPage {
                               .backgroundColor('#F5F5F5')
                               .borderRadius(18)
                               .padding({ left: 12, right: 12 })
+                              .enableKeyboardOnFocus(false)
                               .onChange((value: string) => {
                                 this.replyInput = value;
                               })
