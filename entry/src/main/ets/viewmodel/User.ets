@@ -63,6 +63,11 @@ export interface IUser {
   location?: string;
 
   /**
+   * User bio/signature (optional).
+   */
+  bio?: string;
+
+  /**
    * User member level (optional).
    */
   memberLevel?: number;
@@ -86,6 +91,7 @@ export default class User implements IUser {
   gender?: string;
   birthday?: string;
   location?: string;
+  bio?: string;
   memberLevel?: number;
   points?: number;
 
@@ -99,6 +105,7 @@ export default class User implements IUser {
     this.gender = props.gender;
     this.birthday = props.birthday;
     this.location = props.location;
+    this.bio = props.bio;
     this.memberLevel = props.memberLevel || 1;
     this.points = props.points || 0;
   }

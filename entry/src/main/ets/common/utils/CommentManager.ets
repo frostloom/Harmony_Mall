@@ -155,6 +155,7 @@ export class CommentManager {
                   id: String(r.id),
                   commentId: String(item.id),
                   username: r.user.username,
+                  nickname: r.user.nickname || r.user.username,
                   avatar: r.user.avatar,
                   content: r.content,
                   timestamp: new Date(r.createdAt).getTime(),
@@ -162,7 +163,9 @@ export class CommentManager {
                   dislikes: r.dislikeCount || 0,
                   likedBy: [],
                   dislikedBy: [],
-                  userVote: r.userVote || undefined
+                  userVote: r.userVote || undefined,
+                  replyToUsername: r.replyToUser?.username,
+                  replyToNickname: r.replyToUser?.nickname || r.replyToUser?.username
                 };
                 replies.push(reply);
               }
@@ -170,6 +173,7 @@ export class CommentManager {
                 id: String(item.id),
                 productId: productId,
                 username: item.user.username,
+                nickname: item.user.nickname || item.user.username,
                 avatar: item.user.avatar,
                 content: item.content,
                 timestamp: new Date(item.createdAt).getTime(),

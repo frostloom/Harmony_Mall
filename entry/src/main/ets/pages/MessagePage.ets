@@ -129,12 +129,13 @@ export struct MessagePage {
     return this.getUIContext().px2vp(this.topRectHeight || 0);
   }
 
-  async openChat(otherUsername: string, otherUserId?: number): Promise<void> {
+  async openChat(otherUsername: string, otherUserId?: number, otherNickname?: string): Promise<void> {
     await router.pushUrl({
       url: 'pages/ChatPage',
       params: {
         otherUsername: otherUsername,
-        otherUserId: otherUserId || 0
+        otherUserId: otherUserId || 0,
+        otherNickname: otherNickname || otherUsername
       }
     });
   }
@@ -197,7 +198,7 @@ export struct MessagePage {
       // Message info
       Column() {
         Row() {
-          Text(conversation.otherUsername)
+          Text(conversation.otherNickname || conversation.otherUsername)
             .fontSize(16)
             .fontWeight(FontWeight.Medium)
             .fontColor('#333333')
@@ -238,7 +239,7 @@ export struct MessagePage {
         if (this.isEditMode) {
           this.toggleSelectConversation(conversation.conversationId);
         } else {
-          this.openChat(conversation.otherUsername, conversation.otherUserId);
+          this.openChat(conversation.otherUsername, conversation.otherUserId, conversation.otherNickname);
         }
       })
     }

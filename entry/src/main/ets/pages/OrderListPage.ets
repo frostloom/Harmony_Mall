@@ -41,6 +41,7 @@ struct OrderListPage {
   // 根据产品 ID 获取图片资源
   private getProductImage(productId: string | undefined): Resource {
     const imageMap: Record<string, Resource> = {
+      // 支持两种格式：product_001 和 1
       'product_001': $r('app.media.ic_holder_50e'),
       'product_002': $r('app.media.ic_holder_xs2'),
       'product_003': $r('app.media.ic_holder_computer'),
@@ -59,6 +60,25 @@ struct OrderListPage {
       'product_016': $r('app.media.ic_holder_mate80'),
       'product_017': $r('app.media.ic_holder_xiaoxin'),
       'product_018': $r('app.media.ic_holder_huipu'),
+      // 纯数字格式（服务器返回的 productId）
+      '1': $r('app.media.ic_holder_50e'),
+      '2': $r('app.media.ic_holder_xs2'),
+      '3': $r('app.media.ic_holder_computer'),
+      '4': $r('app.media.ic_holder_mouse'),
+      '5': $r('app.media.ic_holder_pad'),
+      '6': $r('app.media.ic_holder_mate50'),
+      '7': $r('app.media.ic_holder_60pro'),
+      '8': $r('app.media.ic_holder_50e'),
+      '9': $r('app.media.ic_holder_xs2'),
+      '10': $r('app.media.ic_holder_computer'),
+      '11': $r('app.media.ic_holder_mouse'),
+      '12': $r('app.media.ic_holder_pad'),
+      '13': $r('app.media.ic_holder_mate50'),
+      '14': $r('app.media.ic_holder_60pro'),
+      '15': $r('app.media.ic_holder_70plus'),
+      '16': $r('app.media.ic_holder_mate80'),
+      '17': $r('app.media.ic_holder_xiaoxin'),
+      '18': $r('app.media.ic_holder_huipu'),
     };
     if (productId && imageMap[productId]) {
       return imageMap[productId];

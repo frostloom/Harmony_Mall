@@ -73,9 +73,8 @@ export struct UserProfilePage {
 
     await this.loadUserData();
     
-    if (!this.isOwnProfile) {
-      await this.loadFollowData();
-    }
+    // 始终加载粉丝数量，不论是否自己的主页
+    await this.loadFollowData();
 
     await Promise.all([
       this.loadUserComments(),
@@ -86,9 +85,8 @@ export struct UserProfilePage {
   }
 
   onPageShow(): void {
-    if (!this.isOwnProfile) {
-      this.loadFollowData();
-    }
+    // 始终刷新粉丝数据
+    this.loadFollowData();
   }
 
   async loadFollowData(): Promise<void> {
@@ -795,7 +793,7 @@ export struct UserProfilePage {
         ForEach(this.userComments, (comment: IComment, index: number) => {
           Column() {
             Row() {
-              Text(comment.username)
+              Text(comment.nickname || comment.username)
                 .fontSize(13)
                 .fontWeight(FontWeight.Medium)
                 .fontColor('#333333')

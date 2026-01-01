@@ -771,7 +771,7 @@ struct ProductDetailPage {
                         Column() {
                           // Username and Time
                           Row() {
-                            Text(comment.username)
+                            Text(comment.nickname || comment.username)
                               .fontSize(14)
                               .fontWeight(FontWeight.Medium)
                               .fontColor('#007DFF')
@@ -894,7 +894,7 @@ struct ProductDetailPage {
                               Column() {
                                 // Reply Header
                                 Row() {
-                                  Text(reply.username)
+                                  Text(reply.nickname || reply.username)
                                     .fontSize(13)
                                     .fontWeight(FontWeight.Medium)
                                     .fontColor('#333333')
@@ -913,7 +913,7 @@ struct ProductDetailPage {
                                     Text(' 回复 ')
                                       .fontSize(12)
                                       .fontColor('#999999')
-                                    Text(reply.replyToUsername)
+                                    Text(reply.replyToNickname || reply.replyToUsername)
                                       .fontSize(13)
                                       .fontWeight(FontWeight.Medium)
                                       .fontColor('#333333')

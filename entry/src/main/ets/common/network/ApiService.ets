@@ -172,7 +172,35 @@ export class AuthApi {
         userInfo.nickname = (userData['nickname'] as string) || '';
         userInfo.avatar = (userData['avatar'] as string) || '';
         userInfo.bio = (userData['bio'] as string) || '';
+        userInfo.gender = (userData['gender'] as string) || '';
+        userInfo.birthday = (userData['birthday'] as string) || '';
         userResponse.data = userInfo;
+      }
+      return userResponse;
+    }
+    
+    const errorResponse = new UserResponse();
+    errorResponse.code = response.code;
+    errorResponse.message = 'Failed to parse response';
+    return errorResponse;
+  }
+
+  /**
+   * 更新用户资料
+   */
+  static async updateProfile(updates: Record<string, string>): Promise<UserResponse> {
+    console.info('AuthApi.updateProfile: Sending updates: ' + JSON.stringify(updates));
+    const response = await httpClient.put('/user/profile', JSON.stringify(updates));
+    console.info('AuthApi.updateProfile: HTTP code=' + response.code + ', data=' + response.data);
+    
+    const result = parseJsonSafe(response.data);
+    if (result) {
+      const data = result as Record<string, Object>;
+      const userResponse = new UserResponse();
+      userResponse.code = (data['code'] as number) || 0;
+      userResponse.message = (data['message'] as string) || '';
+      if (data['data']) {
+        userResponse.data = createUserInfo(data['data']);
       }
       return userResponse;
     }
@@ -593,7 +621,9 @@ export class FollowApi {
   static async getStats(userId?: number): Promise<FollowStatsResponse> {
     // 使用 /follows/count 端点，可选传入 userId 参数
     const url = userId ? '/follows/count?userId=' + userId : '/follows/count';
+    console.info(`FollowApi.getStats: Calling ${url}`);
     const response = await httpClient.get(url);
+    console.info(`FollowApi.getStats: HTTP code=${response.code}, data=${response.data}`);
     
     const result = parseJsonSafe(response.data);
     if (result) {
@@ -601,6 +631,7 @@ export class FollowApi {
       const statsResponse = new FollowStatsResponse();
       statsResponse.code = (data['code'] as number) || 0;
       statsResponse.message = (data['message'] as string) || '';
+      console.info(`FollowApi.getStats: Parsed code=${statsResponse.code}, hasData=${!!data['data']}`);
       
       if (data['data']) {
         const statsData = data['data'] as Record<string, Object>;
@@ -608,10 +639,12 @@ export class FollowApi {
           followerCount: (statsData['followerCount'] as number) || 0,
           followingCount: (statsData['followingCount'] as number) || 0
         };
+        console.info(`FollowApi.getStats: followerCount=${statsResponse.data.followerCount}, followingCount=${statsResponse.data.followingCount}`);
       }
       return statsResponse;
     }
     
+    console.error(`FollowApi.getStats: Failed to parse response`);
     const errorResponse = new FollowStatsResponse();
     errorResponse.code = response.code;
     errorResponse.message = 'Failed to parse response';

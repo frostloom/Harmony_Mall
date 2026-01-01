@@ -8,6 +8,7 @@
 export interface IConversation {
   conversationId: string;    // 会话ID
   otherUsername: string;     // 对方用户名
+  otherNickname?: string;    // 对方昵称（显示用）
   otherUserId?: number;      // 对方用户ID (服务端)
   lastMessage: string;       // 最后一条消息
   lastMessageTime: number;   // 最后消息时间

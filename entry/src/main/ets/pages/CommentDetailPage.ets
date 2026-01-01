@@ -232,7 +232,7 @@ struct CommentDetailPage {
 
               Column() {
                 Row() {
-                  Text(this.comment.username)
+                  Text(this.comment.nickname || this.comment.username)
                     .fontSize(15)
                     .fontWeight(FontWeight.Medium)
                     .fontColor('#333333')
@@ -328,7 +328,7 @@ struct CommentDetailPage {
 
                   Column() {
                     Row() {
-                      Text(reply.username)
+                      Text(reply.nickname || reply.username)
                         .fontSize(14)
                         .fontWeight(FontWeight.Medium)
                         .fontColor('#333333')
@@ -336,7 +336,7 @@ struct CommentDetailPage {
                         Text(' 回复 ')
                           .fontSize(13)
                           .fontColor('#999999')
-                        Text(reply.replyToUsername)
+                        Text(reply.replyToNickname || reply.replyToUsername)
                           .fontSize(14)
                           .fontWeight(FontWeight.Medium)
                           .fontColor('#333333')

@@ -183,11 +183,14 @@ export class MessageManager {
             
             for (let i = 0; i < response.data.list.length; i++) {
               const msg = response.data.list[i];
+              // 使用 sender.username 来判断是否为当前用户发送的消息
+              const senderUser = msg.sender ? msg.sender.username : '';
+              const isSentByMe = senderUser === currentUsername;
               const iMessage: IMessage = {
                 id: msg.id.toString(),
                 conversationId: conversationId,
-                senderUsername: msg.sender ? (msg.sender.nickname || msg.sender.username) : currentUsername,
-                receiverUsername: msg.senderId === otherUserId ? currentUsername : otherUsername,
+                senderUsername: isSentByMe ? currentUsername : otherUsername,
+                receiverUsername: isSentByMe ? otherUsername : currentUsername,
                 content: msg.content,
                 timestamp: new Date(msg.createdAt).getTime(),
                 isRead: msg.isRead
@@ -231,7 +234,8 @@ export class MessageManager {
               const lastMsgTime = item.lastMessageTime ? new Date(item.lastMessageTime).getTime() : Date.now();
               const conv: IConversation = {
                 conversationId: item.id.toString(),
-                otherUsername: item.otherUser.nickname || item.otherUser.username,
+                otherUsername: item.otherUser.username,
+                otherNickname: item.otherUser.nickname || item.otherUser.username,
                 otherUserId: item.otherUser.id,  // 保存对方用户ID
                 lastMessage: lastMsgContent,
                 lastMessageTime: lastMsgTime,

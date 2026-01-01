@@ -423,6 +423,7 @@ export class CommentReplyInfo {
   id: number = 0;
   content: string = '';
   user: UserInfo = new UserInfo();
+  replyToUser: UserInfo | null = null; // 被回复的用户
   likeCount: number = 0;
   dislikeCount: number = 0;
   userVote: string | null = null; // 'like', 'dislike', 或 null
