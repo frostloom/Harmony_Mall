@@ -102,13 +102,13 @@ export struct UserProfilePage {
 
   async loadUserData(): Promise<void> {
     try {
-      // 如果服务器模式启用，从服务器获取用户ID
-      if (SERVER_ENABLED && !this.isOwnProfile) {
+      // 服务器模式下，始终获取目标用户的服务器ID（包括自己）
+      if (SERVER_ENABLED) {
         try {
           const serverUserResp = await AuthApi.getUserByUsername(this.targetUsername);
           if (serverUserResp.code === 200 && serverUserResp.data) {
             this.targetUserId = serverUserResp.data.id;
-            console.info('UserProfilePage: Got server userId=' + this.targetUserId);
+            console.info('UserProfilePage: Got server userId=' + this.targetUserId + ' for ' + this.targetUsername);
           }
         } catch (err) {
           console.error('UserProfilePage: Failed to get server user ID', err);
@@ -225,11 +225,13 @@ export struct UserProfilePage {
   async loadUserFavorites(): Promise<void> {
     try {
       this.favoritesLoading = true;
+      console.info('UserProfilePage: loadUserFavorites called, targetUserId=' + this.targetUserId + ', isOwnProfile=' + this.isOwnProfile);
       
-      // 优先从服务器获取他人的收藏（需要 userId）
+      // 服务器模式下，使用 userId 获取收藏
       if (SERVER_ENABLED && this.targetUserId > 0) {
         try {
           const response = await FavoriteApi.getUserFavorites(this.targetUserId, 1, 100);
+          console.info('UserProfilePage: getUserFavorites response code=' + response.code);
           if (response.code === 200 && response.data) {
             const serverFavorites: IFavorite[] = [];
             for (const item of response.data.list) {
@@ -251,21 +253,17 @@ export struct UserProfilePage {
           }
         } catch (err) {
           console.warn('UserProfilePage: Failed to get favorites from server', err);
-          // 服务器失败，回退到本地（仅对自己有效）
-          if (this.isOwnProfile) {
-            const favorites = await FavoritesManager.getFavoritesByUsername(this.targetUsername);
-            this.allFavorites = favorites ?? [];
-          } else {
-            this.allFavorites = [];
-          }
+          this.allFavorites = [];
         }
-      } else if (this.isOwnProfile) {
-        // 本地模式或查看自己
-        const favorites = await FavoritesManager.getFavoritesByUsername(this.targetUsername);
-        this.allFavorites = favorites ?? [];
       } else {
-        // 本地模式查看他人 - 无法获取
-        this.allFavorites = [];
+        // 本地模式或未获取到 userId
+        console.warn('UserProfilePage: No targetUserId, fallback to local');
+        if (this.isOwnProfile) {
+          const favorites = await FavoritesManager.getFavoritesByUsername(this.targetUsername);
+          this.allFavorites = favorites ?? [];
+        } else {
+          this.allFavorites = [];
+        }
       }
       
       // 初始加载第一页

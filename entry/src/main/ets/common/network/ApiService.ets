@@ -154,7 +154,7 @@ export class AuthApi {
    * 根据用户名获取用户信息
    */
   static async getUserByUsername(username: string): Promise<UserResponse> {
-    const response = await httpClient.get('/users/' + username);
+    const response = await httpClient.get('/user/' + username);
     
     const result = parseJsonSafe(response.data);
     if (result) {
