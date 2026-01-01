@@ -1081,4 +1081,26 @@ export class CouponApi {
     errorResponse.message = 'Failed to parse response';
     return errorResponse;
   }
+
+  /**
+   * 获取可用优惠券数量
+   */
+  static async getCount(): Promise<ApiResponse> {
+    const response = await httpClient.get('/coupons/count');
+    
+    const result = parseJsonSafe(response.data);
+    if (result) {
+      const data = result as Record<string, Object>;
+      const apiResponse = new ApiResponse();
+      apiResponse.code = getResponseCode(data, response.code);
+      apiResponse.message = (data['message'] as string) || '';
+      apiResponse.data = data['data'] || null;
+      return apiResponse;
+    }
+    
+    const errorResponse = new ApiResponse();
+    errorResponse.code = response.code;
+    errorResponse.message = 'Failed to parse response';
+    return errorResponse;
+  }
 }

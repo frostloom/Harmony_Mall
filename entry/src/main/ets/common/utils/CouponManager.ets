@@ -181,45 +181,48 @@ export async function addCoupon(coupon: ICouponInput): Promise<boolean> {
  * Get all coupons for current user
  */
 export async function getAllCoupons(): Promise<ICoupon[]> {
+  // 服务器模式下，优先从服务器获取（不需要本地用户名，服务器根据 token 识别）
+  if (SERVER_ENABLED) {
+    try {
+      const response = await CouponApi.getCoupons();
+      console.info('CouponManager: Server response code=' + response.code + ', data length=' + response.data.length);
+      if (response.code === 200 && response.data.length > 0) {
+        const serverCoupons: ICoupon[] = [];
+        for (let i = 0; i < response.data.length; i++) {
+          const item = response.data[i];
+          const coupon: ICoupon = {
+            id: item.id,
+            username: currentCouponUsername || '',
+            name: item.title,
+            amount: item.value,
+            minSpend: item.minAmount,
+            productCategory: '',
+            expiryDate: item.expireTime,
+            isUsed: item.isUsed,
+            claimedAt: item.createdAt
+          };
+          serverCoupons.push(coupon);
+        }
+        console.info('CouponManager: Loaded ' + serverCoupons.length + ' coupons from server');
+        return serverCoupons;
+      }
+    } catch (err) {
+      console.warn('CouponManager: Failed to get from server, fallback to local', err);
+    }
+  }
+
+  // 本地模式或服务器失败时，从本地数据库获取
   if (!couponStore) {
     console.error('CouponManager: Database not initialized');
     return [];
   }
   
   if (!currentCouponUsername) {
-    console.error('CouponManager: No user set');
+    console.error('CouponManager: No user set for local query');
     return [];
   }
 
   try {
-    // 优先从服务器获取
-    if (SERVER_ENABLED) {
-      try {
-        const response = await CouponApi.getCoupons();
-        if (response.code === 200 && response.data.length > 0) {
-          const serverCoupons: ICoupon[] = [];
-          for (let i = 0; i < response.data.length; i++) {
-            const item = response.data[i];
-            const coupon: ICoupon = {
-              id: item.id,
-              username: currentCouponUsername,
-              name: item.title,
-              amount: item.value,
-              minSpend: item.minAmount,
-              productCategory: '',
-              expiryDate: item.expireTime,
-              isUsed: item.isUsed,
-              claimedAt: item.createdAt
-            };
-            serverCoupons.push(coupon);
-          }
-          return serverCoupons;
-        }
-      } catch (err) {
-        console.warn('CouponManager: Failed to get from server, fallback to local');
-      }
-    }
-    
     const predicates = new relationalStore.RdbPredicates(TABLE_NAME);
     predicates.equalTo('username', currentCouponUsername);
     predicates.orderByDesc('claimedAt');
@@ -254,6 +257,23 @@ export async function getAllCoupons(): Promise<ICoupon[]> {
  * Get count of unused coupons for current user
  */
 export async function getUnusedCouponCount(): Promise<number> {
+  // Server mode: prioritize server fetch
+  if (SERVER_ENABLED) {
+    try {
+      const response = await CouponApi.getCount();
+      console.log('CouponManager: getCount server response', JSON.stringify(response));
+      if (response.code === 200 && response.data) {
+        const data = response.data as Record<string, Object>;
+        const count = data['count'] as number;
+        console.log('CouponManager: Server returned coupon count:', count);
+        return count || 0;
+      }
+    } catch (err) {
+      console.error('CouponManager: Failed to get count from server, falling back to local', err);
+    }
+  }
+
+  // Fallback to local database
   if (!couponStore || !currentCouponUsername) return 0;
 
   try {
