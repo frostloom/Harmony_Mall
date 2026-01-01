@@ -28,6 +28,7 @@ export interface IReply {
   dislikes: number; // 点踩数
   likedBy: string[]; // 点赞用户列表
   dislikedBy: string[]; // 点踩用户列表
+  userVote?: string; // 当前用户的投票状态: 'like', 'dislike', 或 null
 }
 
 /**
@@ -45,6 +46,7 @@ export interface IComment {
   likedBy: string[]; // 点赞用户列表
   dislikedBy: string[]; // 点踩用户列表
   replies: IReply[]; // 回复列表（楼中楼）
+  userVote?: string; // 当前用户的投票状态: 'like', 'dislike', 或 null
 }
 
 /**
@@ -93,7 +95,8 @@ export function copyReply(r: IReply, overrides?: Partial<IReply>): IReply {
     likes: overrides?.likes !== undefined ? overrides.likes : r.likes,
     dislikes: overrides?.dislikes !== undefined ? overrides.dislikes : r.dislikes,
     likedBy: overrides?.likedBy !== undefined ? overrides.likedBy : r.likedBy,
-    dislikedBy: overrides?.dislikedBy !== undefined ? overrides.dislikedBy : r.dislikedBy
+    dislikedBy: overrides?.dislikedBy !== undefined ? overrides.dislikedBy : r.dislikedBy,
+    userVote: overrides?.userVote !== undefined ? overrides.userVote : r.userVote
   };
 }
 
@@ -112,6 +115,7 @@ export function copyComment(c: IComment, overrides?: Partial<IComment>): ICommen
     dislikes: overrides?.dislikes !== undefined ? overrides.dislikes : c.dislikes,
     likedBy: overrides?.likedBy !== undefined ? overrides.likedBy : c.likedBy,
     dislikedBy: overrides?.dislikedBy !== undefined ? overrides.dislikedBy : c.dislikedBy,
-    replies: overrides?.replies !== undefined ? overrides.replies : c.replies
+    replies: overrides?.replies !== undefined ? overrides.replies : c.replies,
+    userVote: overrides?.userVote !== undefined ? overrides.userVote : c.userVote
   };
 }

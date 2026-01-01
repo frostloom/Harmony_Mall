@@ -18,7 +18,7 @@ import { Context } from '@ohos.abilityAccessCtrl';
 import Comment, { IComment, IReply } from '../bean/Comment';
 import { SERVER_ENABLED } from '../constants/ServerConfig';
 import { CommentApi } from '../network/ApiService';
-import { PostCommentRequest } from '../network/ApiModels';
+import { PostCommentRequest, ApiResponse } from '../network/ApiModels';
 
 /**
  * Comment Manager - handles comment storage and retrieval
@@ -158,10 +158,11 @@ export class CommentManager {
                   avatar: r.user.avatar,
                   content: r.content,
                   timestamp: new Date(r.createdAt).getTime(),
-                  likes: 0,
-                  dislikes: 0,
+                  likes: r.likeCount || 0,
+                  dislikes: r.dislikeCount || 0,
                   likedBy: [],
-                  dislikedBy: []
+                  dislikedBy: [],
+                  userVote: r.userVote || undefined
                 };
                 replies.push(reply);
               }
@@ -172,11 +173,12 @@ export class CommentManager {
                 avatar: item.user.avatar,
                 content: item.content,
                 timestamp: new Date(item.createdAt).getTime(),
-                likes: item.likeCount,
-                dislikes: 0,
+                likes: item.likeCount || 0,
+                dislikes: item.dislikeCount || 0,
                 likedBy: [],
                 dislikedBy: [],
-                replies: replies
+                replies: replies,
+                userVote: item.userVote || undefined
               };
               serverComments.push(comment);
             }
@@ -221,6 +223,24 @@ export class CommentManager {
         return false;
       }
 
+      // 服务器模式：先调用服务器删除
+      if (SERVER_ENABLED) {
+        try {
+          const commentIdNum = parseInt(commentId);
+          if (!isNaN(commentIdNum)) {
+            const response = await CommentApi.deleteComment(commentIdNum);
+            if (response.code !== 200) {
+              console.error('CommentManager: Server rejected delete, code=' + response.code);
+              return false;
+            }
+          }
+        } catch (err) {
+          console.error('CommentManager: Failed to delete comment on server', err);
+          return false;
+        }
+      }
+
+      // 服务器成功后，删除本地缓存
       const comments = await CommentManager.getAllComments();
       console.log('CommentManager: Total comments before delete:', comments.length);
 
@@ -248,34 +268,82 @@ export class CommentManager {
       }
 
       const comments = await CommentManager.getAllComments();
-      const comment = comments.find(c => c.id === commentId);
-
+      
+      // 先在顶级评论中查找
+      let comment: IComment | undefined = comments.find(c => c.id === commentId);
+      let reply: IReply | undefined;
+      
+      // 如果找不到，在回复中查找
       if (!comment) {
-        console.error('Comment not found');
-        return false;
+        for (const c of comments) {
+          if (c.replies) {
+            reply = c.replies.find(r => r.id === commentId);
+            if (reply) {
+              comment = c; // 保留父评论引用
+              break;
+            }
+          }
+        }
       }
 
-      // Initialize arrays if undefined
-      if (!comment.likedBy) comment.likedBy = [];
-      if (!comment.dislikedBy) comment.dislikedBy = [];
+      // 获取当前投票状态
+      const isLiked = reply ? reply.userVote === 'like' : (comment ? comment.userVote === 'like' : false);
 
-      // Remove from dislike if exists
-      const dislikeIndex = comment.dislikedBy.indexOf(username);
-      if (dislikeIndex > -1) {
-        comment.dislikedBy.splice(dislikeIndex, 1);
-        comment.dislikes = Math.max(0, comment.dislikes - 1);
-      }
-
-      // Toggle like
-      const likeIndex = comment.likedBy.indexOf(username);
-      if (likeIndex > -1) {
-        // Unlike
-        comment.likedBy.splice(likeIndex, 1);
-        comment.likes = Math.max(0, comment.likes - 1);
+      // 服务器模式：先同步到服务器
+      if (SERVER_ENABLED) {
+        try {
+          const commentIdNum = parseInt(commentId);
+          if (!isNaN(commentIdNum)) {
+            let response: ApiResponse;
+            if (isLiked) {
+              // 已经点赞，取消点赞
+              response = await CommentApi.unlikeComment(commentIdNum);
+            } else {
+              // 未点赞，点赞
+              response = await CommentApi.likeComment(commentIdNum);
+            }
+            if (response.code !== 200) {
+              console.error('CommentManager: Server rejected like/unlike');
+              return false;
+            }
+            // 使用服务器返回的数据更新本地
+            const data = response.data as Record<string, Object>;
+            if (reply) {
+              reply.likes = (data['likeCount'] as number) || 0;
+              reply.dislikes = (data['dislikeCount'] as number) || 0;
+              reply.userVote = data['userVote'] as string || undefined;
+            } else if (comment) {
+              comment.likes = (data['likeCount'] as number) || 0;
+              comment.dislikes = (data['dislikeCount'] as number) || 0;
+              comment.userVote = data['userVote'] as string || undefined;
+            }
+            
+            // 服务器模式下直接返回成功，让调用者重新加载
+            return true;
+          }
+        } catch (err) {
+          console.error('CommentManager: Failed to sync like to server', err);
+          return false;
+        }
       } else {
-        // Like
-        comment.likedBy.push(username);
-        comment.likes = (comment.likes || 0) + 1;
+        // 本地模式：手动切换
+        if (!comment && !reply) {
+          console.error('Comment not found');
+          return false;
+        }
+        
+        const target = reply || comment!;
+        if (isLiked) {
+          target.likes = Math.max(0, target.likes - 1);
+          target.userVote = undefined;
+        } else {
+          // 如果之前是踩，先移除踩
+          if (target.userVote === 'dislike') {
+            target.dislikes = Math.max(0, target.dislikes - 1);
+          }
+          target.likes = (target.likes || 0) + 1;
+          target.userVote = 'like';
+        }
       }
 
       await CommentManager.preferencesInstance.put(CommentManager.COMMENTS_KEY, JSON.stringify(comments));
@@ -298,34 +366,82 @@ export class CommentManager {
       }
 
       const comments = await CommentManager.getAllComments();
-      const comment = comments.find(c => c.id === commentId);
-
+      
+      // 先在顶级评论中查找
+      let comment: IComment | undefined = comments.find(c => c.id === commentId);
+      let reply: IReply | undefined;
+      
+      // 如果找不到，在回复中查找
       if (!comment) {
-        console.error('Comment not found');
-        return false;
+        for (const c of comments) {
+          if (c.replies) {
+            reply = c.replies.find(r => r.id === commentId);
+            if (reply) {
+              comment = c; // 保留父评论引用
+              break;
+            }
+          }
+        }
       }
 
-      // Initialize arrays if undefined
-      if (!comment.likedBy) comment.likedBy = [];
-      if (!comment.dislikedBy) comment.dislikedBy = [];
+      // 获取当前投票状态
+      const isDisliked = reply ? reply.userVote === 'dislike' : (comment ? comment.userVote === 'dislike' : false);
 
-      // Remove from like if exists
-      const likeIndex = comment.likedBy.indexOf(username);
-      if (likeIndex > -1) {
-        comment.likedBy.splice(likeIndex, 1);
-        comment.likes = Math.max(0, comment.likes - 1);
-      }
-
-      // Toggle dislike
-      const dislikeIndex = comment.dislikedBy.indexOf(username);
-      if (dislikeIndex > -1) {
-        // Remove dislike
-        comment.dislikedBy.splice(dislikeIndex, 1);
-        comment.dislikes = Math.max(0, comment.dislikes - 1);
+      // 服务器模式：先同步到服务器
+      if (SERVER_ENABLED) {
+        try {
+          const commentIdNum = parseInt(commentId);
+          if (!isNaN(commentIdNum)) {
+            let response: ApiResponse;
+            if (isDisliked) {
+              // 已经踩，取消踩
+              response = await CommentApi.undislikeComment(commentIdNum);
+            } else {
+              // 未踩，踩
+              response = await CommentApi.dislikeComment(commentIdNum);
+            }
+            if (response.code !== 200) {
+              console.error('CommentManager: Server rejected dislike/undislike');
+              return false;
+            }
+            // 使用服务器返回的数据更新本地
+            const data = response.data as Record<string, Object>;
+            if (reply) {
+              reply.likes = (data['likeCount'] as number) || 0;
+              reply.dislikes = (data['dislikeCount'] as number) || 0;
+              reply.userVote = data['userVote'] as string || undefined;
+            } else if (comment) {
+              comment.likes = (data['likeCount'] as number) || 0;
+              comment.dislikes = (data['dislikeCount'] as number) || 0;
+              comment.userVote = data['userVote'] as string || undefined;
+            }
+            
+            // 服务器模式下直接返回成功，让调用者重新加载
+            return true;
+          }
+        } catch (err) {
+          console.error('CommentManager: Failed to sync dislike to server', err);
+          return false;
+        }
       } else {
-        // Dislike
-        comment.dislikedBy.push(username);
-        comment.dislikes = (comment.dislikes || 0) + 1;
+        // 本地模式：手动切换
+        if (!comment && !reply) {
+          console.error('Comment not found');
+          return false;
+        }
+        
+        const target = reply || comment!;
+        if (isDisliked) {
+          target.dislikes = Math.max(0, target.dislikes - 1);
+          target.userVote = undefined;
+        } else {
+          // 如果之前是赞，先移除赞
+          if (target.userVote === 'like') {
+            target.likes = Math.max(0, target.likes - 1);
+          }
+          target.dislikes = (target.dislikes || 0) + 1;
+          target.userVote = 'dislike';
+        }
       }
 
       await CommentManager.preferencesInstance.put(CommentManager.COMMENTS_KEY, JSON.stringify(comments));

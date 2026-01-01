@@ -416,6 +416,9 @@ export class CommentReplyInfo {
   id: number = 0;
   content: string = '';
   user: UserInfo = new UserInfo();
+  likeCount: number = 0;
+  dislikeCount: number = 0;
+  userVote: string | null = null; // 'like', 'dislike', 或 null
   createdAt: string = '';
 }
 
@@ -429,6 +432,8 @@ export class CommentInfo {
   rating: number = 5;
   images: string[] = [];
   likeCount: number = 0;
+  dislikeCount: number = 0;
+  userVote: string | null = null; // 'like', 'dislike', 或 null
   user: UserInfo = new UserInfo();
   replies: CommentReplyInfo[] = [];
   createdAt: string = '';
@@ -672,6 +677,8 @@ export function createCommentInfo(obj: Object): CommentInfo {
   comment.content = (data['content'] as string) || '';
   comment.rating = (data['rating'] as number) || 5;
   comment.likeCount = (data['likeCount'] as number) || 0;
+  comment.dislikeCount = (data['dislikeCount'] as number) || 0;
+  comment.userVote = (data['userVote'] as string) || null;
   comment.createdAt = (data['createdAt'] as string) || '';
   
   if (data['user']) {
@@ -689,6 +696,9 @@ export function createCommentInfo(obj: Object): CommentInfo {
       const reply = new CommentReplyInfo();
       reply.id = (replyData['id'] as number) || 0;
       reply.content = (replyData['content'] as string) || '';
+      reply.likeCount = (replyData['likeCount'] as number) || 0;
+      reply.dislikeCount = (replyData['dislikeCount'] as number) || 0;
+      reply.userVote = (replyData['userVote'] as string) || null;
       reply.createdAt = (replyData['createdAt'] as string) || '';
       if (replyData['user']) {
         reply.user = createUserInfo(replyData['user']);

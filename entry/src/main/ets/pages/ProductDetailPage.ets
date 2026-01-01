@@ -195,9 +195,10 @@ struct ProductDetailPage {
   async loadComments(): Promise<void> {
     if (this.product && this.product.id) {
       const newComments = await CommentManager.getCommentsByProductId(this.product.id);
-      // Assign directly, no need for slice since it's already a new array from database
-      this.comments = newComments;
-      console.log('Loaded comments:', this.comments.length);
+      // 使用新数组并增加 refreshCounter 强制触发 UI 更新
+      this.comments = [...newComments];
+      this.refreshCounter++;
+      console.log('Loaded comments:', this.comments.length, 'refreshCounter:', this.refreshCounter);
     }
   }
 
@@ -218,40 +219,11 @@ struct ProductDetailPage {
       return;
     }
 
-    // 1. 立即创建新评论对象并添加到本地状态
-    const newComment: IComment = {
-      id: Date.now().toString(),
-      productId: this.product.id,
-      username: this.currentUsername,
-      avatar: this.currentUserAvatar,
-      content: this.commentInput,
-      timestamp: Date.now(),
-      likes: 0,
-      dislikes: 0,
-      likedBy: [],
-      dislikedBy: [],
-      replies: []
-    };
-
-    // 2. 立即更新UI（添加到数组开头，最新评论在上面）
-    const temp: IComment[] = [newComment];
-    for (let i = 0; i < this.comments.length; i++) {
-      temp.push(this.comments[i]);
-    }
-    this.comments = temp;
-    this.refreshCounter++;
-
-    // 3. 清空输入框
+    // 保存输入内容并清空输入框
     const commentContent = this.commentInput;
     this.commentInput = '';
 
-    // 4. 显示成功提示
-    promptAction.showToast({
-      message: '✅ 评论成功',
-      duration: 1500
-    });
-
-    // 5. 后台保存到数据库
+    // 调用服务器发布评论
     const success = await CommentManager.addComment(
       this.product.id,
       this.currentUsername,
@@ -259,9 +231,16 @@ struct ProductDetailPage {
       this.currentUserAvatar
     );
 
-    if (!success) {
-      // 如果保存失败，从列表中移除
-      this.comments = this.comments.filter(c => c.id !== newComment.id);
+    if (success) {
+      // 服务器成功后，重新加载评论列表以获取正确的 ID
+      await this.loadComments();
+      promptAction.showToast({
+        message: '✅ 评论成功',
+        duration: 1500
+      });
+    } else {
+      // 评论失败，恢复输入内容
+      this.commentInput = commentContent;
       promptAction.showToast({
         message: '❌ 评论失败，请重试',
         duration: 2000
@@ -270,18 +249,14 @@ struct ProductDetailPage {
   }
 
   async handleDeleteComment(commentId: string): Promise<void> {
-    // 1. 立即从本地状态中删除
-    this.comments = this.comments.filter(c => c.id !== commentId);
-
-    // 2. 显示成功提示
-    promptAction.showToast({ message: '删除成功' });
-
-    // 3. 后台从数据库删除
+    // 先调用服务器删除
     const success = await CommentManager.deleteComment(commentId);
 
-    if (!success) {
-      // 如果删除失败，重新加载评论
+    if (success) {
+      // 服务器删除成功后，重新加载评论
       await this.loadComments();
+      promptAction.showToast({ message: '删除成功' });
+    } else {
       promptAction.showToast({ message: '删除失败，请重试' });
     }
   }
@@ -296,42 +271,15 @@ struct ProductDetailPage {
       return;
     }
 
-    // Get the comment
-    const comment = this.comments[commentIndex];
-    console.log('Current likes:', comment.likes, 'likedBy:', comment.likedBy);
-
-    // Initialize arrays if undefined
-    if (!comment.likedBy) comment.likedBy = [];
-    if (!comment.dislikedBy) comment.dislikedBy = [];
-
-    // Remove from dislike if exists
-    const dislikeIndex = comment.dislikedBy.indexOf(this.currentUsername);
-    if (dislikeIndex > -1) {
-      comment.dislikedBy.splice(dislikeIndex, 1);
-      comment.dislikes = Math.max(0, (comment.dislikes || 0) - 1);
+    // 调用服务器API
+    const success = await CommentManager.toggleLike(commentId, this.currentUsername);
+    if (!success) {
+      promptAction.showToast({ message: '操作失败，请重试' });
+      return;
     }
 
-    // Toggle like
-    const likeIndex = comment.likedBy.indexOf(this.currentUsername);
-    if (likeIndex > -1) {
-      // Remove like (撤销点赞)
-      comment.likedBy.splice(likeIndex, 1);
-      comment.likes = Math.max(0, (comment.likes || 0) - 1);
-      console.log('Removed like, new likes:', comment.likes);
-    } else {
-      // Add like (点赞)
-      comment.likedBy.push(this.currentUsername);
-      comment.likes = (comment.likes || 0) + 1;
-      console.log('Added like, new likes:', comment.likes);
-    }
-
-    // Force UI update by incrementing refresh counter
-    this.refreshCounter++;
-
-    console.log('UI updated, new likes:', this.comments[commentIndex].likes, 'refreshCounter:', this.refreshCounter);
-
-    // Save to database in background
-    await CommentManager.toggleLike(commentId, this.currentUsername);
+    // 重新加载评论以获取最新状态
+    await this.loadComments();
   }
 
   async handleDislikeComment(commentId: string): Promise<void> {
@@ -344,42 +292,15 @@ struct ProductDetailPage {
       return;
     }
 
-    // Get the comment
-    const comment = this.comments[commentIndex];
-    console.log('Current dislikes:', comment.dislikes, 'dislikedBy:', comment.dislikedBy);
-
-    // Initialize arrays if undefined
-    if (!comment.likedBy) comment.likedBy = [];
-    if (!comment.dislikedBy) comment.dislikedBy = [];
-
-    // Remove from like if exists
-    const likeIndex = comment.likedBy.indexOf(this.currentUsername);
-    if (likeIndex > -1) {
-      comment.likedBy.splice(likeIndex, 1);
-      comment.likes = Math.max(0, (comment.likes || 0) - 1);
+    // 调用服务器API
+    const success = await CommentManager.toggleDislike(commentId, this.currentUsername);
+    if (!success) {
+      promptAction.showToast({ message: '操作失败，请重试' });
+      return;
     }
 
-    // Toggle dislike
-    const dislikeIndex = comment.dislikedBy.indexOf(this.currentUsername);
-    if (dislikeIndex > -1) {
-      // Remove dislike (撤销点踩)
-      comment.dislikedBy.splice(dislikeIndex, 1);
-      comment.dislikes = Math.max(0, (comment.dislikes || 0) - 1);
-      console.log('Removed dislike, new dislikes:', comment.dislikes);
-    } else {
-      // Add dislike (点踩)
-      comment.dislikedBy.push(this.currentUsername);
-      comment.dislikes = (comment.dislikes || 0) + 1;
-      console.log('Added dislike, new dislikes:', comment.dislikes);
-    }
-
-    // Force UI update by incrementing refresh counter
-    this.refreshCounter++;
-
-    console.log('UI updated, new dislikes:', this.comments[commentIndex].dislikes, 'refreshCounter:', this.refreshCounter);
-
-    // Save to database in background
-    await CommentManager.toggleDislike(commentId, this.currentUsername);
+    // 重新加载评论以获取最新状态
+    await this.loadComments();
   }
 
   handleReplyToComment(commentId: string, username: string): void {
@@ -395,60 +316,18 @@ struct ProductDetailPage {
       return;
     }
 
-    // 1. 找到要回复的评论
-    const comment = this.comments.find(c => c.id === this.replyingToCommentId);
-    if (!comment) {
-      promptAction.showToast({ message: '评论不存在' });
-      return;
-    }
-
-    // 2. 立即创建新回复对象
-    const newReply: IReply = {
-      id: Date.now().toString(),
-      commentId: this.replyingToCommentId,
-      username: this.currentUsername,
-      avatar: this.currentUserAvatar,
-      content: this.replyInput,
-      timestamp: Date.now(),
-      replyToUsername: this.replyingToUsername,
-      likes: 0,
-      dislikes: 0,
-      likedBy: [],
-      dislikedBy: []
-    };
-
-    // 3. 立即添加到本地状态 - 创建新的 replies 数组
-    if (!comment.replies) {
-      comment.replies = [];
-    }
-
-    // 创建新的 replies 数组引用
-    const newReplies: IReply[] = [];
-    for (let i = 0; i < comment.replies.length; i++) {
-      newReplies.push(comment.replies[i]);
-    }
-    newReplies.push(newReply);
-    comment.replies = newReplies;
-
-    // 4. 触发UI更新
-    this.refreshCounter++;
-
-    console.log('Reply added, total replies:', comment.replies.length, 'refreshCounter:', this.refreshCounter);
-
-    // 5. 保存输入内容并清空状态
+    // 保存输入内容
     const replyContent = this.replyInput;
     const replyingToCommentId = this.replyingToCommentId;
     const replyingToUsername = this.replyingToUsername;
 
+    // 清空状态
     this.replyInput = '';
     this.showReplyInput = false;
     this.replyingToCommentId = '';
     this.replyingToUsername = '';
 
-    // 6. 显示成功提示
-    promptAction.showToast({ message: '回复成功' });
-
-    // 7. 后台保存到数据库
+    // 调用服务器保存回复
     const success = await CommentManager.addReply(
       replyingToCommentId,
       this.currentUsername,
@@ -457,13 +336,16 @@ struct ProductDetailPage {
       replyingToUsername
     );
 
-    if (!success) {
-      // 如果保存失败，从列表中移除
-      const failedComment = this.comments.find(c => c.id === replyingToCommentId);
-      if (failedComment && failedComment.replies) {
-        failedComment.replies = failedComment.replies.filter(r => r.id !== newReply.id);
-        this.refreshCounter++;
-      }
+    if (success) {
+      // 服务器成功后，重新加载评论列表以获取正确的 ID
+      await this.loadComments();
+      promptAction.showToast({ message: '回复成功' });
+    } else {
+      // 回复失败，恢复输入状态
+      this.replyInput = replyContent;
+      this.replyingToCommentId = replyingToCommentId;
+      this.replyingToUsername = replyingToUsername;
+      this.showReplyInput = true;
       promptAction.showToast({ message: '回复失败，请重试' });
     }
   }
@@ -476,25 +358,14 @@ struct ProductDetailPage {
   }
 
   async handleDeleteReply(commentId: string, replyId: string): Promise<void> {
-    // 1. 找到评论
-    const comment = this.comments.find(c => c.id === commentId);
-    if (!comment || !comment.replies) return;
+    // 回复也是评论，用评论的删除 API
+    const success = await CommentManager.deleteComment(replyId);
 
-    // 2. 立即从本地状态中删除回复
-    comment.replies = comment.replies.filter(r => r.id !== replyId);
-
-    // 3. 触发UI更新
-    this.refreshCounter++;
-
-    // 4. 显示成功提示
-    promptAction.showToast({ message: '删除成功' });
-
-    // 5. 后台从数据库删除
-    const success = await CommentManager.deleteReply(commentId, replyId);
-
-    if (!success) {
-      // 如果删除失败，重新加载评论
+    if (success) {
+      // 服务器删除成功后，重新加载评论
       await this.loadComments();
+      promptAction.showToast({ message: '删除成功' });
+    } else {
       promptAction.showToast({ message: '删除失败，请重试' });
     }
   }
@@ -502,109 +373,29 @@ struct ProductDetailPage {
   async handleLikeReply(commentId: string, replyId: string): Promise<void> {
     console.log('handleLikeReply called for comment:', commentId, 'reply:', replyId);
 
-    // Find the comment index
-    const commentIndex = this.comments.findIndex(c => c.id === commentId);
-    if (commentIndex === -1 || !this.comments[commentIndex].replies) {
-      console.log('Comment or replies not found');
+    // 回复也是评论，用评论的点赞 API
+    const success = await CommentManager.toggleLike(replyId, this.currentUsername);
+    if (!success) {
+      promptAction.showToast({ message: '操作失败，请重试' });
       return;
     }
 
-    const comment = this.comments[commentIndex];
-    const replyIndex = comment.replies.findIndex(r => r.id === replyId);
-    if (replyIndex === -1) {
-      console.log('Reply not found');
-      return;
-    }
-
-    const reply = comment.replies[replyIndex];
-    console.log('Current reply likes:', reply.likes, 'likedBy:', reply.likedBy);
-
-    // Initialize arrays if undefined
-    if (!reply.likedBy) reply.likedBy = [];
-    if (!reply.dislikedBy) reply.dislikedBy = [];
-
-    // Remove from dislike if exists
-    const dislikeIndex = reply.dislikedBy.indexOf(this.currentUsername);
-    if (dislikeIndex > -1) {
-      reply.dislikedBy.splice(dislikeIndex, 1);
-      reply.dislikes = Math.max(0, (reply.dislikes || 0) - 1);
-    }
-
-    // Toggle like
-    const likeIndex = reply.likedBy.indexOf(this.currentUsername);
-    if (likeIndex > -1) {
-      // Remove like (撤销点赞)
-      reply.likedBy.splice(likeIndex, 1);
-      reply.likes = Math.max(0, (reply.likes || 0) - 1);
-      console.log('Removed reply like, new likes:', reply.likes);
-    } else {
-      // Add like (点赞)
-      reply.likedBy.push(this.currentUsername);
-      reply.likes = (reply.likes || 0) + 1;
-      console.log('Added reply like, new likes:', reply.likes);
-    }
-
-    // Force UI update
-    this.refreshCounter++;
-
-    console.log('UI updated, new reply likes:', this.comments[commentIndex].replies[replyIndex].likes, 'refreshCounter:', this.refreshCounter);
-
-    // Save to database in background
-    await CommentManager.toggleReplyLike(commentId, replyId, this.currentUsername);
+    // 重新加载评论以获取最新状态
+    await this.loadComments();
   }
 
   async handleDislikeReply(commentId: string, replyId: string): Promise<void> {
     console.log('handleDislikeReply called for comment:', commentId, 'reply:', replyId);
 
-    // Find the comment index
-    const commentIndex = this.comments.findIndex(c => c.id === commentId);
-    if (commentIndex === -1 || !this.comments[commentIndex].replies) {
-      console.log('Comment or replies not found');
+    // 回复也是评论，用评论的踩 API
+    const success = await CommentManager.toggleDislike(replyId, this.currentUsername);
+    if (!success) {
+      promptAction.showToast({ message: '操作失败，请重试' });
       return;
     }
 
-    const comment = this.comments[commentIndex];
-    const replyIndex = comment.replies.findIndex(r => r.id === replyId);
-    if (replyIndex === -1) {
-      console.log('Reply not found');
-      return;
-    }
-
-    const reply = comment.replies[replyIndex];
-    console.log('Current reply dislikes:', reply.dislikes, 'dislikedBy:', reply.dislikedBy);
-
-    // Initialize arrays if undefined
-    if (!reply.likedBy) reply.likedBy = [];
-    if (!reply.dislikedBy) reply.dislikedBy = [];
-
-    // Remove from like if exists
-    const likeIndex = reply.likedBy.indexOf(this.currentUsername);
-    if (likeIndex > -1) {
-      reply.likedBy.splice(likeIndex, 1);
-      reply.likes = Math.max(0, (reply.likes || 0) - 1);
-    }
-
-    // Toggle dislike
-    const dislikeIndex = reply.dislikedBy.indexOf(this.currentUsername);
-    if (dislikeIndex > -1) {
-      // Remove dislike (撤销点踩)
-      reply.dislikedBy.splice(dislikeIndex, 1);
-      reply.dislikes = Math.max(0, (reply.dislikes || 0) - 1);
-      console.log('Removed reply dislike, new dislikes:', reply.dislikes);
-    } else {
-      // Add dislike (点踩)
-      reply.dislikedBy.push(this.currentUsername);
-      reply.dislikes = (reply.dislikes || 0) + 1;
-      console.log('Added reply dislike, new dislikes:', reply.dislikes);
-    }
-
-    // Force UI update
-    this.refreshCounter++;
-
-    console.log('UI updated, new reply dislikes:', this.comments[commentIndex].replies[replyIndex].dislikes, 'refreshCounter:', this.refreshCounter);
-
-    // Save to database in background
-    await CommentManager.toggleReplyDislike(commentId, replyId, this.currentUsername);
+    // 重新加载评论以获取最新状态
+    await this.loadComments();
   }
 
   handleReplyToReply(commentId: string, replyUsername: string): void {
@@ -995,32 +786,30 @@ struct ProductDetailPage {
                           Row() {
                             // Like Button
                             Row({ space: 4 }) {
-                              Text(comment.likedBy && comment.likedBy.includes(this.currentUsername) ? '👍' : '👍🏻')
+                              Text(comment.userVote === 'like' ? '👍' : '👍🏻')
                                 .fontSize(14)
                               Text(comment.likes > 0 ? `${comment.likes}` : '赞')
                                 .fontSize(12)
-                                .fontColor(comment.likedBy && comment.likedBy.includes(this.currentUsername) ? '#FF6B00' : '#999999')
+                                .fontColor(comment.userVote === 'like' ? '#FF6B00' : '#999999')
                             }
                             .padding({ left: 8, right: 8, top: 4, bottom: 4 })
                             .borderRadius(12)
-                            .backgroundColor('#FFE7F1')
+                            .backgroundColor(comment.userVote === 'like' ? '#FFD9E8' : '#FFE7F1')
                             .onClick(() => {
                               this.handleLikeComment(comment.id);
                             })
 
                             // Dislike Button
                             Row({ space: 4 }) {
-                              Text(comment.dislikedBy && comment.dislikedBy.includes(this.currentUsername) ? '👎' : '👎🏻')
+                              Text(comment.userVote === 'dislike' ? '👎' : '👎🏻')
                                 .fontSize(14)
-                              if (comment.dislikes > 0) {
-                                Text(`${comment.dislikes}`)
-                                  .fontSize(12)
-                                  .fontColor('#999999')
-                              }
+                              Text(comment.dislikes > 0 ? `${comment.dislikes}` : '踩')
+                                .fontSize(12)
+                                .fontColor(comment.userVote === 'dislike' ? '#FF6B00' : '#999999')
                             }
                             .padding({ left: 8, right: 8, top: 4, bottom: 4 })
                             .borderRadius(12)
-                            .backgroundColor('#F6F6F6')
+                            .backgroundColor(comment.userVote === 'dislike' ? '#E8E8E8' : '#F6F6F6')
                             .margin({ left: 8 })
                             .onClick(() => {
                               this.handleDislikeComment(comment.id);
@@ -1140,32 +929,30 @@ struct ProductDetailPage {
                                 Row() {
                                   // Like Button
                                   Row({ space: 4 }) {
-                                    Text(reply.likedBy && reply.likedBy.includes(this.currentUsername) ? '👍' : '👍🏻')
+                                    Text(reply.userVote === 'like' ? '👍' : '👍🏻')
                                       .fontSize(12)
                                     Text(reply.likes > 0 ? `${reply.likes}` : '赞')
                                       .fontSize(11)
-                                      .fontColor(reply.likedBy && reply.likedBy.includes(this.currentUsername) ? '#FF6B00' : '#999999')
+                                      .fontColor(reply.userVote === 'like' ? '#FF6B00' : '#999999')
                                   }
                                   .padding({ left: 6, right: 6, top: 3, bottom: 3 })
                                   .borderRadius(10)
-                                  .backgroundColor('#FFE7F1')
+                                  .backgroundColor(reply.userVote === 'like' ? '#FFD9E8' : '#FFE7F1')
                                   .onClick(() => {
                                     this.handleLikeReply(comment.id, reply.id);
                                   })
 
                                   // Dislike Button
                                   Row({ space: 4 }) {
-                                    Text(reply.dislikedBy && reply.dislikedBy.includes(this.currentUsername) ? '👎' : '👎🏻')
+                                    Text(reply.userVote === 'dislike' ? '👎' : '👎🏻')
                                       .fontSize(12)
-                                    if (reply.dislikes > 0) {
-                                      Text(`${reply.dislikes}`)
-                                        .fontSize(11)
-                                        .fontColor('#999999')
-                                    }
+                                    Text(reply.dislikes > 0 ? `${reply.dislikes}` : '踩')
+                                      .fontSize(11)
+                                      .fontColor(reply.userVote === 'dislike' ? '#FF6B00' : '#999999')
                                   }
                                   .padding({ left: 6, right: 6, top: 3, bottom: 3 })
                                   .borderRadius(10)
-                                  .backgroundColor('#F6F6F6')
+                                  .backgroundColor(reply.userVote === 'dislike' ? '#E8E8E8' : '#F6F6F6')
                                   .margin({ left: 6 })
                                   .onClick(() => {
                                     this.handleDislikeReply(comment.id, reply.id);

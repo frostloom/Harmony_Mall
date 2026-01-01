@@ -791,6 +791,116 @@ export class CommentApi {
     errorResponse.message = 'Failed to parse response';
     return errorResponse;
   }
+  
+  /**
+   * 点赞评论
+   */
+  static async likeComment(commentId: number): Promise<ApiResponse> {
+    const response = await httpClient.post(`/comments/${commentId}/like`, '{}');
+    
+    const result = parseJsonSafe(response.data);
+    if (result) {
+      const data = result as Record<string, Object>;
+      const apiResponse = new ApiResponse();
+      apiResponse.code = getResponseCode(data, response.code);
+      apiResponse.message = (data['message'] as string) || '';
+      apiResponse.data = data['data'] || null;
+      return apiResponse;
+    }
+    
+    const errorResponse = new ApiResponse();
+    errorResponse.code = response.code;
+    errorResponse.message = 'Failed to parse response';
+    return errorResponse;
+  }
+  
+  /**
+   * 取消点赞评论
+   */
+  static async unlikeComment(commentId: number): Promise<ApiResponse> {
+    const response = await httpClient.delete(`/comments/${commentId}/like`);
+    
+    const result = parseJsonSafe(response.data);
+    if (result) {
+      const data = result as Record<string, Object>;
+      const apiResponse = new ApiResponse();
+      apiResponse.code = getResponseCode(data, response.code);
+      apiResponse.message = (data['message'] as string) || '';
+      apiResponse.data = data['data'] || null;
+      return apiResponse;
+    }
+    
+    const errorResponse = new ApiResponse();
+    errorResponse.code = response.code;
+    errorResponse.message = 'Failed to parse response';
+    return errorResponse;
+  }
+  
+  /**
+   * 踩评论
+   */
+  static async dislikeComment(commentId: number): Promise<ApiResponse> {
+    const response = await httpClient.post(`/comments/${commentId}/dislike`, '{}');
+    
+    const result = parseJsonSafe(response.data);
+    if (result) {
+      const data = result as Record<string, Object>;
+      const apiResponse = new ApiResponse();
+      apiResponse.code = getResponseCode(data, response.code);
+      apiResponse.message = (data['message'] as string) || '';
+      apiResponse.data = data['data'] || null;
+      return apiResponse;
+    }
+    
+    const errorResponse = new ApiResponse();
+    errorResponse.code = response.code;
+    errorResponse.message = 'Failed to parse response';
+    return errorResponse;
+  }
+  
+  /**
+   * 取消踩评论
+   */
+  static async undislikeComment(commentId: number): Promise<ApiResponse> {
+    const response = await httpClient.delete(`/comments/${commentId}/dislike`);
+    
+    const result = parseJsonSafe(response.data);
+    if (result) {
+      const data = result as Record<string, Object>;
+      const apiResponse = new ApiResponse();
+      apiResponse.code = getResponseCode(data, response.code);
+      apiResponse.message = (data['message'] as string) || '';
+      apiResponse.data = data['data'] || null;
+      return apiResponse;
+    }
+    
+    const errorResponse = new ApiResponse();
+    errorResponse.code = response.code;
+    errorResponse.message = 'Failed to parse response';
+    return errorResponse;
+  }
+
+  /**
+   * 删除评论
+   */
+  static async deleteComment(commentId: number): Promise<ApiResponse> {
+    const response = await httpClient.delete(`/comments/${commentId}`);
+    
+    const result = parseJsonSafe(response.data);
+    if (result) {
+      const data = result as Record<string, Object>;
+      const apiResponse = new ApiResponse();
+      apiResponse.code = getResponseCode(data, response.code);
+      apiResponse.message = (data['message'] as string) || '';
+      apiResponse.data = data['data'] || null;
+      return apiResponse;
+    }
+    
+    const errorResponse = new ApiResponse();
+    errorResponse.code = response.code;
+    errorResponse.message = 'Failed to parse response';
+    return errorResponse;
+  }
 }
 
 /**
