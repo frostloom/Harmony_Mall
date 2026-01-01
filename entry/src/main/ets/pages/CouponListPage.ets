@@ -48,28 +48,47 @@ struct CouponListPage {
     // 只统计可用的优惠券（未使用且未过期）
     this.totalCount = allCoupons.filter(c => !c.isUsed && !this.isExpired(c.expiryDate)).length;
     
-    // Group coupons by name + amount + minSpend + productCategory
+    // Group coupons by name + amount + minSpend + productCategory + expired status
+    // 按过期状态分开分组，保证过期的和未过期的不混在一起
     const groups = new Map<string, GroupedCoupon>();
     
     for (const coupon of allCoupons) {
-      const key = `${coupon.name}-${coupon.amount}-${coupon.minSpend}-${coupon.productCategory}`;
+      const isExpiredCoupon = this.isExpired(coupon.expiryDate);
+      // 加入过期状态作为分组key的一部分
+      const key = `${coupon.name}-${coupon.amount}-${coupon.minSpend}-${coupon.productCategory}-${isExpiredCoupon}`;
       
       if (groups.has(key)) {
         const group = groups.get(key)!;
         group.count++;
-        if (!coupon.isUsed && !this.isExpired(coupon.expiryDate)) {
+        if (!coupon.isUsed && !isExpiredCoupon) {
           group.unusedCount++;
         }
       } else {
         groups.set(key, {
           coupon: coupon,
           count: 1,
-          unusedCount: (!coupon.isUsed && !this.isExpired(coupon.expiryDate)) ? 1 : 0
+          unusedCount: (!coupon.isUsed && !isExpiredCoupon) ? 1 : 0
         });
       }
     }
     
-    this.groupedCoupons = Array.from(groups.values());
+    // 排序：可用的在前，已用完的次之，过期的最后
+    const sortedGroups = Array.from(groups.values()).sort((a, b) => {
+      const aExpired = this.isExpired(a.coupon.expiryDate);
+      const bExpired = this.isExpired(b.coupon.expiryDate);
+      
+      // 过期的排最后
+      if (aExpired && !bExpired) return 1;
+      if (!aExpired && bExpired) return -1;
+      
+      // 同为过期或不过期时，可用的排前面
+      if (a.unusedCount > 0 && b.unusedCount === 0) return -1;
+      if (a.unusedCount === 0 && b.unusedCount > 0) return 1;
+      
+      return 0;
+    });
+    
+    this.groupedCoupons = sortedGroups;
     this.isLoading = false;
   }
 
@@ -82,6 +101,26 @@ struct CouponListPage {
     return new Date(expiryDate) < new Date();
   }
 
+  // 获取优惠券颜色：可用粉色，已使用灰色，已过期红灰色
+  getCouponColor(group: GroupedCoupon): string {
+    if (this.isExpired(group.coupon.expiryDate)) {
+      return '#BDBDBD'; // 已过期 - 灰色
+    } else if (group.unusedCount === 0) {
+      return '#BDBDBD'; // 已使用 - 灰色
+    }
+    return '#FF6B9D'; // 可用 - 粉色
+  }
+
+  // 获取左侧背景颜色
+  getLeftBgColor(group: GroupedCoupon): string {
+    if (this.isExpired(group.coupon.expiryDate)) {
+      return '#F5F5F5'; // 已过期
+    } else if (group.unusedCount === 0) {
+      return '#F5F5F5'; // 已使用
+    }
+    return '#FFF0F5'; // 可用 - 淡粉色
+  }
+
   @Builder
   StackedCouponCard(group: GroupedCoupon, index: number) {
     Stack() {
@@ -90,7 +129,7 @@ struct CouponListPage {
         Row()
           .width('94%')
           .height(110)
-          .backgroundColor('rgba(255, 229, 241, 0.6)') // Very light pink
+          .backgroundColor(this.isExpired(group.coupon.expiryDate) ? 'rgba(200, 200, 200, 0.4)' : 'rgba(255, 229, 241, 0.6)')
           .borderRadius(20)
           .position({ x: '3%', y: 12 })
       }
@@ -98,7 +137,7 @@ struct CouponListPage {
         Row()
           .width('97%')
           .height(110)
-          .backgroundColor('rgba(255, 246, 230, 0.8)') // Very light orange
+          .backgroundColor(this.isExpired(group.coupon.expiryDate) ? 'rgba(220, 220, 220, 0.6)' : 'rgba(255, 246, 230, 0.8)')
           .borderRadius(20)
           .position({ x: '1.5%', y: 6 })
       }
@@ -110,19 +149,19 @@ struct CouponListPage {
           Row() {
             Text('¥')
               .fontSize(18)
-              .fontColor(group.unusedCount === 0 ? '#BDBDBD' : '#FF6B9D') // Pink for active
+              .fontColor(this.getCouponColor(group))
               .fontWeight(FontWeight.Bold)
               .margin({ bottom: 4 })
             Text(`${group.coupon.amount}`)
               .fontSize(40)
-              .fontColor(group.unusedCount === 0 ? '#BDBDBD' : '#FF6B9D')
+              .fontColor(this.getCouponColor(group))
               .fontWeight(FontWeight.Bold)
           }
           .alignItems(VerticalAlign.Bottom)
           
           Text(`满${group.coupon.minSpend}可用`)
             .fontSize(12)
-            .fontColor(group.unusedCount === 0 ? '#BDBDBD' : '#FF6B9D')
+            .fontColor(this.getCouponColor(group))
             .opacity(0.8)
             .margin({ top: 2 })
         }
@@ -130,7 +169,7 @@ struct CouponListPage {
         .height('100%')
         .justifyContent(FlexAlign.Center)
         .alignItems(HorizontalAlign.Center)
-        .backgroundColor(group.unusedCount === 0 ? '#F5F5F5' : '#FFF0F5') // Lavender blush
+        .backgroundColor(this.getLeftBgColor(group))
         .borderRadius({ topLeft: 20, bottomLeft: 20 })
         .border({ width: { right: 1 }, color: '#F0F0F0', style: BorderStyle.Dashed })
 
@@ -140,7 +179,7 @@ struct CouponListPage {
             Text(group.coupon.name)
               .fontSize(17)
               .fontWeight(FontWeight.Bold)
-              .fontColor(group.unusedCount === 0 ? '#BDBDBD' : '#333333')
+              .fontColor(this.isExpired(group.coupon.expiryDate) || group.unusedCount === 0 ? '#BDBDBD' : '#333333')
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
               .layoutWeight(1)
@@ -183,8 +222,18 @@ struct CouponListPage {
 
         // Status/Action
         Column() {
-          if (group.unusedCount === 0) {
-            Text('已用完')
+          if (this.isExpired(group.coupon.expiryDate)) {
+            // 已过期状态
+            Text('已过期')
+              .fontSize(12)
+              .fontColor('#E57373')
+              .fontWeight(FontWeight.Medium)
+              .padding({ left: 10, right: 10, top: 6, bottom: 6 })
+              .borderRadius(12)
+              .backgroundColor('#FFEBEE')
+          } else if (group.unusedCount === 0) {
+            // 全部已使用
+            Text('已使用')
               .fontSize(12)
               .fontColor('#BDBDBD')
               .fontWeight(FontWeight.Medium)

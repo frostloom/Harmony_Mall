@@ -1241,18 +1241,11 @@ struct ProductDetailPage {
                suggestedCoupon = 200;
              }
 
-             // 将 Resource 转换为字符串存储（用于 JSON 序列化）
-             let imageUrlStr = '';
-             if (this.product.image_url) {
-               imageUrlStr = this.product.id || JSON.stringify(this.product.image_url);
-             }
-
              const item: IOrderItem = {
                id: this.product.id,
                name: this.product.name,
                price: this.product.price, // 传递原价，让支付页面计算折扣
                quantity: this.buyQuantity,
-               image_url: imageUrlStr,
                selectedColor: color,
                selectedCapacity: capacity
              };

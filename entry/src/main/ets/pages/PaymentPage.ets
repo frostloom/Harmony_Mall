@@ -5,6 +5,49 @@ import { CartManager } from '../common/utils/CartManager';
 import { IOrderItem, IPaymentPageParams, OrderManager, PaymentChannel } from '../common/utils/OrderManager';
 import { findBestCoupon, useCoupon, ICoupon } from '../common/utils/CouponManager';
 
+// 产品ID到图片资源的映射
+function getProductImage(productId: string | undefined): Resource {
+  const imageMap: Record<string, Resource> = {
+    'product_001': $r('app.media.ic_holder_50e'),
+    'product_002': $r('app.media.ic_holder_xs2'),
+    'product_003': $r('app.media.ic_holder_computer'),
+    'product_004': $r('app.media.ic_holder_mouse'),
+    'product_005': $r('app.media.ic_holder_pad'),
+    'product_006': $r('app.media.ic_holder_mate50'),
+    'product_007': $r('app.media.ic_holder_60pro'),
+    'product_008': $r('app.media.ic_holder_50e'),
+    'product_009': $r('app.media.ic_holder_xs2'),
+    'product_010': $r('app.media.ic_holder_computer'),
+    'product_011': $r('app.media.ic_holder_mouse'),
+    'product_012': $r('app.media.ic_holder_pad'),
+    'product_013': $r('app.media.ic_holder_mate50'),
+    'product_014': $r('app.media.ic_holder_60pro'),
+    'product_015': $r('app.media.ic_holder_70plus'),
+    'product_016': $r('app.media.ic_holder_mate80'),
+    'product_017': $r('app.media.ic_holder_xiaoxin'),
+    'product_018': $r('app.media.ic_holder_huipu'),
+    'product_019': $r('app.media.ic_holder_huashuo'),
+    'product_020': $r('app.media.ic_holder_50e'),
+    'product_021': $r('app.media.ic_holder_harmony'),
+    'product_022': $r('app.media.ic_holder_70X'),
+    'product_023': $r('app.media.ic_holder_Pura80'),
+    'product_024': $r('app.media.ic_holder_leishen'),
+    'product_025': $r('app.media.ic_holder_alien'),
+    'product_026': $r('app.media.ic_holder_pad'),
+    'product_027': $r('app.media.ic_holder_mate50'),
+    'product_028': $r('app.media.ic_holder_60pro'),
+    'product_029': $r('app.media.ic_holder_bread'),
+    'product_030': $r('app.media.ic_holder_50e'),
+    'product_031': $r('app.media.ic_holder_50e'),
+    'product_032': $r('app.media.ic_holder_50e'),
+    'product_033': $r('app.media.ic_holder_50e'),
+  };
+  if (productId && imageMap[productId]) {
+    return imageMap[productId];
+  }
+  return $r('app.media.ic_holder_50e'); // 默认图片
+}
+
 @Entry
 @Component
 struct PaymentPage {
@@ -385,14 +428,12 @@ struct PaymentPage {
 
               ForEach(this.items, (item: IOrderItem, index: number) => {
                 Row() {
-                  if (item.image_url) {
-                    Image(item.image_url)
-                      .width(60)
-                      .height(60)
-                      .objectFit(ImageFit.Contain)
-                      .borderRadius(10)
-                      .backgroundColor('#F6F6F6')
-                  }
+                  Image(getProductImage(item.id))
+                    .width(60)
+                    .height(60)
+                    .objectFit(ImageFit.Contain)
+                    .borderRadius(10)
+                    .backgroundColor('#F6F6F6')
                   Column() {
                     Text(item.name || `商品${index + 1}`)
                       .fontSize(14)
