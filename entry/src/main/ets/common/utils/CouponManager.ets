@@ -295,24 +295,28 @@ export async function getUnusedCouponCount(): Promise<number> {
  * Mark a coupon as used (for current user)
  */
 export async function useCoupon(couponId: number): Promise<boolean> {
-  if (!couponStore || !currentCouponUsername) return false;
-
   try {
-    // 强制服务器模式：必须服务器确认后才更新本地
+    // 服务器模式：必须服务器确认后才更新本地
     if (SERVER_ENABLED) {
       try {
+        console.info('CouponManager: Using coupon on server, id=' + couponId);
         const response = await CouponApi.useCoupon(couponId);
+        console.info('CouponManager: Server response code=' + response.code);
         if (response.code !== 200 && response.code !== 204) {
-          console.error('CouponManager: Server rejected coupon use');
+          console.error('CouponManager: Server rejected coupon use, code=' + response.code);
           return false;
         }
+        // 服务器成功，返回 true（不需要更新本地，下次 getAllCoupons 会同步）
+        return true;
       } catch (err) {
         console.error('CouponManager: Failed to use coupon on server', err);
         return false;
       }
     }
     
-    // 服务器成功后，更新本地数据库
+    // 本地模式：更新本地数据库
+    if (!couponStore || !currentCouponUsername) return false;
+    
     const valueBucket: relationalStore.ValuesBucket = {
       isUsed: 1
     };

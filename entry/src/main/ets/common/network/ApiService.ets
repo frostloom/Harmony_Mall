@@ -1065,21 +1065,36 @@ export class CouponApi {
    * 使用优惠券
    */
   static async useCoupon(couponId: number): Promise<ApiResponse> {
-    const response = await httpClient.post(`/coupons/${couponId}/use`, '{}');
-    
-    const result = parseJsonSafe(response.data);
-    if (result) {
-      const data = result as Record<string, Object>;
-      const apiResponse = new ApiResponse();
-      apiResponse.code = getResponseCode(data, response.code);
-      apiResponse.message = (data['message'] as string) || '';
-      return apiResponse;
+    console.info('CouponApi.useCoupon: Starting request for couponId=' + couponId);
+    try {
+      const response = await httpClient.post(`/coupons/${couponId}/use`, '{}');
+      console.info('CouponApi.useCoupon: HTTP response code=' + response.code);
+      console.info('CouponApi.useCoupon: HTTP response data=' + response.data);
+      
+      const result = parseJsonSafe(response.data);
+      console.info('CouponApi.useCoupon: Parsed result=' + (result ? 'valid' : 'null'));
+      
+      if (result) {
+        const data = result as Record<string, Object>;
+        const apiResponse = new ApiResponse();
+        apiResponse.code = getResponseCode(data, response.code);
+        apiResponse.message = (data['message'] as string) || '';
+        console.info('CouponApi.useCoupon: Final code=' + apiResponse.code + ', message=' + apiResponse.message);
+        return apiResponse;
+      }
+      
+      const errorResponse = new ApiResponse();
+      errorResponse.code = response.code;
+      errorResponse.message = 'Failed to parse response';
+      console.error('CouponApi.useCoupon: JSON parse failed, returning HTTP code=' + response.code);
+      return errorResponse;
+    } catch (err) {
+      console.error('CouponApi.useCoupon: Exception caught', err);
+      const errorResponse = new ApiResponse();
+      errorResponse.code = -1;
+      errorResponse.message = 'Network error';
+      return errorResponse;
     }
-    
-    const errorResponse = new ApiResponse();
-    errorResponse.code = response.code;
-    errorResponse.message = 'Failed to parse response';
-    return errorResponse;
   }
 
   /**

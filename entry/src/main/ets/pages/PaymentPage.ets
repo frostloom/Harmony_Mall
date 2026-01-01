@@ -16,6 +16,7 @@ struct PaymentPage {
   @State fromCart: boolean = false;
   @State selectedCoupon: ICoupon | null = null; // 选中的优惠券
   @State cartIds: number[] = [];
+  @State isProcessing: boolean = false; // 防止重复点击
   @StorageLink('topRectHeight') topRectHeight: number = 0;
 
   private getSafeTop(): number {
@@ -57,43 +58,62 @@ struct PaymentPage {
   }
 
   private async handlePayDone() {
+    // 防止重复点击
+    if (this.isProcessing) {
+      console.info('PaymentPage: Payment already in progress, ignoring click');
+      return;
+    }
+    
     if (this.items.length === 0) {
       promptAction.showToast({ message: '没有需要支付的商品' });
       return;
     }
 
-    // 如果使用了优惠券，标记优惠券为已使用
-    let usedCouponId: number | undefined = undefined;
-    if (this.useCoupon && this.selectedCoupon) {
-      const couponUsed = await useCoupon(this.selectedCoupon.id);
-      if (!couponUsed) {
-        promptAction.showToast({ message: '❌ 优惠券使用失败，请检查网络连接' });
+    // 开始处理，锁定按钮
+    this.isProcessing = true;
+    
+    try {
+      // 如果使用了优惠券，标记优惠券为已使用
+      let usedCouponId: number | undefined = undefined;
+      if (this.useCoupon && this.selectedCoupon) {
+        console.info('PaymentPage: Using coupon id=' + this.selectedCoupon.id);
+        const couponUsed = await useCoupon(this.selectedCoupon.id);
+        console.info('PaymentPage: Coupon use result=' + couponUsed);
+        if (!couponUsed) {
+          promptAction.showToast({ message: '❌ 优惠券使用失败，请检查网络连接' });
+          this.isProcessing = false;
+          return;
+        }
+        usedCouponId = this.selectedCoupon.id;
+      }
+
+      const order = await OrderManager.createOrder({
+        items: this.items,
+        baseTotal: this.baseTotal,
+        couponUsed: this.useCoupon && this.couponAmount > 0,
+        couponAmount: this.couponAmount,
+        usedCouponId: usedCouponId,
+        paymentMethod: this.paymentMethod
+      });
+
+      if (!order) {
+        promptAction.showToast({ message: '❌ 订单创建失败，请检查网络连接' });
+        this.isProcessing = false;
         return;
       }
-      usedCouponId = this.selectedCoupon.id;
+
+      // 如果来自购物车，支付成功后移除已选中商品
+      if (this.fromCart && this.cartIds.length > 0) {
+        await CartManager.removeSelectedItems(this.cartIds);
+      }
+
+      promptAction.showToast({ message: '支付完成，已生成订单' });
+      router.replaceUrl({ url: 'pages/OrderListPage' });
+    } catch (err) {
+      console.error('PaymentPage: Payment error', err);
+      promptAction.showToast({ message: '❌ 支付过程出错，请重试' });
+      this.isProcessing = false;
     }
-
-    const order = await OrderManager.createOrder({
-      items: this.items,
-      baseTotal: this.baseTotal,
-      couponUsed: this.useCoupon && this.couponAmount > 0,
-      couponAmount: this.couponAmount,
-      usedCouponId: usedCouponId,
-      paymentMethod: this.paymentMethod
-    });
-
-    if (!order) {
-      promptAction.showToast({ message: '❌ 订单创建失败，请检查网络连接' });
-      return;
-    }
-
-    // 如果来自购物车，支付成功后移除已选中商品
-    if (this.fromCart && this.cartIds.length > 0) {
-      await CartManager.removeSelectedItems(this.cartIds);
-    }
-
-    promptAction.showToast({ message: '支付完成，已生成订单' });
-    router.replaceUrl({ url: 'pages/OrderListPage' });
   }
 
   @Builder
@@ -435,13 +455,14 @@ struct PaymentPage {
 
       // 底部支付完成按钮固定在页面底部
       Column() {
-        Button('支付完成')
+        Button(this.isProcessing ? '处理中...' : '支付完成')
           .width('100%')
           .height(48)
           .fontSize(16)
           .fontColor(Color.White)
-          .backgroundColor('#FF6B9D')
+          .backgroundColor(this.isProcessing ? '#CCCCCC' : '#FF6B9D')
           .borderRadius(24)
+          .enabled(!this.isProcessing)
           .onClick(() => this.handlePayDone())
       }
       .width('100%')
