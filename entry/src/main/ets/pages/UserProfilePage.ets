@@ -9,7 +9,7 @@ import { UserManager } from '../common/utils/UserManager';
 import { FollowManager } from '../common/utils/FollowManager';
 import { CommentManager } from '../common/utils/CommentManager';
 import { FavoritesManager, IFavorite } from '../common/utils/FavoritesManager';
-import { AuthApi, CommentApi } from '../common/network/ApiService';
+import { AuthApi, CommentApi, FavoriteApi } from '../common/network/ApiService';
 import { SERVER_ENABLED } from '../common/constants/ServerConfig';
 import promptAction from '@ohos.promptAction';
 import { IUser } from '../viewmodel/User';
@@ -225,8 +225,49 @@ export struct UserProfilePage {
   async loadUserFavorites(): Promise<void> {
     try {
       this.favoritesLoading = true;
-      const favorites = await FavoritesManager.getFavoritesByUsername(this.targetUsername);
-      this.allFavorites = favorites ?? [];
+      
+      // 优先从服务器获取他人的收藏（需要 userId）
+      if (SERVER_ENABLED && this.targetUserId > 0) {
+        try {
+          const response = await FavoriteApi.getUserFavorites(this.targetUserId, 1, 100);
+          if (response.code === 200 && response.data) {
+            const serverFavorites: IFavorite[] = [];
+            for (const item of response.data.list) {
+              const productIdStr = `product_${String(item.productId).padStart(3, '0')}`;
+              const fav: IFavorite = {
+                productId: productIdStr,
+                productName: item.productName,
+                price: '¥' + item.productPrice,
+                imageUrl: item.productImage,
+                username: this.targetUsername,
+                timestamp: new Date(item.createdAt).getTime()
+              };
+              serverFavorites.push(fav);
+            }
+            this.allFavorites = serverFavorites;
+            console.info(`UserProfilePage: Loaded ${this.allFavorites.length} favorites from server for user ${this.targetUserId}`);
+          } else {
+            this.allFavorites = [];
+          }
+        } catch (err) {
+          console.warn('UserProfilePage: Failed to get favorites from server', err);
+          // 服务器失败，回退到本地（仅对自己有效）
+          if (this.isOwnProfile) {
+            const favorites = await FavoritesManager.getFavoritesByUsername(this.targetUsername);
+            this.allFavorites = favorites ?? [];
+          } else {
+            this.allFavorites = [];
+          }
+        }
+      } else if (this.isOwnProfile) {
+        // 本地模式或查看自己
+        const favorites = await FavoritesManager.getFavoritesByUsername(this.targetUsername);
+        this.allFavorites = favorites ?? [];
+      } else {
+        // 本地模式查看他人 - 无法获取
+        this.allFavorites = [];
+      }
+      
       // 初始加载第一页
       this.favoritesLoaded = 0;
       this.userFavorites = [];

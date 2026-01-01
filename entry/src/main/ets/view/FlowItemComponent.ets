@@ -44,28 +44,34 @@ export default struct FlowItemComponent {
     this.checkStatus();
   }
 
-  async checkStatus() {
-    if (this.currentUsername && this.item.id) {
-       this.isFavorited = await FavoritesManager.isFavorited(this.item.id, this.currentUsername);
+  checkStatus() {
+    if (this.item.id) {
+       // 使用同步方法从内存缓存检查
+       this.isFavorited = FavoritesManager.isFavoritedSync(this.item.id);
     }
   }
 
   async toggleFavorite(): Promise<void> {
+    console.info('FlowItemComponent: toggleFavorite clicked, itemId:', this.item?.id, 'username:', this.currentUsername);
     if (!this.currentUsername || !this.item.id) {
-      console.log('User not logged in or product has no ID');
+      console.info('FlowItemComponent: User not logged in or product has no ID, username:', this.currentUsername, 'itemId:', this.item?.id);
       return;
     }
 
     // Convert Resource to string for storage
     const imageUrl = JSON.stringify(this.item.image_url);
+    console.info('FlowItemComponent: isFavorited:', this.isFavorited);
 
     if (this.isFavorited) {
+      console.info('FlowItemComponent: Calling removeFavorite...');
       const success = await FavoritesManager.removeFavorite(this.item.id, this.currentUsername);
+      console.info('FlowItemComponent: removeFavorite result:', success);
       if (success) {
         this.isFavorited = false;
-        console.log('Removed from favorites');
+        console.info('FlowItemComponent: Removed from favorites');
       }
     } else {
+      console.info('FlowItemComponent: Calling addFavorite...');
       const success = await FavoritesManager.addFavorite(
         this.item.id,
         this.item.name,
@@ -73,9 +79,10 @@ export default struct FlowItemComponent {
         imageUrl,
         this.currentUsername
       );
+      console.info('FlowItemComponent: addFavorite result:', success);
       if (success) {
         this.isFavorited = true;
-        console.log('Added to favorites');
+        console.info('FlowItemComponent: Added to favorites');
       }
     }
   }

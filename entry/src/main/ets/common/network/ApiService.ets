@@ -448,6 +448,69 @@ export class FavoriteApi {
     errorResponse.message = 'Failed to parse response';
     return errorResponse;
   }
+
+  /**
+   * 检查是否已收藏
+   */
+  static async checkFavorite(productId: number): Promise<boolean> {
+    try {
+      const response = await httpClient.get('/favorites/check/' + productId);
+      
+      const result = parseJsonSafe(response.data);
+      if (result) {
+        const data = result as Record<string, Object>;
+        if (data['code'] === 200 && data['data']) {
+          const favData = data['data'] as Record<string, Object>;
+          return favData['isFavorited'] as boolean || false;
+        }
+      }
+      return false;
+    } catch (err) {
+      console.error('FavoriteApi.checkFavorite error:', err);
+      return false;
+    }
+  }
+
+  /**
+   * 获取指定用户的收藏列表（公开接口，用于查看他人主页）
+   */
+  static async getUserFavorites(userId: number, page: number = 1, limit: number = 20): Promise<FavoriteListResponse> {
+    const response = await httpClient.get('/favorites/user/' + userId + '?page=' + page + '&limit=' + limit);
+    
+    const result = parseJsonSafe(response.data);
+    if (result) {
+      const data = result as Record<string, Object>;
+      const favResponse = new FavoriteListResponse();
+      favResponse.code = (data['code'] as number) || 0;
+      favResponse.message = (data['message'] as string) || '';
+      
+      if (data['data']) {
+        const listData = data['data'] as Record<string, Object>;
+        favResponse.data = {
+          list: [],
+          pagination: {
+            total: (listData['total'] as number) || 0,
+            page: (listData['page'] as number) || 1,
+            limit: (listData['limit'] as number) || 20,
+            totalPages: (listData['totalPages'] as number) || 0
+          }
+        };
+        
+        if (listData['list'] && Array.isArray(listData['list'])) {
+          const favorites = listData['list'] as Object[];
+          for (let i = 0; i < favorites.length; i++) {
+            favResponse.data.list.push(createFavoriteInfo(favorites[i]));
+          }
+        }
+      }
+      return favResponse;
+    }
+    
+    const errorResponse = new FavoriteListResponse();
+    errorResponse.code = response.code;
+    errorResponse.message = 'Failed to parse response';
+    return errorResponse;
+  }
 }
 
 /**

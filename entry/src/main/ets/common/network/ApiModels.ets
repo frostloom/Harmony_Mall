@@ -643,7 +643,8 @@ export function createFavoriteInfo(obj: Object): FavoriteInfo {
   favorite.productId = (data['productId'] as number) || 0;
   favorite.productName = (data['productName'] as string) || '';
   favorite.productImage = (data['productImage'] as string) || '';
-  favorite.productPrice = (data['productPrice'] as number) || 0;
+  // 服务器返回的字段是 price，不是 productPrice
+  favorite.productPrice = (data['price'] as number) || (data['productPrice'] as number) || 0;
   favorite.createdAt = (data['createdAt'] as string) || '';
   return favorite;
 }

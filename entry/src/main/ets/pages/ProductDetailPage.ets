@@ -161,15 +161,23 @@ struct ProductDetailPage {
   }
 
   async toggleFavorite(): Promise<void> {
+    console.info('ProductDetailPage: toggleFavorite clicked, productId:', this.product?.id, 'username:', this.currentUsername);
     if (!this.currentUsername) {
       promptAction.showToast({ message: '请先登录' });
       return;
     }
     
-    if (!this.product || !this.product.id) return;
+    if (!this.product || !this.product.id) {
+      console.info('ProductDetailPage: No product or product id');
+      return;
+    }
+
+    console.info('ProductDetailPage: isFavorite:', this.isFavorite);
 
     if (this.isFavorite) {
+       console.info('ProductDetailPage: Calling removeFavorite...');
        const success = await FavoritesManager.removeFavorite(this.product.id, this.currentUsername);
+       console.info('ProductDetailPage: removeFavorite result:', success);
        if (success) {
          this.isFavorite = false;
          promptAction.showToast({ message: '已取消收藏' });
@@ -179,6 +187,7 @@ struct ProductDetailPage {
           ? this.product.image_url 
           : JSON.stringify(this.product.image_url); // Simple resource handling or need real string path? 
        
+       console.info('ProductDetailPage: Calling addFavorite...');
        const success = await FavoritesManager.addFavorite(
          this.product.id,
          this.product.name,
@@ -186,6 +195,7 @@ struct ProductDetailPage {
          imageUrl,
          this.currentUsername
        );
+       console.info('ProductDetailPage: addFavorite result:', success);
        if (success) {
          this.isFavorite = true;
          promptAction.showToast({ message: '收藏成功' });
