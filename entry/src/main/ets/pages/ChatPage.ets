@@ -10,11 +10,13 @@ import Message from '../common/bean/Message';
 import { CommonConstants as Const } from '../common/constants/CommonConstants';
 import promptAction from '@ohos.promptAction';
 import { CommonConstants as Consts } from '../common/constants/CommonConstants';
+import { AuthApi } from '../common/network/ApiService';
 
 @Entry
 @Component
 export struct ChatPage {
   @State otherUsername: string = '';
+  @State otherUserId: number = 0;
   @State currentUsername: string = '';
   @State messages: IMessage[] = [];
   @State inputMessage: string = '';
@@ -23,6 +25,8 @@ export struct ChatPage {
   @StorageLink('topRectHeight') topRectHeight: number = 0;
   
   private scroller: Scroller = new Scroller();
+  private refreshTimer: number = -1;  // 实时刷新定时器
+  private lastMessageCount: number = 0;  // 记录消息数量，用于判断是否有新消息
 
   private getSafeTop(): number {
     return this.getUIContext().px2vp(this.topRectHeight || 0);
@@ -34,6 +38,9 @@ export struct ChatPage {
     if (params && params.otherUsername) {
       this.otherUsername = params.otherUsername as string;
     }
+    if (params && params.otherUserId) {
+      this.otherUserId = params.otherUserId as number;
+    }
 
     // Get current user
     const user = await UserManager.getCurrentUser();
@@ -41,10 +48,27 @@ export struct ChatPage {
       this.currentUsername = user.username;
     }
 
-    // Load other user's avatar
-    const otherUserInfo = await UserManager.getUserInfo(this.otherUsername);
-    if (otherUserInfo?.avatar) {
-      this.otherUserAvatar = otherUserInfo.avatar;
+    // Load other user's info from server (includes ID and avatar)
+    if (this.otherUserId === 0) {
+      try {
+        const response = await AuthApi.getUserByUsername(this.otherUsername);
+        if (response.code === 200 && response.data) {
+          this.otherUserId = response.data.id;
+          if (response.data.avatar) {
+            this.otherUserAvatar = response.data.avatar;
+          }
+        }
+      } catch (err) {
+        console.error('ChatPage: Failed to get other user info from server');
+      }
+    }
+
+    // Fallback to local for avatar
+    if (!this.otherUserAvatar) {
+      const otherUserInfo = await UserManager.getUserInfo(this.otherUsername);
+      if (otherUserInfo?.avatar) {
+        this.otherUserAvatar = otherUserInfo.avatar;
+      }
     }
 
     // Generate conversation ID
@@ -55,10 +79,59 @@ export struct ChatPage {
 
     // Mark as read
     await MessageManager.markConversationAsRead(this.conversationId, this.currentUsername);
+    
+    // 启动实时刷新定时器（每2秒检查新消息）
+    this.startAutoRefresh();
+  }
+
+  aboutToDisappear(): void {
+    // 离开页面时停止刷新
+    this.stopAutoRefresh();
+  }
+
+  private startAutoRefresh(): void {
+    this.refreshTimer = setInterval(async () => {
+      await this.refreshMessages();
+    }, 2000);
+  }
+
+  private stopAutoRefresh(): void {
+    if (this.refreshTimer !== -1) {
+      clearInterval(this.refreshTimer);
+      this.refreshTimer = -1;
+    }
+  }
+
+  private async refreshMessages(): Promise<void> {
+    const newMessages = await MessageManager.getMessagesWithUser(
+      this.otherUserId,
+      this.currentUsername,
+      this.otherUsername
+    );
+    
+    // 只有消息数量变化时才更新并滚动
+    if (newMessages.length !== this.lastMessageCount) {
+      this.messages = newMessages;
+      this.lastMessageCount = newMessages.length;
+      
+      // 滚动到底部显示新消息
+      setTimeout(() => {
+        this.scroller.scrollEdge(Edge.Bottom);
+      }, 100);
+      
+      // 标记已读
+      await MessageManager.markConversationAsRead(this.conversationId, this.currentUsername);
+    }
   }
 
   async loadMessages(): Promise<void> {
-    this.messages = await MessageManager.getConversationMessages(this.conversationId);
+    // 使用新方法，优先从服务器获取
+    this.messages = await MessageManager.getMessagesWithUser(
+      this.otherUserId, 
+      this.currentUsername, 
+      this.otherUsername
+    );
+    this.lastMessageCount = this.messages.length;
     
     // Scroll to bottom after messages loaded
     setTimeout(() => {
@@ -80,7 +153,8 @@ export struct ChatPage {
     const success = await MessageManager.sendMessage(
       this.currentUsername,
       this.otherUsername,
-      this.inputMessage
+      this.inputMessage,
+      this.otherUserId  // 传递用户ID以使用服务端发送
     );
 
     if (success) {

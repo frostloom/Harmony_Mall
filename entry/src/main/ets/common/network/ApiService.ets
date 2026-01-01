@@ -786,6 +786,68 @@ export class MessageApi {
     errorResponse.message = 'Failed to parse response';
     return errorResponse;
   }
+  
+  /**
+   * 获取与某用户的消息列表
+   */
+  static async getMessages(userId: number, page: number = 1): Promise<MessageListResponse> {
+    const response = await httpClient.get('/messages/with/' + userId + '?page=' + page);
+    
+    const result = parseJsonSafe(response.data);
+    if (result) {
+      const data = result as Record<string, Object>;
+      const msgResponse = new MessageListResponse();
+      msgResponse.code = (data['code'] as number) || 0;
+      msgResponse.message = (data['message'] as string) || '';
+      
+      if (data['data']) {
+        const listData = data['data'] as Record<string, Object>;
+        msgResponse.data = {
+          list: [],
+          pagination: {
+            total: (listData['total'] as number) || 0,
+            page: (listData['page'] as number) || 1,
+            limit: (listData['pageSize'] as number) || 50,
+            totalPages: Math.ceil((listData['total'] as number || 0) / (listData['pageSize'] as number || 50))
+          }
+        };
+        
+        if (listData['list'] && Array.isArray(listData['list'])) {
+          const messages = listData['list'] as Object[];
+          for (let i = 0; i < messages.length; i++) {
+            msgResponse.data.list.push(createMessageInfo(messages[i]));
+          }
+        }
+      }
+      return msgResponse;
+    }
+    
+    const errorResponse = new MessageListResponse();
+    errorResponse.code = response.code;
+    errorResponse.message = 'Failed to parse response';
+    return errorResponse;
+  }
+
+  /**
+   * 删除会话（按对方用户ID删除）
+   */
+  static async deleteConversation(otherUserId: number): Promise<ApiResponse> {
+    const response = await httpClient.delete('/messages/conversations/' + otherUserId);
+    
+    const result = parseJsonSafe(response.data);
+    if (result) {
+      const data = result as Record<string, Object>;
+      const apiResponse = new ApiResponse();
+      apiResponse.code = getResponseCode(data, response.code);
+      apiResponse.message = (data['message'] as string) || '';
+      return apiResponse;
+    }
+    
+    const errorResponse = new ApiResponse();
+    errorResponse.code = response.code;
+    errorResponse.message = 'Failed to parse response';
+    return errorResponse;
+  }
 }
 
 /**

@@ -107,7 +107,10 @@ export struct MessagePage {
 
     // Delete all selected conversations
     for (const conversationId of this.selectedConversations) {
-      await MessageManager.deleteConversation(conversationId);
+      // 找到对应的会话以获取 otherUserId
+      const conversation = this.conversations.find(c => c.conversationId === conversationId);
+      const otherUserId = conversation?.otherUserId;
+      await MessageManager.deleteConversation(conversationId, otherUserId);
     }
 
     promptAction.showToast({ 
@@ -126,11 +129,12 @@ export struct MessagePage {
     return this.getUIContext().px2vp(this.topRectHeight || 0);
   }
 
-  async openChat(otherUsername: string): Promise<void> {
+  async openChat(otherUsername: string, otherUserId?: number): Promise<void> {
     await router.pushUrl({
       url: 'pages/ChatPage',
       params: {
-        otherUsername: otherUsername
+        otherUsername: otherUsername,
+        otherUserId: otherUserId || 0
       }
     });
   }
@@ -234,7 +238,7 @@ export struct MessagePage {
         if (this.isEditMode) {
           this.toggleSelectConversation(conversation.conversationId);
         } else {
-          this.openChat(conversation.otherUsername);
+          this.openChat(conversation.otherUsername, conversation.otherUserId);
         }
       })
     }

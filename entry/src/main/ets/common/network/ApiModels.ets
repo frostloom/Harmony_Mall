@@ -366,9 +366,9 @@ export class MessageInfo {
 export class ConversationInfo {
   id: number = 0;
   otherUser: UserInfo = new UserInfo();
-  lastMessage: MessageInfo | null = null;
+  lastMessage: string = '';  // 服务端返回的是字符串
+  lastMessageTime: string = '';  // 最后消息时间
   unreadCount: number = 0;
-  updatedAt: string = '';
 }
 
 /**
@@ -747,14 +747,12 @@ export function createConversationInfo(obj: Object): ConversationInfo {
   const data = obj as Record<string, Object>;
   conversation.id = (data['id'] as number) || 0;
   conversation.unreadCount = (data['unreadCount'] as number) || 0;
-  conversation.updatedAt = (data['updatedAt'] as string) || '';
+  // 服务端返回 lastMessage 是字符串，lastMessageTime 是时间字符串
+  conversation.lastMessage = (data['lastMessage'] as string) || '';
+  conversation.lastMessageTime = (data['lastMessageTime'] as string) || '';
   
   if (data['otherUser']) {
     conversation.otherUser = createUserInfo(data['otherUser']);
-  }
-  
-  if (data['lastMessage']) {
-    conversation.lastMessage = createMessageInfo(data['lastMessage']);
   }
   
   return conversation;
