@@ -901,6 +901,47 @@ export class CommentApi {
     errorResponse.message = 'Failed to parse response';
     return errorResponse;
   }
+
+  /**
+   * 获取用户的评论列表（根据用户名）
+   */
+  static async getUserComments(username: string, page: number = 1, pageSize: number = 50): Promise<CommentListResponse> {
+    const response = await httpClient.get(`/comments/user/${encodeURIComponent(username)}?page=${page}&pageSize=${pageSize}`);
+    
+    const result = parseJsonSafe(response.data);
+    if (result) {
+      const data = result as Record<string, Object>;
+      const commentResponse = new CommentListResponse();
+      commentResponse.code = (data['code'] as number) || 0;
+      commentResponse.message = (data['message'] as string) || '';
+      
+      if (data['data']) {
+        const listData = data['data'] as Record<string, Object>;
+        commentResponse.data = {
+          list: [],
+          pagination: {
+            total: (listData['total'] as number) || 0,
+            page: (listData['page'] as number) || 1,
+            limit: (listData['limit'] as number) || 10,
+            totalPages: (listData['totalPages'] as number) || 0
+          }
+        };
+        
+        if (listData['list'] && Array.isArray(listData['list'])) {
+          const comments = listData['list'] as Object[];
+          for (let i = 0; i < comments.length; i++) {
+            commentResponse.data.list.push(createCommentInfo(comments[i]));
+          }
+        }
+      }
+      return commentResponse;
+    }
+    
+    const errorResponse = new CommentListResponse();
+    errorResponse.code = response.code;
+    errorResponse.message = 'Failed to parse response';
+    return errorResponse;
+  }
 }
 
 /**

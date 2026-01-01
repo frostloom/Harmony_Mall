@@ -9,11 +9,11 @@ import { UserManager } from '../common/utils/UserManager';
 import { FollowManager } from '../common/utils/FollowManager';
 import { CommentManager } from '../common/utils/CommentManager';
 import { FavoritesManager, IFavorite } from '../common/utils/FavoritesManager';
-import { AuthApi } from '../common/network/ApiService';
+import { AuthApi, CommentApi } from '../common/network/ApiService';
 import { SERVER_ENABLED } from '../common/constants/ServerConfig';
 import promptAction from '@ohos.promptAction';
 import { IUser } from '../viewmodel/User';
-import { IComment } from '../common/bean/Comment';
+import { IComment, IReply } from '../common/bean/Comment';
 import { IProductItem } from '../viewmodel/ProductItem';
 import { waterFlowData } from '../viewmodel/HomeViewModel';
 
@@ -135,8 +135,67 @@ export struct UserProfilePage {
   async loadUserComments(): Promise<void> {
     try {
       this.commentsLoading = true;
-      const allComments = await CommentManager.getAllComments();
-      this.allComments = allComments.filter((c: IComment) => c.username === this.targetUsername);
+      
+      // 优先从服务器获取用户评论
+      if (SERVER_ENABLED) {
+        try {
+          const response = await CommentApi.getUserComments(this.targetUsername);
+          if (response.code === 200 && response.data && response.data.list) {
+            // 将服务器返回的评论转换为 IComment 格式
+            const commentList: IComment[] = [];
+            for (const item of response.data.list) {
+              // 转换回复数据
+              const repliesList: IReply[] = [];
+              if (item.replies && item.replies.length > 0) {
+                for (const r of item.replies) {
+                  const reply: IReply = {
+                    id: String(r.id),
+                    commentId: String(item.id),
+                    username: r.user?.username || '',
+                    avatar: r.user?.avatar || '',
+                    content: r.content || '',
+                    timestamp: r.createdAt ? new Date(r.createdAt).getTime() : Date.now(),
+                    likes: r.likeCount || 0,
+                    dislikes: r.dislikeCount || 0,
+                    likedBy: [],
+                    dislikedBy: [],
+                    userVote: r.userVote || undefined
+                  };
+                  repliesList.push(reply);
+                }
+              }
+              
+              const comment: IComment = {
+                id: String(item.id),
+                productId: item.productId ? `product_${String(item.productId).padStart(3, '0')}` : '',
+                username: item.user?.username || this.targetUsername,
+                avatar: item.user?.avatar || '',
+                content: item.content,
+                timestamp: item.createdAt ? new Date(item.createdAt).getTime() : Date.now(),
+                likes: item.likeCount || 0,
+                dislikes: item.dislikeCount || 0,
+                likedBy: [],
+                dislikedBy: [],
+                replies: repliesList,
+                userVote: item.userVote || undefined
+              };
+              commentList.push(comment);
+            }
+            this.allComments = commentList;
+            console.info(`UserProfilePage: Loaded ${this.allComments.length} comments from server`);
+          }
+        } catch (err) {
+          console.error('UserProfilePage: Failed to load comments from server', err);
+          // 服务器失败，回退到本地
+          const allComments = await CommentManager.getAllComments();
+          this.allComments = allComments.filter((c: IComment) => c.username === this.targetUsername);
+        }
+      } else {
+        // 本地模式
+        const allComments = await CommentManager.getAllComments();
+        this.allComments = allComments.filter((c: IComment) => c.username === this.targetUsername);
+      }
+      
       // 初始加载第一页
       this.commentsLoaded = 0;
       this.userComments = [];
