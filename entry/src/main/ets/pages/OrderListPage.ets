@@ -285,13 +285,20 @@ struct OrderListPage {
                       .borderRadius(16)
                       .onClick(async () => {
                         // 取消订单
-                        await OrderManager.cancelOrder(order.orderId);
-                        // 如果使用了优惠券，退回优惠券
-                        if (order.couponUsed && order.usedCouponId) {
-                          await restoreCoupon(order.usedCouponId);
-                          promptAction.showToast({ message: '订单已取消，优惠券已退回' });
+                        const success = await OrderManager.cancelOrder(order.orderId);
+                        if (success) {
+                          // 如果使用了优惠券，退回优惠券
+                          if (order.couponUsed && order.usedCouponId) {
+                            await restoreCoupon(order.usedCouponId);
+                            promptAction.showToast({ message: '订单已取消，优惠券已退回' });
+                          } else {
+                            promptAction.showToast({ message: '订单已取消' });
+                          }
+                          // 刷新订单列表
+                          const updatedOrders = OrderManager.getOrders();
+                          AppStorage.setOrCreate('orders_list', updatedOrders);
                         } else {
-                          promptAction.showToast({ message: '订单已取消' });
+                          promptAction.showToast({ message: '取消订单失败，请重试' });
                         }
                       })
 

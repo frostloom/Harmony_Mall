@@ -344,7 +344,7 @@ export class OrderApi {
    * 取消订单
    */
   static async cancelOrder(orderId: number): Promise<ApiResponse> {
-    const response = await httpClient.put('/orders/' + orderId + '/cancel', '{}');
+    const response = await httpClient.post('/orders/' + orderId + '/cancel', '{}');
     
     const result = parseJsonSafe(response.data);
     if (result) {
