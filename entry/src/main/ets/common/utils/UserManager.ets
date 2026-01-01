@@ -23,6 +23,7 @@ import { AuthApi } from '../network/ApiService';
  * Current user interface (without password).
  */
 export interface CurrentUser {
+  id: number;
   username: string;
   email?: string;
   phone?: string;
@@ -218,6 +219,7 @@ export class UserManager {
             // 将服务器用户信息保存到本地
             const serverUser = response.data.user;
             const currentUser: CurrentUser = {
+              id: serverUser.id,
               username: serverUser.username,
               email: serverUser.email,
               phone: serverUser.phone,
@@ -260,6 +262,7 @@ export class UserManager {
       }
 
       const currentUser: CurrentUser = {
+        id: 0, // 本地用户没有服务器ID
         username: user.username,
         email: user.email,
         phone: user.phone,
@@ -415,6 +418,7 @@ export class UserManager {
 
       // Update current user
       const updatedCurrentUser: CurrentUser = {
+        id: currentUser.id,
         username: users[userIndex].username,
         email: users[userIndex].email,
         phone: users[userIndex].phone,

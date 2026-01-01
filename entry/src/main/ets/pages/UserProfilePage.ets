@@ -93,8 +93,17 @@ export struct UserProfilePage {
 
   async loadFollowData(): Promise<void> {
     try {
-      this.isFollowing = await FollowManager.isFollowing(this.currentUsername, this.targetUsername);
-      this.followerCount = await FollowManager.getFollowerCount(this.targetUsername);
+      // 传入 targetUserId 以便从服务器查询关注状态
+      // 获取关注状态
+      this.isFollowing = await FollowManager.isFollowing(this.currentUsername, this.targetUsername, this.targetUserId);
+      
+      // 获取粉丝数量（传入targetUserId查询该用户的统计）
+      if (this.targetUserId > 0) {
+        const stats = await FollowManager.getFollowStats(this.targetUserId);
+        this.followerCount = stats.followerCount;
+      }
+      
+      console.info(`UserProfilePage: loadFollowData - isFollowing=${this.isFollowing}, followerCount=${this.followerCount}, targetUserId=${this.targetUserId}`);
     } catch (error) {
       console.log('UserProfilePage: Error loading follow data', error);
     }
@@ -105,10 +114,14 @@ export struct UserProfilePage {
       // 服务器模式下，始终获取目标用户的服务器ID（包括自己）
       if (SERVER_ENABLED) {
         try {
+          console.info(`UserProfilePage: Getting server userId for username=${this.targetUsername}`);
           const serverUserResp = await AuthApi.getUserByUsername(this.targetUsername);
+          console.info(`UserProfilePage: getUserByUsername response code=${serverUserResp.code}`);
           if (serverUserResp.code === 200 && serverUserResp.data) {
             this.targetUserId = serverUserResp.data.id;
             console.info('UserProfilePage: Got server userId=' + this.targetUserId + ' for ' + this.targetUsername);
+          } else {
+            console.error(`UserProfilePage: Failed to get userId, response code=${serverUserResp.code}, message=${serverUserResp.message}`);
           }
         } catch (err) {
           console.error('UserProfilePage: Failed to get server user ID', err);
@@ -336,6 +349,14 @@ export struct UserProfilePage {
 
   async handleFollowUser(): Promise<void> {
     try {
+      console.info(`UserProfilePage: handleFollowUser - currentUsername=${this.currentUsername}, targetUsername=${this.targetUsername}, targetUserId=${this.targetUserId}, isFollowing=${this.isFollowing}`);
+      
+      if (this.targetUserId <= 0) {
+        console.error('UserProfilePage: targetUserId is invalid');
+        promptAction.showToast({ message: '用户ID无效，请重试' });
+        return;
+      }
+      
       if (this.isFollowing) {
         const success = await FollowManager.unfollowUser(this.currentUsername, this.targetUsername, this.targetUserId);
         if (success) {

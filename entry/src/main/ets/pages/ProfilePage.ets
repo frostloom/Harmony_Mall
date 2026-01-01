@@ -83,18 +83,13 @@ export struct ProfileView {
     });
 
     if (this.currentUsername) {
-      FollowManager.getFollowingCount(this.currentUsername).then((count: number) => {
-        this.followCount = count;
-        console.log('ProfilePage: followCount refreshed to', count);
+      // 一次请求获取关注和粉丝数量
+      FollowManager.getFollowStats().then((stats) => {
+        this.followCount = stats.followingCount;
+        this.followerCount = stats.followerCount;
+        console.log('ProfilePage: followStats refreshed - following:', this.followCount, 'followers:', this.followerCount);
       }).catch((error: Error) => {
-        console.log('ProfilePage: Error refreshing followCount', error);
-      });
-
-      FollowManager.getFollowerCount(this.currentUsername).then((count: number) => {
-        this.followerCount = count;
-        console.log('ProfilePage: followerCount refreshed to', count);
-      }).catch((error: Error) => {
-        console.log('ProfilePage: Error refreshing followerCount', error);
+        console.log('ProfilePage: Error refreshing followStats', error);
       });
 
       FavoritesManager.getFavoritesByUsername(this.currentUsername).then((favorites) => {
@@ -147,23 +142,16 @@ export struct ProfileView {
           this.favoriteCount = 0;
         }
 
+        // 一次请求获取关注和粉丝数量
         try {
-          console.log('ProfilePage: About to load followingCount for:', user.username);
-          const followingCount = await FollowManager.getFollowingCount(user.username);
-          this.followCount = followingCount;
-          console.log('ProfilePage: followCount loaded =', this.followCount);
+          console.log('ProfilePage: About to load follow stats');
+          const stats = await FollowManager.getFollowStats();
+          this.followCount = stats.followingCount;
+          this.followerCount = stats.followerCount;
+          console.log('ProfilePage: followStats loaded - following:', this.followCount, 'followers:', this.followerCount);
         } catch (err) {
-          console.log('ProfilePage: Error loading followCount:', err);
+          console.log('ProfilePage: Error loading follow stats:', err);
           this.followCount = 0;
-        }
-
-        try {
-          console.log('ProfilePage: About to load followerCount for:', user.username);
-          const followerCount = await FollowManager.getFollowerCount(user.username);
-          this.followerCount = followerCount;
-          console.log('ProfilePage: followerCount loaded =', this.followerCount);
-        } catch (err) {
-          console.log('ProfilePage: Error loading followerCount:', err);
           this.followerCount = 0;
         }
 

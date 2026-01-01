@@ -337,6 +337,13 @@ export class FollowStatsData {
   followingCount: number = 0;
 }
 
+/**
+ * 检查关注状态响应
+ */
+export class CheckFollowResponse extends ApiResponse {
+  isFollowing: boolean = false;
+}
+
 // ==================== 消息相关 ====================
 
 /**

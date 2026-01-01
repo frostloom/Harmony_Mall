@@ -13,6 +13,7 @@ import {
   FavoriteListResponse,
   FollowListResponse,
   FollowStatsResponse,
+  CheckFollowResponse,
   MessageListResponse,
   ConversationListResponse,
   UnreadCountResponse,
@@ -561,10 +562,38 @@ export class FollowApi {
   }
   
   /**
-   * 获取关注统计
+   * 检查是否已关注某用户
    */
-  static async getStats(userId: number): Promise<FollowStatsResponse> {
-    const response = await httpClient.get('/follows/stats/' + userId);
+  static async checkFollow(targetUserId: number): Promise<CheckFollowResponse> {
+    const response = await httpClient.get('/follows/check/' + targetUserId);
+    
+    const result = parseJsonSafe(response.data);
+    if (result) {
+      const data = result as Record<string, Object>;
+      const checkResponse = new CheckFollowResponse();
+      checkResponse.code = (data['code'] as number) || 0;
+      checkResponse.message = (data['message'] as string) || '';
+      
+      if (data['data']) {
+        const checkData = data['data'] as Record<string, Object>;
+        checkResponse.isFollowing = (checkData['isFollowing'] as boolean) || false;
+      }
+      return checkResponse;
+    }
+    
+    const errorResponse = new CheckFollowResponse();
+    errorResponse.code = response.code;
+    errorResponse.message = 'Failed to parse response';
+    return errorResponse;
+  }
+  
+  /**
+   * 获取关注统计（支持查询任意用户）
+   */
+  static async getStats(userId?: number): Promise<FollowStatsResponse> {
+    // 使用 /follows/count 端点，可选传入 userId 参数
+    const url = userId ? '/follows/count?userId=' + userId : '/follows/count';
+    const response = await httpClient.get(url);
     
     const result = parseJsonSafe(response.data);
     if (result) {
@@ -592,8 +621,10 @@ export class FollowApi {
   /**
    * 获取关注列表
    */
-  static async getFollowing(userId: number, page: number = 1): Promise<FollowListResponse> {
-    const response = await httpClient.get('/follows/following/' + userId + '?page=' + page);
+  static async getFollowing(userId?: number): Promise<FollowListResponse> {
+    // 支持查询指定用户或当前用户
+    const url = userId ? '/follows/following/' + userId : '/follows/following';
+    const response = await httpClient.get(url);
     
     const result = parseJsonSafe(response.data);
     if (result) {
@@ -602,24 +633,22 @@ export class FollowApi {
       followResponse.code = (data['code'] as number) || 0;
       followResponse.message = (data['message'] as string) || '';
       
-      if (data['data']) {
-        const listData = data['data'] as Record<string, Object>;
+      // 服务端返回的是简单数组 data: [...]
+      if (data['data'] && Array.isArray(data['data'])) {
+        const userList = data['data'] as Object[];
+        const list: FollowUserInfo[] = [];
+        for (let i = 0; i < userList.length; i++) {
+          list.push(createFollowUserInfo(userList[i]));
+        }
         followResponse.data = {
-          list: [],
+          list: list,
           pagination: {
-            total: (listData['total'] as number) || 0,
-            page: (listData['page'] as number) || 1,
-            limit: (listData['limit'] as number) || 20,
-            totalPages: (listData['totalPages'] as number) || 0
+            total: userList.length,
+            page: 1,
+            limit: userList.length,
+            totalPages: 1
           }
         };
-        
-        if (listData['list'] && Array.isArray(listData['list'])) {
-          const follows = listData['list'] as Object[];
-          for (let i = 0; i < follows.length; i++) {
-            followResponse.data.list.push(createFollowUserInfo(follows[i]));
-          }
-        }
       }
       return followResponse;
     }
@@ -633,8 +662,10 @@ export class FollowApi {
   /**
    * 获取粉丝列表
    */
-  static async getFollowers(userId: number, page: number = 1): Promise<FollowListResponse> {
-    const response = await httpClient.get('/follows/followers/' + userId + '?page=' + page);
+  static async getFollowers(userId?: number): Promise<FollowListResponse> {
+    // 支持查询指定用户或当前用户
+    const url = userId ? '/follows/followers/' + userId : '/follows/followers';
+    const response = await httpClient.get(url);
     
     const result = parseJsonSafe(response.data);
     if (result) {
@@ -643,24 +674,22 @@ export class FollowApi {
       followResponse.code = (data['code'] as number) || 0;
       followResponse.message = (data['message'] as string) || '';
       
-      if (data['data']) {
-        const listData = data['data'] as Record<string, Object>;
+      // 服务端返回的是简单数组 data: [...]
+      if (data['data'] && Array.isArray(data['data'])) {
+        const userList = data['data'] as Object[];
+        const list: FollowUserInfo[] = [];
+        for (let i = 0; i < userList.length; i++) {
+          list.push(createFollowUserInfo(userList[i]));
+        }
         followResponse.data = {
-          list: [],
+          list: list,
           pagination: {
-            total: (listData['total'] as number) || 0,
-            page: (listData['page'] as number) || 1,
-            limit: (listData['limit'] as number) || 20,
-            totalPages: (listData['totalPages'] as number) || 0
+            total: userList.length,
+            page: 1,
+            limit: userList.length,
+            totalPages: 1
           }
         };
-        
-        if (listData['list'] && Array.isArray(listData['list'])) {
-          const follows = listData['list'] as Object[];
-          for (let i = 0; i < follows.length; i++) {
-            followResponse.data.list.push(createFollowUserInfo(follows[i]));
-          }
-        }
       }
       return followResponse;
     }
