@@ -65,11 +65,15 @@ struct PaymentPage {
     // 如果使用了优惠券，标记优惠券为已使用
     let usedCouponId: number | undefined = undefined;
     if (this.useCoupon && this.selectedCoupon) {
-      await useCoupon(this.selectedCoupon.id);
+      const couponUsed = await useCoupon(this.selectedCoupon.id);
+      if (!couponUsed) {
+        promptAction.showToast({ message: '❌ 优惠券使用失败，请检查网络连接' });
+        return;
+      }
       usedCouponId = this.selectedCoupon.id;
     }
 
-    await OrderManager.createOrder({
+    const order = await OrderManager.createOrder({
       items: this.items,
       baseTotal: this.baseTotal,
       couponUsed: this.useCoupon && this.couponAmount > 0,
@@ -77,6 +81,11 @@ struct PaymentPage {
       usedCouponId: usedCouponId,
       paymentMethod: this.paymentMethod
     });
+
+    if (!order) {
+      promptAction.showToast({ message: '❌ 订单创建失败，请检查网络连接' });
+      return;
+    }
 
     // 如果来自购物车，支付成功后移除已选中商品
     if (this.fromCart && this.cartIds.length > 0) {

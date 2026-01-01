@@ -9,6 +9,8 @@ import { UserManager } from '../common/utils/UserManager';
 import { FollowManager } from '../common/utils/FollowManager';
 import { CommentManager } from '../common/utils/CommentManager';
 import { FavoritesManager, IFavorite } from '../common/utils/FavoritesManager';
+import { AuthApi } from '../common/network/ApiService';
+import { SERVER_ENABLED } from '../common/constants/ServerConfig';
 import promptAction from '@ohos.promptAction';
 import { IUser } from '../viewmodel/User';
 import { IComment } from '../common/bean/Comment';
@@ -19,6 +21,7 @@ import { waterFlowData } from '../viewmodel/HomeViewModel';
 @Component
 export struct UserProfilePage {
   @State targetUsername: string = '';
+  @State targetUserId: number = 0;  // 服务器端用户ID
   @State currentUsername: string = '';
   @State isOwnProfile: boolean = false;
   @State userAvatar: string = '';
@@ -99,6 +102,19 @@ export struct UserProfilePage {
 
   async loadUserData(): Promise<void> {
     try {
+      // 如果服务器模式启用，从服务器获取用户ID
+      if (SERVER_ENABLED && !this.isOwnProfile) {
+        try {
+          const serverUserResp = await AuthApi.getUserByUsername(this.targetUsername);
+          if (serverUserResp.code === 200 && serverUserResp.data) {
+            this.targetUserId = serverUserResp.data.id;
+            console.info('UserProfilePage: Got server userId=' + this.targetUserId);
+          }
+        } catch (err) {
+          console.error('UserProfilePage: Failed to get server user ID', err);
+        }
+      }
+      
       const userInfo = await UserManager.getUserInfo(this.targetUsername);
       if (userInfo) {
         this.email = userInfo.email || '未设置';
@@ -223,18 +239,22 @@ export struct UserProfilePage {
   async handleFollowUser(): Promise<void> {
     try {
       if (this.isFollowing) {
-        const success = await FollowManager.unfollowUser(this.currentUsername, this.targetUsername);
+        const success = await FollowManager.unfollowUser(this.currentUsername, this.targetUsername, this.targetUserId);
         if (success) {
           this.isFollowing = false;
           this.followerCount = Math.max(0, this.followerCount - 1);
           promptAction.showToast({ message: '已取消关注' });
+        } else {
+          promptAction.showToast({ message: '取消关注失败' });
         }
       } else {
-        const success = await FollowManager.followUser(this.currentUsername, this.targetUsername);
+        const success = await FollowManager.followUser(this.currentUsername, this.targetUsername, this.targetUserId);
         if (success) {
           this.isFollowing = true;
           this.followerCount += 1;
           promptAction.showToast({ message: '已关注' });
+        } else {
+          promptAction.showToast({ message: '关注失败' });
         }
       }
     } catch (error) {

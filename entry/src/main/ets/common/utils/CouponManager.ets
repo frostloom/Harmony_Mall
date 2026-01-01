@@ -15,6 +15,9 @@
 
 import { relationalStore } from '@kit.ArkData';
 import { BusinessError } from '@kit.BasicServicesKit';
+import { SERVER_ENABLED } from '../constants/ServerConfig';
+import { CouponApi } from '../network/ApiService';
+import { ClaimCouponRequest } from '../network/ApiModels';
 
 /**
  * Coupon data structure
@@ -123,6 +126,35 @@ export async function addCoupon(coupon: ICouponInput): Promise<boolean> {
   }
 
   try {
+    let serverCouponId: number = 0;
+    
+    // 强制服务器模式：必须服务器确认后才保存本地
+    if (SERVER_ENABLED) {
+      try {
+        const request = new ClaimCouponRequest();
+        request.type = 'discount';
+        request.value = coupon.amount;
+        request.title = coupon.name;
+        request.minAmount = coupon.minSpend;
+        request.expireDays = 30;
+        const response = await CouponApi.claimCoupon(request);
+        if (response.code !== 200 && response.code !== 201) {
+          console.error('CouponManager: Server rejected coupon claim');
+          return false;
+        }
+        if (response.data) {
+          const respData = response.data as Record<string, Object>;
+          if (respData['id']) {
+            serverCouponId = respData['id'] as number;
+          }
+        }
+      } catch (err) {
+        console.error('CouponManager: Failed to claim coupon on server', err);
+        return false;
+      }
+    }
+    
+    // 服务器成功后，保存到本地数据库
     const valueBucket: relationalStore.ValuesBucket = {
       username: currentCouponUsername,
       name: coupon.name,
@@ -135,6 +167,7 @@ export async function addCoupon(coupon: ICouponInput): Promise<boolean> {
     };
 
     const rowId = await couponStore.insert(TABLE_NAME, valueBucket);
+    
     console.info('CouponManager: Added coupon with id', rowId, 'for user', currentCouponUsername);
     return rowId > 0;
   } catch (err) {
@@ -159,6 +192,34 @@ export async function getAllCoupons(): Promise<ICoupon[]> {
   }
 
   try {
+    // 优先从服务器获取
+    if (SERVER_ENABLED) {
+      try {
+        const response = await CouponApi.getCoupons();
+        if (response.code === 200 && response.data.length > 0) {
+          const serverCoupons: ICoupon[] = [];
+          for (let i = 0; i < response.data.length; i++) {
+            const item = response.data[i];
+            const coupon: ICoupon = {
+              id: item.id,
+              username: currentCouponUsername,
+              name: item.title,
+              amount: item.value,
+              minSpend: item.minAmount,
+              productCategory: '',
+              expiryDate: item.expireTime,
+              isUsed: item.isUsed,
+              claimedAt: item.createdAt
+            };
+            serverCoupons.push(coupon);
+          }
+          return serverCoupons;
+        }
+      } catch (err) {
+        console.warn('CouponManager: Failed to get from server, fallback to local');
+      }
+    }
+    
     const predicates = new relationalStore.RdbPredicates(TABLE_NAME);
     predicates.equalTo('username', currentCouponUsername);
     predicates.orderByDesc('claimedAt');
@@ -217,6 +278,21 @@ export async function useCoupon(couponId: number): Promise<boolean> {
   if (!couponStore || !currentCouponUsername) return false;
 
   try {
+    // 强制服务器模式：必须服务器确认后才更新本地
+    if (SERVER_ENABLED) {
+      try {
+        const response = await CouponApi.useCoupon(couponId);
+        if (response.code !== 200 && response.code !== 204) {
+          console.error('CouponManager: Server rejected coupon use');
+          return false;
+        }
+      } catch (err) {
+        console.error('CouponManager: Failed to use coupon on server', err);
+        return false;
+      }
+    }
+    
+    // 服务器成功后，更新本地数据库
     const valueBucket: relationalStore.ValuesBucket = {
       isUsed: 1
     };

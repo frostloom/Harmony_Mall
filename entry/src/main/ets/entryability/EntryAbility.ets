@@ -26,6 +26,7 @@ import { MessageManager } from '../common/utils/MessageManager';
 import { FollowManager } from '../common/utils/FollowManager';
 import { CartManager } from '../common/utils/CartManager';
 import { OrderManager } from '../common/utils/OrderManager';
+import { SERVER_ENABLED } from '../common/constants/ServerConfig';
 
 /**
  * 加载用户相关数据（登录成功后调用）
@@ -36,14 +37,30 @@ export async function loadUserData(username: string): Promise<void> {
   // 设置当前用户名到 AppStorage 供其他组件使用
   AppStorage.setOrCreate('currentUsername', username);
   
+  // 设置优惠券当前用户
+  setCurrentCouponUser(username);
+  
   // 加载购物车数据
   await CartManager.loadUserCart(username);
   
   // 加载订单数据
   await OrderManager.loadUserOrders(username);
   
-  // 设置优惠券当前用户
-  setCurrentCouponUser(username);
+  // 如果启用服务器，尝试从服务器同步数据
+  if (SERVER_ENABLED) {
+    Logger.info('EntryAbility', 'Syncing data from server...');
+    try {
+      // 同步购物车
+      await CartManager.loadFromServer();
+      
+      // 订单、收藏、关注、消息等会在各自页面打开时自动从服务器获取
+      // 因为 Manager 中已经实现了 "服务器优先" 模式
+      
+      Logger.info('EntryAbility', 'Server data sync completed');
+    } catch (err) {
+      Logger.warn('EntryAbility', 'Failed to sync from server, using local data');
+    }
+  }
   
   Logger.info('EntryAbility', 'User data loaded successfully');
 }
@@ -68,6 +85,9 @@ export default class EntryAbility extends UIAbility {
 
     // Initialize UserManager, CommentManager, FavoritesManager, CouponManager, MessageManager, FootprintManager, and FollowManager
     await UserManager.init(this.context);
+    // 恢复服务器会话（从保存的 token）
+    await UserManager.restoreServerSession();
+    
     await CommentManager.init(this.context);
     await FavoritesManager.init(this.context);
     await FootprintManager.init(this.context);

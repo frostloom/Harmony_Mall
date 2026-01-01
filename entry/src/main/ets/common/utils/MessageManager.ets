@@ -6,6 +6,9 @@ import { preferences } from '@kit.ArkData';
 import Message, { IMessage } from '../bean/Message';
 import Conversation, { IConversation } from '../bean/Conversation';
 import Logger from './Logger';
+import { SERVER_ENABLED } from '../constants/ServerConfig';
+import { MessageApi } from '../network/ApiService';
+import { SendMessageRequest } from '../network/ApiModels';
 
 export class MessageManager {
   private static readonly PREFERENCE_NAME = 'messagePreferences';
@@ -75,9 +78,46 @@ export class MessageManager {
   static async sendMessage(
     senderUsername: string,
     receiverUsername: string,
-    content: string
+    content: string,
+    receiverId?: number
   ): Promise<boolean> {
     try {
+      // 强制服务器消息发送模式
+      if (SERVER_ENABLED && receiverId !== undefined) {
+        try {
+          const response = await MessageApi.sendMessage(receiverId, content);
+          if (response.code === 200) {
+            Logger.info('MessageManager', 'Message sent via server successfully');
+            
+            // 同时保存到本地缓存
+            const conversationId = Message.generateConversationId(senderUsername, receiverUsername);
+            const messageId = MessageManager.generateMessageId();
+            const timestamp = Date.now();
+            const newMessage: IMessage = {
+              id: messageId,
+              conversationId: conversationId,
+              senderUsername: senderUsername,
+              receiverUsername: receiverUsername,
+              content: content,
+              timestamp: timestamp,
+              isRead: false
+            };
+            const messages = await MessageManager.getAllMessages();
+            messages.push(newMessage);
+            await MessageManager.saveAllMessages(messages);
+            
+            return true;
+          } else {
+            Logger.error('MessageManager', 'Server send message failed: ' + response.message);
+            return false;
+          }
+        } catch (err) {
+          Logger.error('MessageManager', 'Server connection failed, cannot send message');
+          return false;
+        }
+      }
+      
+      // 离线模式：本地消息（仅当 SERVER_ENABLED = false 时）
       const conversationId = Message.generateConversationId(senderUsername, receiverUsername);
       const messageId = MessageManager.generateMessageId();
       const timestamp = Date.now();
@@ -96,8 +136,9 @@ export class MessageManager {
       messages.push(newMessage);
       
       const success = await MessageManager.saveAllMessages(messages);
+      
       if (success) {
-        Logger.info('MessageManager', `Message sent successfully: ${messageId}`);
+        Logger.info('MessageManager', `Message sent locally: ${messageId}`);
       }
       
       return success;
@@ -130,6 +171,32 @@ export class MessageManager {
    */
   static async getConversations(currentUsername: string): Promise<IConversation[]> {
     try {
+      // 优先从服务器获取
+      if (SERVER_ENABLED) {
+        try {
+          const response = await MessageApi.getConversations();
+          if (response.code === 200 && response.data !== null && response.data.length > 0) {
+            const serverConversations: IConversation[] = [];
+            for (let i = 0; i < response.data.length; i++) {
+              const item = response.data[i];
+              const lastMsgContent = item.lastMessage !== null ? item.lastMessage.content : '';
+              const lastMsgTime = item.lastMessage !== null ? new Date(item.lastMessage.createdAt).getTime() : Date.now();
+              const conv: IConversation = {
+                conversationId: item.id.toString(),
+                otherUsername: item.otherUser.nickname || item.otherUser.username,
+                lastMessage: lastMsgContent,
+                lastMessageTime: lastMsgTime,
+                unreadCount: item.unreadCount
+              };
+              serverConversations.push(conv);
+            }
+            return serverConversations;
+          }
+        } catch (err) {
+          Logger.warn('MessageManager', 'Failed to get conversations from server, fallback to local');
+        }
+      }
+      
       const allMessages = await MessageManager.getAllMessages();
       const conversationMap = new Map<string, IConversation>();
 
@@ -214,6 +281,18 @@ export class MessageManager {
    */
   static async getUnreadCount(currentUsername: string): Promise<number> {
     try {
+      // 优先从服务器获取
+      if (SERVER_ENABLED) {
+        try {
+          const response = await MessageApi.getUnreadCount();
+          if (response.code === 200 && response.data !== null) {
+            return response.data.count;
+          }
+        } catch (err) {
+          Logger.warn('MessageManager', 'Failed to get unread count from server, fallback to local');
+        }
+      }
+      
       const allMessages = await MessageManager.getAllMessages();
       let count = 0;
 

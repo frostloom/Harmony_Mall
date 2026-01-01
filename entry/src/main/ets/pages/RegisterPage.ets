@@ -14,7 +14,7 @@
  */
 
 import router from '@ohos.router';
-import { UserManager } from '../common/utils/UserManager';
+import { UserManager, AuthResult } from '../common/utils/UserManager';
 import { CommonConstants as Const } from '../common/constants/CommonConstants';
 import User from '../viewmodel/User';
 import promptAction from '@ohos.promptAction';
@@ -286,10 +286,10 @@ struct RegisterPage {
       });
 
       console.log('User object created:', this.username);
-      const success = await UserManager.register(user);
-      console.log('Registration result:', success);
+      const result = await UserManager.registerWithResult(user);
+      console.log('Registration result:', result.success);
 
-      if (success) {
+      if (result.success) {
         // Show success dialog
         promptAction.showDialog({
           title: '🎉 注册成功',
@@ -305,8 +305,13 @@ struct RegisterPage {
           router.back();
         });
       } else {
+        // 根据错误类型显示不同提示
+        let icon = '❌';
+        if (result.errorType === 'server_offline') {
+          icon = '📡';
+        }
         promptAction.showToast({
-          message: `❌ 用户名"${this.username}"已存在，请换一个`,
+          message: `${icon} ${result.message}`,
           duration: 3000
         });
       }

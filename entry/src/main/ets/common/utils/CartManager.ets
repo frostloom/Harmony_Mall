@@ -2,6 +2,9 @@
 import CartItem from '../../viewmodel/CartItem';
 import ProductItem, { IProductItem } from '../../viewmodel/ProductItem';
 import { preferences } from '@kit.ArkData';
+import { SERVER_ENABLED } from '../constants/ServerConfig';
+import { CartApi } from '../network/ApiService';
+import { CartItemInfo } from '../network/ApiModels';
 
 // CartItem 数据接口（用于持久化存储的普通对象）
 export interface ICartItemData {
@@ -106,8 +109,17 @@ export class CartManager {
   /**
    * Save cart data to persistent storage
    */
-  private static async saveCart(): Promise<void> {
-    if (!cartPreferences || !currentCartUsername) return;
+  private static async saveCart(): Promise<boolean> {
+    if (!cartPreferences || !currentCartUsername) return false;
+    
+    // 强制服务器模式：必须服务器确认后才保存本地
+    if (SERVER_ENABLED) {
+      const syncResult = await CartManager.syncToServer();
+      if (!syncResult) {
+        console.error('CartManager: Server sync failed, not saving locally');
+        return false;
+      }
+    }
     
     const key = `cart_${currentCartUsername}`;
     try {
@@ -115,8 +127,102 @@ export class CartManager {
       await cartPreferences.flush();
       // 同步到 AppStorage 供 UI 响应式更新
       AppStorage.setOrCreate('shopping_cart_list', [...cachedCartList]);
+      return true;
     } catch (err) {
       console.error('CartManager: Failed to save cart', err);
+      return false;
+    }
+  }
+
+  /**
+   * 同步购物车到服务器（返回是否成功）
+   */
+  private static async syncToServer(): Promise<boolean> {
+    try {
+      const items: CartItemInfo[] = [];
+      for (let i = 0; i < cachedCartList.length; i++) {
+        const item = cachedCartList[i];
+        const cartItem = new CartItemInfo();
+        // 从 item.id 中提取数字（如 "product_003" -> 3）
+        let productIdNum = 0;
+        if (item.id) {
+          const numMatch = item.id.match(/\d+/);
+          if (numMatch) {
+            productIdNum = parseInt(numMatch[0]);
+          }
+        }
+        cartItem.productId = productIdNum;
+        cartItem.productName = item.name;
+        cartItem.productImage = item.image_url;
+        cartItem.price = parseFloat(item.price.replace('¥', '').replace(',', ''));
+        if (item.originalPrice) {
+          cartItem.originalPrice = parseFloat(item.originalPrice.replace('¥', '').replace(',', ''));
+        }
+        cartItem.quantity = item.quantity;
+        cartItem.isSelected = item.isSelected;
+        cartItem.specs = item.selectedColor + '/' + item.selectedCapacity;
+        items.push(cartItem);
+      }
+      
+      const response = await CartApi.syncCart(items);
+      if (response.code === 200 || response.code === 201) {
+        console.info('CartManager: Synced to server successfully');
+        return true;
+      } else {
+        console.error('CartManager: Server returned error', response.message);
+        return false;
+      }
+    } catch (err) {
+      console.error('CartManager: Failed to sync to server', err);
+      return false;
+    }
+  }
+
+  /**
+   * 从服务器加载购物车（登录后调用）
+   */
+  static async loadFromServer(): Promise<void> {
+    if (!SERVER_ENABLED) return;
+    
+    try {
+      const response = await CartApi.getCart();
+      if (response.code === 200 && response.data.length > 0) {
+        // 将服务器数据转换为本地格式
+        const serverItems = response.data;
+        cachedCartList = [];
+        for (let i = 0; i < serverItems.length; i++) {
+          const item = serverItems[i];
+          const specParts = item.specs.split('/');
+          const localItem: ICartItemData = {
+            cartId: item.id > 0 ? item.id : (Date.now() * 1000 + i),
+            quantity: item.quantity,
+            selectedColor: specParts.length > 0 ? specParts[0] : '默认',
+            selectedCapacity: specParts.length > 1 ? specParts[1] : '默认',
+            isSelected: item.isSelected,
+            id: String(item.productId),
+            image_url: item.productImage,
+            name: item.productName,
+            discount: '',
+            price: '¥' + item.price,
+            promotion: '',
+            bonus_points: '',
+            categoryId: 0,
+            originalPrice: item.originalPrice > 0 ? '¥' + item.originalPrice : undefined
+          };
+          cachedCartList.push(localItem);
+        }
+        
+        AppStorage.setOrCreate('shopping_cart_list', [...cachedCartList]);
+        // 保存到本地
+        if (cartPreferences && currentCartUsername) {
+          const key = `cart_${currentCartUsername}`;
+          await cartPreferences.put(key, JSON.stringify(cachedCartList));
+          await cartPreferences.flush();
+        }
+        console.info('CartManager: Loaded from server successfully');
+      }
+    } catch (err) {
+      console.warn('CartManager: Failed to load from server', err);
     }
   }
 

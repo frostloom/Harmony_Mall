@@ -14,7 +14,7 @@
  */
 
 import router from '@ohos.router';
-import { UserManager } from '../common/utils/UserManager';
+import { UserManager, AuthResult } from '../common/utils/UserManager';
 import { CommonConstants as Const } from '../common/constants/CommonConstants';
 import promptAction from '@ohos.promptAction';
 import { common } from '@kit.AbilityKit';
@@ -150,8 +150,8 @@ struct LoginPage {
 
     this.isLoading = true;
 
-    UserManager.login(this.username, this.password).then(async (success: boolean) => {
-      if (success) {
+    UserManager.loginWithResult(this.username, this.password).then(async (result: AuthResult) => {
+      if (result.success) {
         // 登录成功后加载用户数据
         await loadUserData(this.username);
         
@@ -163,9 +163,14 @@ struct LoginPage {
         });
       } else {
         this.isLoading = false;
+        // 根据错误类型显示不同提示
+        let icon = '❌';
+        if (result.errorType === 'server_offline') {
+          icon = '📡';
+        }
         promptAction.showToast({
-          message: '❌ 用户名或密码错误',
-          duration: 2000
+          message: `${icon} ${result.message}`,
+          duration: 3000
         });
       }
     }).catch((err: BusinessError) => {

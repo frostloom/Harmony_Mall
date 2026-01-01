@@ -16,6 +16,9 @@
 import preferences from '@ohos.data.preferences';
 import { Context } from '@ohos.abilityAccessCtrl';
 import Comment, { IComment, IReply } from '../bean/Comment';
+import { SERVER_ENABLED } from '../constants/ServerConfig';
+import { CommentApi } from '../network/ApiService';
+import { PostCommentRequest } from '../network/ApiModels';
 
 /**
  * Comment Manager - handles comment storage and retrieval
@@ -47,9 +50,41 @@ export class CommentManager {
         return false;
       }
 
+      let serverCommentId: string = Date.now().toString();
+
+      // 强制服务器模式：必须服务器确认后才保存本地
+      if (SERVER_ENABLED) {
+        try {
+          // 从 productId 中提取数字（如 "product_003" -> 3）
+          let productIdNum = 0;
+          const numMatch = productId.match(/\d+/);
+          if (numMatch) {
+            productIdNum = parseInt(numMatch[0]);
+          }
+          const request = new PostCommentRequest(productIdNum, content, 5);
+          const response = await CommentApi.postComment(request);
+          console.info('CommentManager: Server response code=' + response.code + ', message=' + response.message);
+          if (response.code !== 200 && response.code !== 201) {
+            console.error('CommentManager: Server rejected comment, code=' + response.code);
+            return false;
+          }
+          // 使用服务器返回的ID
+          if (response.data) {
+            const respData = response.data as Record<string, Object>;
+            if (respData['id']) {
+              serverCommentId = String(respData['id']);
+            }
+          }
+        } catch (err) {
+          console.error('CommentManager: Failed to post comment to server', err);
+          return false;
+        }
+      }
+
+      // 服务器成功后，保存到本地缓存
       const comments = await CommentManager.getAllComments();
       const newComment: IComment = {
-        id: Date.now().toString(),
+        id: serverCommentId,
         productId: productId,
         username: username,
         avatar: avatar,
@@ -65,6 +100,7 @@ export class CommentManager {
       comments.push(newComment);
       await CommentManager.preferencesInstance.put(CommentManager.COMMENTS_KEY, JSON.stringify(comments));
       await CommentManager.preferencesInstance.flush();
+      
       console.log('Comment added successfully');
       return true;
     } catch (err) {
@@ -97,6 +133,71 @@ export class CommentManager {
    */
   static async getCommentsByProductId(productId: string): Promise<IComment[]> {
     try {
+      // 优先从服务器获取
+      if (SERVER_ENABLED) {
+        try {
+          // 从 productId 中提取数字（如 "product_003" -> 3）
+          let productIdNum = 0;
+          const numMatch = productId.match(/\d+/);
+          if (numMatch) {
+            productIdNum = parseInt(numMatch[0]);
+          }
+          const response = await CommentApi.getProductComments(productIdNum);
+          if (response.code === 200 && response.data) {
+            // 服务器模式下，即使列表为空也返回服务器数据，避免混用本地旧数据
+            const serverComments: IComment[] = [];
+            for (let i = 0; i < response.data.list.length; i++) {
+              const item = response.data.list[i];
+              const replies: IReply[] = [];
+              for (let j = 0; j < item.replies.length; j++) {
+                const r = item.replies[j];
+                const reply: IReply = {
+                  id: String(r.id),
+                  commentId: String(item.id),
+                  username: r.user.username,
+                  avatar: r.user.avatar,
+                  content: r.content,
+                  timestamp: new Date(r.createdAt).getTime(),
+                  likes: 0,
+                  dislikes: 0,
+                  likedBy: [],
+                  dislikedBy: []
+                };
+                replies.push(reply);
+              }
+              const comment: IComment = {
+                id: String(item.id),
+                productId: productId,
+                username: item.user.username,
+                avatar: item.user.avatar,
+                content: item.content,
+                timestamp: new Date(item.createdAt).getTime(),
+                likes: item.likeCount,
+                dislikes: 0,
+                likedBy: [],
+                dislikedBy: [],
+                replies: replies
+              };
+              serverComments.push(comment);
+            }
+            
+            // 重要：将服务器数据同步到本地存储，以便 addReply 能找到正确的评论
+            if (CommentManager.preferencesInstance) {
+              const allLocalComments = await CommentManager.getAllComments();
+              // 移除该商品的旧评论，替换为服务器评论
+              const otherComments = allLocalComments.filter(c => c.productId !== productId);
+              const updatedComments = [...otherComments, ...serverComments];
+              await CommentManager.preferencesInstance.put(CommentManager.COMMENTS_KEY, JSON.stringify(updatedComments));
+              await CommentManager.preferencesInstance.flush();
+            }
+            
+            return serverComments;
+          }
+        } catch (err) {
+          console.warn('CommentManager: Failed to get from server, fallback to local');
+        }
+      }
+      
       const allComments = await CommentManager.getAllComments();
       const productComments = allComments.filter(comment => comment.productId === productId);
       // Sort by timestamp descending (newest first)
@@ -246,6 +347,26 @@ export class CommentManager {
         return false;
       }
 
+      let serverReplyId: string = Date.now().toString();
+      
+      // 强制服务器模式：必须服务器确认后才保存本地
+      if (SERVER_ENABLED) {
+        try {
+          const response = await CommentApi.replyComment(parseInt(commentId), content);
+          if (response.code !== 200 && response.code !== 201) {
+            console.error('CommentManager: Server rejected reply');
+            return false;
+          }
+          if (response.data && (response.data as Record<string, Object>)['id']) {
+            serverReplyId = String((response.data as Record<string, Object>)['id']);
+          }
+        } catch (err) {
+          console.error('CommentManager: Failed to post reply to server', err);
+          return false;
+        }
+      }
+
+      // 服务器成功后，保存到本地缓存
       const comments = await CommentManager.getAllComments();
       const comment = comments.find(c => c.id === commentId);
 
@@ -259,7 +380,7 @@ export class CommentManager {
       }
 
       const newReply: IReply = {
-        id: Date.now().toString(),
+        id: serverReplyId,
         commentId: commentId,
         username: username,
         avatar: avatar,

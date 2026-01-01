@@ -16,6 +16,8 @@
 import { preferences } from '@kit.ArkData';
 import User, { IUser } from '../../viewmodel/User';
 import Logger from './Logger';
+import { SERVER_ENABLED, TOKEN_STORAGE_KEY, USER_ID_STORAGE_KEY } from '../constants/ServerConfig';
+import { AuthApi } from '../network/ApiService';
 
 /**
  * Current user interface (without password).
@@ -34,12 +36,23 @@ export interface CurrentUser {
 }
 
 /**
+ * 认证结果
+ */
+export class AuthResult {
+  success: boolean = false;
+  errorType: string = ''; // 'server_offline' | 'invalid_credentials' | 'username_exists' | 'unknown'
+  message: string = '';
+}
+
+/**
  * User manager for handling user authentication and storage.
  */
 export class UserManager {
   private static readonly PREFERENCE_NAME = 'userPreferences';
   private static readonly KEY_USERS = 'users';
   private static readonly KEY_CURRENT_USER = 'currentUser';
+  private static readonly KEY_SERVER_USER_ID = USER_ID_STORAGE_KEY;
+  private static readonly KEY_AUTH_TOKEN = TOKEN_STORAGE_KEY;
   private static dataPreferences: preferences.Preferences | null = null;
 
   /**
@@ -94,33 +107,78 @@ export class UserManager {
    * Register a new user.
    */
   static async register(user: IUser): Promise<boolean> {
+    const result = await UserManager.registerWithResult(user);
+    return result.success;
+  }
+
+  /**
+   * Register a new user with detailed result.
+   */
+  static async registerWithResult(user: IUser): Promise<AuthResult> {
+    const result = new AuthResult();
     try {
       if (!UserManager.dataPreferences) {
         Logger.error('UserManager', 'Preferences not initialized');
-        return false;
+        result.errorType = 'unknown';
+        result.message = '系统初始化失败';
+        return result;
       }
 
-      // Get existing users
+      // 强制服务器注册模式
+      if (SERVER_ENABLED) {
+        try {
+          const response = await AuthApi.register(user.username, user.password, user.nickname || user.username);
+          if (response.code === 200 && response.data) {
+            // 设置 HttpClient 的 token（重要！）
+            AuthApi.setToken(response.data.token);
+            
+            // 保存 token 和用户ID
+            await UserManager.dataPreferences.put(UserManager.KEY_AUTH_TOKEN, response.data.token);
+            await UserManager.dataPreferences.put(UserManager.KEY_SERVER_USER_ID, String(response.data.user.id));
+            await UserManager.dataPreferences.flush();
+            Logger.info('UserManager', 'User registered on server successfully');
+            result.success = true;
+            result.message = '注册成功';
+            return result;
+          } else {
+            Logger.error('UserManager', 'Server register failed: ' + response.message);
+            result.errorType = 'username_exists';
+            result.message = response.message || '用户名已存在';
+            return result;
+          }
+        } catch (err) {
+          Logger.error('UserManager', 'Server connection failed, cannot register');
+          result.errorType = 'server_offline';
+          result.message = '无法连接到服务器，请检查网络';
+          return result;
+        }
+      }
+
+      // 离线模式：本地注册（仅当 SERVER_ENABLED = false 时）
       const usersJson = await UserManager.dataPreferences.get(UserManager.KEY_USERS, '[]') as string;
       const users: IUser[] = JSON.parse(usersJson);
 
-      // Check if username already exists
       const existingUser = users.find(u => u.username === user.username);
       if (existingUser) {
         Logger.warn('UserManager', 'Username already exists');
-        return false;
+        result.errorType = 'username_exists';
+        result.message = '用户名已存在';
+        return result;
       }
 
-      // Add new user
       users.push(user);
       await UserManager.dataPreferences.put(UserManager.KEY_USERS, JSON.stringify(users));
       await UserManager.dataPreferences.flush();
 
-      Logger.info('UserManager', 'User registered successfully');
-      return true;
+      Logger.info('UserManager', 'User registered locally');
+      result.success = true;
+      result.message = '注册成功';
+      return result;
     } catch (err) {
       Logger.error('UserManager', `Failed to register user: ${JSON.stringify(err)}`);
-      return false;
+      result.errorType = 'unknown';
+      result.message = '注册失败，请重试';
+      return result;
     }
   }
 
@@ -128,24 +186,79 @@ export class UserManager {
    * Login user.
    */
   static async login(username: string, password: string): Promise<boolean> {
+    const result = await UserManager.loginWithResult(username, password);
+    return result.success;
+  }
+
+  /**
+   * Login user with detailed result.
+   */
+  static async loginWithResult(username: string, password: string): Promise<AuthResult> {
+    const result = new AuthResult();
     try {
       if (!UserManager.dataPreferences) {
         Logger.error('UserManager', 'Preferences not initialized');
-        return false;
+        result.errorType = 'unknown';
+        result.message = '系统初始化失败';
+        return result;
       }
 
-      // Get existing users
+      // 强制服务器登录模式
+      if (SERVER_ENABLED) {
+        try {
+          const response = await AuthApi.login(username, password);
+          if (response.code === 200 && response.data) {
+            // 设置 HttpClient 的 token（重要！）
+            AuthApi.setToken(response.data.token);
+            
+            // 保存 token 和用户ID
+            await UserManager.dataPreferences.put(UserManager.KEY_AUTH_TOKEN, response.data.token);
+            await UserManager.dataPreferences.put(UserManager.KEY_SERVER_USER_ID, String(response.data.user.id));
+            
+            // 将服务器用户信息保存到本地
+            const serverUser = response.data.user;
+            const currentUser: CurrentUser = {
+              username: serverUser.username,
+              email: serverUser.email,
+              phone: serverUser.phone,
+              avatar: serverUser.avatar,
+              nickname: serverUser.nickname,
+              gender: serverUser.gender,
+              birthday: serverUser.birthday
+            };
+            await UserManager.dataPreferences.put(UserManager.KEY_CURRENT_USER, JSON.stringify(currentUser));
+            await UserManager.dataPreferences.flush();
+            
+            Logger.info('UserManager', 'User logged in via server successfully');
+            result.success = true;
+            result.message = '登录成功';
+            return result;
+          } else {
+            Logger.error('UserManager', 'Server login failed: ' + response.message);
+            result.errorType = 'invalid_credentials';
+            result.message = response.message || '用户名或密码错误';
+            return result;
+          }
+        } catch (err) {
+          Logger.error('UserManager', 'Server connection failed, cannot login');
+          result.errorType = 'server_offline';
+          result.message = '无法连接到服务器，请检查网络';
+          return result;
+        }
+      }
+
+      // 离线模式：本地登录（仅当 SERVER_ENABLED = false 时）
       const usersJson = await UserManager.dataPreferences.get(UserManager.KEY_USERS, '[]') as string;
       const users: IUser[] = JSON.parse(usersJson);
 
-      // Find user with matching credentials
       const user = users.find(u => u.username === username && u.password === password);
       if (!user) {
         Logger.warn('UserManager', 'Invalid username or password');
-        return false;
+        result.errorType = 'invalid_credentials';
+        result.message = '用户名或密码错误';
+        return result;
       }
 
-      // Save current user (without password for security)
       const currentUser: CurrentUser = {
         username: user.username,
         email: user.email,
@@ -161,11 +274,15 @@ export class UserManager {
       await UserManager.dataPreferences.put(UserManager.KEY_CURRENT_USER, JSON.stringify(currentUser));
       await UserManager.dataPreferences.flush();
 
-      Logger.info('UserManager', 'User logged in successfully');
-      return true;
+      Logger.info('UserManager', 'User logged in locally');
+      result.success = true;
+      result.message = '登录成功';
+      return result;
     } catch (err) {
       Logger.error('UserManager', `Failed to login: ${JSON.stringify(err)}`);
-      return false;
+      result.errorType = 'unknown';
+      result.message = '登录失败，请重试';
+      return result;
     }
   }
 
@@ -177,6 +294,13 @@ export class UserManager {
       if (!UserManager.dataPreferences) {
         Logger.error('UserManager', 'Preferences not initialized');
         return;
+      }
+
+      // 清除服务器登录状态
+      if (SERVER_ENABLED) {
+        AuthApi.logout();
+        await UserManager.dataPreferences.delete(UserManager.KEY_AUTH_TOKEN);
+        await UserManager.dataPreferences.delete(UserManager.KEY_SERVER_USER_ID);
       }
 
       await UserManager.dataPreferences.delete(UserManager.KEY_CURRENT_USER);
@@ -337,6 +461,55 @@ export class UserManager {
       Logger.error('UserManager', `Failed to get user info: ${JSON.stringify(err)}`);
       return null;
     }
+  }
+
+  /**
+   * 恢复服务器会话（从保存的 token）
+   */
+  static async restoreServerSession(): Promise<boolean> {
+    if (!SERVER_ENABLED || !UserManager.dataPreferences) {
+      return false;
+    }
+
+    try {
+      const token = await UserManager.dataPreferences.get(UserManager.KEY_AUTH_TOKEN, '') as string;
+      if (token && token.length > 0) {
+        AuthApi.setToken(token);
+        // 验证 token 是否有效
+        const response = await AuthApi.getCurrentUser();
+        if (response.code === 200 && response.data) {
+          Logger.info('UserManager', 'Server session restored successfully');
+          return true;
+        } else {
+          // Token 无效，清除
+          await UserManager.dataPreferences.delete(UserManager.KEY_AUTH_TOKEN);
+          await UserManager.dataPreferences.delete(UserManager.KEY_SERVER_USER_ID);
+          await UserManager.dataPreferences.flush();
+        }
+      }
+    } catch (err) {
+      Logger.error('UserManager', 'Failed to restore server session');
+    }
+    return false;
+  }
+
+  /**
+   * 获取服务器用户ID
+   */
+  static async getServerUserId(): Promise<number | null> {
+    if (!UserManager.dataPreferences) {
+      return null;
+    }
+
+    try {
+      const userId = await UserManager.dataPreferences.get(UserManager.KEY_SERVER_USER_ID, '') as string;
+      if (userId && userId.length > 0) {
+        return parseInt(userId);
+      }
+    } catch (err) {
+      Logger.error('UserManager', 'Failed to get server user id');
+    }
+    return null;
   }
 }
 

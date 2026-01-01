@@ -4,6 +4,8 @@
 
 import preferences from '@ohos.data.preferences';
 import { Context } from '@ohos.abilityAccessCtrl';
+import { SERVER_ENABLED } from '../constants/ServerConfig';
+import { FollowApi } from '../network/ApiService';
 
 export interface IFollowRecord {
   follower: string;  // 关注者
@@ -49,17 +51,34 @@ export class FollowManager {
   /**
    * Follow a user
    */
-  static async followUser(follower: string, followee: string): Promise<boolean> {
+  static async followUser(follower: string, followee: string, followeeId?: number): Promise<boolean> {
     try {
       if (!FollowManager.preferencesInstance) {
         console.error('Preferences not initialized');
         return false;
       }
 
-      // Check if already following
+      // 强制服务器模式：必须服务器确认后才保存本地
+      if (SERVER_ENABLED && followeeId) {
+        try {
+          const response = await FollowApi.follow(followeeId);
+          if (response.code !== 200 && response.code !== 201) {
+            console.error('FollowManager: Server rejected follow request');
+            return false;
+          }
+        } catch (err) {
+          console.error('FollowManager: Failed to follow on server', err);
+          return false;
+        }
+      } else if (SERVER_ENABLED && !followeeId) {
+        console.error('FollowManager: followeeId required for server mode');
+        return false;
+      }
+
+      // 服务器成功后，保存到本地缓存
       const follows = await FollowManager.getAllFollows();
       if (follows.some(f => f.follower === follower && f.followee === followee)) {
-        console.log('Already following this user');
+        console.log('Already following this user locally');
         return true;
       }
 
@@ -72,6 +91,7 @@ export class FollowManager {
       follows.push(newFollow);
       await FollowManager.preferencesInstance.put(FollowManager.FOLLOWS_KEY, JSON.stringify(follows));
       await FollowManager.preferencesInstance.flush();
+      
       console.log('Follow successful:', follower, '-> ', followee);
       return true;
     } catch (err) {
@@ -83,18 +103,37 @@ export class FollowManager {
   /**
    * Unfollow a user
    */
-  static async unfollowUser(follower: string, followee: string): Promise<boolean> {
+  static async unfollowUser(follower: string, followee: string, followeeId?: number): Promise<boolean> {
     try {
       if (!FollowManager.preferencesInstance) {
         console.error('Preferences not initialized');
         return false;
       }
 
+      // 强制服务器模式：必须服务器确认后才删除本地
+      if (SERVER_ENABLED && followeeId) {
+        try {
+          const response = await FollowApi.unfollow(followeeId);
+          if (response.code !== 200 && response.code !== 204) {
+            console.error('FollowManager: Server rejected unfollow request');
+            return false;
+          }
+        } catch (err) {
+          console.error('FollowManager: Failed to unfollow on server', err);
+          return false;
+        }
+      } else if (SERVER_ENABLED && !followeeId) {
+        console.error('FollowManager: followeeId required for server mode');
+        return false;
+      }
+
+      // 服务器成功后，删除本地缓存
       const follows = await FollowManager.getAllFollows();
       const filteredFollows = follows.filter(f => !(f.follower === follower && f.followee === followee));
 
       await FollowManager.preferencesInstance.put(FollowManager.FOLLOWS_KEY, JSON.stringify(filteredFollows));
       await FollowManager.preferencesInstance.flush();
+      
       console.log('Unfollow successful:', follower, '-> ', followee);
       return true;
     } catch (err) {
