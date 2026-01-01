@@ -330,7 +330,9 @@ struct CouponListPage {
             .margin({ top: 32 })
             .shadow({ radius: 8, color: 'rgba(255, 154, 158, 0.4)', offsetY: 4 })
             .onClick(() => {
-              router.pushUrl({ url: 'pages/HomePage' });
+              // 和有优惠券时的"去使用"跳转一样
+              AppStorage.setOrCreate<number>('switchToTab', 0);
+              router.back();
             })
         }
         .width('100%')
