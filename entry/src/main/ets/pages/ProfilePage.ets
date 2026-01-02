@@ -709,8 +709,18 @@ export struct ProfileView {
   }
 
   async confirmChangeEmail(): Promise<void> {
-    const emailValue = this.newEmail.trim() === '' ? undefined : this.newEmail.trim();
-    const success = await UserManager.updateUserProfile({ email: emailValue });
+    const emailValue = this.newEmail.trim();
+    
+    // 验证邮箱格式（允许空值表示清空）
+    if (emailValue !== '') {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(emailValue)) {
+        promptAction.showToast({ message: '邮箱格式不正确，请输入有效的邮箱地址' });
+        return;
+      }
+    }
+    
+    const success = await UserManager.updateUserProfile({ email: emailValue === '' ? undefined : emailValue });
 
     if (success) {
       this.showEmailDialog = false;
