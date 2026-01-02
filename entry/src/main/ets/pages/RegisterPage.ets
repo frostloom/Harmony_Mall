@@ -299,6 +299,18 @@ struct RegisterPage {
       return;
     }
 
+    // 验证邮箱格式（如果填写了）
+    if (this.email.trim() !== '') {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(this.email.trim())) {
+        promptAction.showToast({
+          message: '邮箱格式不正确，请输入有效的邮箱地址',
+          duration: 2000
+        });
+        return;
+      }
+    }
+
     this.isLoading = true;
     console.log('Starting registration...');
 
@@ -306,8 +318,8 @@ struct RegisterPage {
       const user = new User({
         username: this.username,
         password: this.password,
-        email: this.email || undefined,
-        phone: this.phone || undefined
+        email: this.email.trim() || undefined,
+        phone: this.phone.trim() || undefined
       });
 
       console.log('User object created:', this.username);

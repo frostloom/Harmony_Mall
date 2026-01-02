@@ -20,10 +20,12 @@ export interface IReply {
   id: string;
   commentId: string;
   username: string;
+  nickname?: string; // 用户昵称（显示用）
   avatar?: string;
   content: string;
   timestamp: number;
   replyToUsername?: string; // 回复给谁
+  replyToNickname?: string; // 回复给谁的昵称
   likes: number; // 点赞数
   dislikes: number; // 点踩数
   likedBy: string[]; // 点赞用户列表
@@ -38,6 +40,7 @@ export interface IComment {
   id: string;
   productId: string;
   username: string;
+  nickname?: string; // 用户昵称（显示用）
   avatar?: string; // 用户头像
   content: string;
   timestamp: number;

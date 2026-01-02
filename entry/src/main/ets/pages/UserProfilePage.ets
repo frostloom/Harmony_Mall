@@ -9,11 +9,11 @@ import { UserManager } from '../common/utils/UserManager';
 import { FollowManager } from '../common/utils/FollowManager';
 import { CommentManager } from '../common/utils/CommentManager';
 import { FavoritesManager, IFavorite } from '../common/utils/FavoritesManager';
-import { AuthApi } from '../common/network/ApiService';
+import { AuthApi, CommentApi, FavoriteApi } from '../common/network/ApiService';
 import { SERVER_ENABLED } from '../common/constants/ServerConfig';
 import promptAction from '@ohos.promptAction';
 import { IUser } from '../viewmodel/User';
-import { IComment } from '../common/bean/Comment';
+import { IComment, IReply } from '../common/bean/Comment';
 import { IProductItem } from '../viewmodel/ProductItem';
 import { waterFlowData } from '../viewmodel/HomeViewModel';
 
@@ -73,9 +73,8 @@ export struct UserProfilePage {
 
     await this.loadUserData();
     
-    if (!this.isOwnProfile) {
-      await this.loadFollowData();
-    }
+    // 始终加载粉丝数量，不论是否自己的主页
+    await this.loadFollowData();
 
     await Promise.all([
       this.loadUserComments(),
@@ -86,15 +85,23 @@ export struct UserProfilePage {
   }
 
   onPageShow(): void {
-    if (!this.isOwnProfile) {
-      this.loadFollowData();
-    }
+    // 始终刷新粉丝数据
+    this.loadFollowData();
   }
 
   async loadFollowData(): Promise<void> {
     try {
-      this.isFollowing = await FollowManager.isFollowing(this.currentUsername, this.targetUsername);
-      this.followerCount = await FollowManager.getFollowerCount(this.targetUsername);
+      // 传入 targetUserId 以便从服务器查询关注状态
+      // 获取关注状态
+      this.isFollowing = await FollowManager.isFollowing(this.currentUsername, this.targetUsername, this.targetUserId);
+      
+      // 获取粉丝数量（传入targetUserId查询该用户的统计）
+      if (this.targetUserId > 0) {
+        const stats = await FollowManager.getFollowStats(this.targetUserId);
+        this.followerCount = stats.followerCount;
+      }
+      
+      console.info(`UserProfilePage: loadFollowData - isFollowing=${this.isFollowing}, followerCount=${this.followerCount}, targetUserId=${this.targetUserId}`);
     } catch (error) {
       console.log('UserProfilePage: Error loading follow data', error);
     }
@@ -102,13 +109,17 @@ export struct UserProfilePage {
 
   async loadUserData(): Promise<void> {
     try {
-      // 如果服务器模式启用，从服务器获取用户ID
-      if (SERVER_ENABLED && !this.isOwnProfile) {
+      // 服务器模式下，始终获取目标用户的服务器ID（包括自己）
+      if (SERVER_ENABLED) {
         try {
+          console.info(`UserProfilePage: Getting server userId for username=${this.targetUsername}`);
           const serverUserResp = await AuthApi.getUserByUsername(this.targetUsername);
+          console.info(`UserProfilePage: getUserByUsername response code=${serverUserResp.code}`);
           if (serverUserResp.code === 200 && serverUserResp.data) {
             this.targetUserId = serverUserResp.data.id;
-            console.info('UserProfilePage: Got server userId=' + this.targetUserId);
+            console.info('UserProfilePage: Got server userId=' + this.targetUserId + ' for ' + this.targetUsername);
+          } else {
+            console.error(`UserProfilePage: Failed to get userId, response code=${serverUserResp.code}, message=${serverUserResp.message}`);
           }
         } catch (err) {
           console.error('UserProfilePage: Failed to get server user ID', err);
@@ -135,8 +146,67 @@ export struct UserProfilePage {
   async loadUserComments(): Promise<void> {
     try {
       this.commentsLoading = true;
-      const allComments = await CommentManager.getAllComments();
-      this.allComments = allComments.filter((c: IComment) => c.username === this.targetUsername);
+      
+      // 优先从服务器获取用户评论
+      if (SERVER_ENABLED) {
+        try {
+          const response = await CommentApi.getUserComments(this.targetUsername);
+          if (response.code === 200 && response.data && response.data.list) {
+            // 将服务器返回的评论转换为 IComment 格式
+            const commentList: IComment[] = [];
+            for (const item of response.data.list) {
+              // 转换回复数据
+              const repliesList: IReply[] = [];
+              if (item.replies && item.replies.length > 0) {
+                for (const r of item.replies) {
+                  const reply: IReply = {
+                    id: String(r.id),
+                    commentId: String(item.id),
+                    username: r.user?.username || '',
+                    avatar: r.user?.avatar || '',
+                    content: r.content || '',
+                    timestamp: r.createdAt ? new Date(r.createdAt).getTime() : Date.now(),
+                    likes: r.likeCount || 0,
+                    dislikes: r.dislikeCount || 0,
+                    likedBy: [],
+                    dislikedBy: [],
+                    userVote: r.userVote || undefined
+                  };
+                  repliesList.push(reply);
+                }
+              }
+              
+              const comment: IComment = {
+                id: String(item.id),
+                productId: item.productId ? `product_${String(item.productId).padStart(3, '0')}` : '',
+                username: item.user?.username || this.targetUsername,
+                avatar: item.user?.avatar || '',
+                content: item.content,
+                timestamp: item.createdAt ? new Date(item.createdAt).getTime() : Date.now(),
+                likes: item.likeCount || 0,
+                dislikes: item.dislikeCount || 0,
+                likedBy: [],
+                dislikedBy: [],
+                replies: repliesList,
+                userVote: item.userVote || undefined
+              };
+              commentList.push(comment);
+            }
+            this.allComments = commentList;
+            console.info(`UserProfilePage: Loaded ${this.allComments.length} comments from server`);
+          }
+        } catch (err) {
+          console.error('UserProfilePage: Failed to load comments from server', err);
+          // 服务器失败，回退到本地
+          const allComments = await CommentManager.getAllComments();
+          this.allComments = allComments.filter((c: IComment) => c.username === this.targetUsername);
+        }
+      } else {
+        // 本地模式
+        const allComments = await CommentManager.getAllComments();
+        this.allComments = allComments.filter((c: IComment) => c.username === this.targetUsername);
+      }
+      
       // 初始加载第一页
       this.commentsLoaded = 0;
       this.userComments = [];
@@ -166,8 +236,47 @@ export struct UserProfilePage {
   async loadUserFavorites(): Promise<void> {
     try {
       this.favoritesLoading = true;
-      const favorites = await FavoritesManager.getFavoritesByUsername(this.targetUsername);
-      this.allFavorites = favorites ?? [];
+      console.info('UserProfilePage: loadUserFavorites called, targetUserId=' + this.targetUserId + ', isOwnProfile=' + this.isOwnProfile);
+      
+      // 服务器模式下，使用 userId 获取收藏
+      if (SERVER_ENABLED && this.targetUserId > 0) {
+        try {
+          const response = await FavoriteApi.getUserFavorites(this.targetUserId, 1, 100);
+          console.info('UserProfilePage: getUserFavorites response code=' + response.code);
+          if (response.code === 200 && response.data) {
+            const serverFavorites: IFavorite[] = [];
+            for (const item of response.data.list) {
+              const productIdStr = `product_${String(item.productId).padStart(3, '0')}`;
+              const fav: IFavorite = {
+                productId: productIdStr,
+                productName: item.productName,
+                price: '¥' + item.productPrice,
+                imageUrl: item.productImage,
+                username: this.targetUsername,
+                timestamp: new Date(item.createdAt).getTime()
+              };
+              serverFavorites.push(fav);
+            }
+            this.allFavorites = serverFavorites;
+            console.info(`UserProfilePage: Loaded ${this.allFavorites.length} favorites from server for user ${this.targetUserId}`);
+          } else {
+            this.allFavorites = [];
+          }
+        } catch (err) {
+          console.warn('UserProfilePage: Failed to get favorites from server', err);
+          this.allFavorites = [];
+        }
+      } else {
+        // 本地模式或未获取到 userId
+        console.warn('UserProfilePage: No targetUserId, fallback to local');
+        if (this.isOwnProfile) {
+          const favorites = await FavoritesManager.getFavoritesByUsername(this.targetUsername);
+          this.allFavorites = favorites ?? [];
+        } else {
+          this.allFavorites = [];
+        }
+      }
+      
       // 初始加载第一页
       this.favoritesLoaded = 0;
       this.userFavorites = [];
@@ -238,6 +347,14 @@ export struct UserProfilePage {
 
   async handleFollowUser(): Promise<void> {
     try {
+      console.info(`UserProfilePage: handleFollowUser - currentUsername=${this.currentUsername}, targetUsername=${this.targetUsername}, targetUserId=${this.targetUserId}, isFollowing=${this.isFollowing}`);
+      
+      if (this.targetUserId <= 0) {
+        console.error('UserProfilePage: targetUserId is invalid');
+        promptAction.showToast({ message: '用户ID无效，请重试' });
+        return;
+      }
+      
       if (this.isFollowing) {
         const success = await FollowManager.unfollowUser(this.currentUsername, this.targetUsername, this.targetUserId);
         if (success) {
@@ -676,7 +793,7 @@ export struct UserProfilePage {
         ForEach(this.userComments, (comment: IComment, index: number) => {
           Column() {
             Row() {
-              Text(comment.username)
+              Text(comment.nickname || comment.username)
                 .fontSize(13)
                 .fontWeight(FontWeight.Medium)
                 .fontColor('#333333')

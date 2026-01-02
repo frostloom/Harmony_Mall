@@ -13,6 +13,7 @@ import {
   FavoriteListResponse,
   FollowListResponse,
   FollowStatsResponse,
+  CheckFollowResponse,
   MessageListResponse,
   ConversationListResponse,
   UnreadCountResponse,
@@ -91,8 +92,8 @@ export class AuthApi {
   /**
    * 注册
    */
-  static async register(username: string, password: string, nickname: string): Promise<AuthResponse> {
-    const request = new RegisterRequest(username, password, nickname);
+  static async register(username: string, password: string, nickname: string, email?: string, phone?: string): Promise<AuthResponse> {
+    const request = new RegisterRequest(username, password, nickname, email, phone);
     const response = await httpClient.post('/auth/register', request.toJson());
     
     const result = parseJsonSafe(response.data);
@@ -154,7 +155,7 @@ export class AuthApi {
    * 根据用户名获取用户信息
    */
   static async getUserByUsername(username: string): Promise<UserResponse> {
-    const response = await httpClient.get('/users/' + username);
+    const response = await httpClient.get('/user/' + username);
     
     const result = parseJsonSafe(response.data);
     if (result) {
@@ -164,14 +165,33 @@ export class AuthApi {
       userResponse.message = (data['message'] as string) || '';
       
       if (data['data']) {
-        const userData = data['data'] as Record<string, Object>;
-        const userInfo = new UserInfo();
-        userInfo.id = (userData['id'] as number) || 0;
-        userInfo.username = (userData['username'] as string) || '';
-        userInfo.nickname = (userData['nickname'] as string) || '';
-        userInfo.avatar = (userData['avatar'] as string) || '';
-        userInfo.bio = (userData['bio'] as string) || '';
-        userResponse.data = userInfo;
+        userResponse.data = createUserInfo(data['data']);
+      }
+      return userResponse;
+    }
+    
+    const errorResponse = new UserResponse();
+    errorResponse.code = response.code;
+    errorResponse.message = 'Failed to parse response';
+    return errorResponse;
+  }
+
+  /**
+   * 更新用户资料
+   */
+  static async updateProfile(updates: Record<string, string>): Promise<UserResponse> {
+    console.info('AuthApi.updateProfile: Sending updates: ' + JSON.stringify(updates));
+    const response = await httpClient.put('/user/profile', JSON.stringify(updates));
+    console.info('AuthApi.updateProfile: HTTP code=' + response.code + ', data=' + response.data);
+    
+    const result = parseJsonSafe(response.data);
+    if (result) {
+      const data = result as Record<string, Object>;
+      const userResponse = new UserResponse();
+      userResponse.code = (data['code'] as number) || 0;
+      userResponse.message = (data['message'] as string) || '';
+      if (data['data']) {
+        userResponse.data = createUserInfo(data['data']);
       }
       return userResponse;
     }
@@ -344,7 +364,7 @@ export class OrderApi {
    * 取消订单
    */
   static async cancelOrder(orderId: number): Promise<ApiResponse> {
-    const response = await httpClient.put('/orders/' + orderId + '/cancel', '{}');
+    const response = await httpClient.post('/orders/' + orderId + '/cancel', '{}');
     
     const result = parseJsonSafe(response.data);
     if (result) {
@@ -448,6 +468,69 @@ export class FavoriteApi {
     errorResponse.message = 'Failed to parse response';
     return errorResponse;
   }
+
+  /**
+   * 检查是否已收藏
+   */
+  static async checkFavorite(productId: number): Promise<boolean> {
+    try {
+      const response = await httpClient.get('/favorites/check/' + productId);
+      
+      const result = parseJsonSafe(response.data);
+      if (result) {
+        const data = result as Record<string, Object>;
+        if (data['code'] === 200 && data['data']) {
+          const favData = data['data'] as Record<string, Object>;
+          return favData['isFavorited'] as boolean || false;
+        }
+      }
+      return false;
+    } catch (err) {
+      console.error('FavoriteApi.checkFavorite error:', err);
+      return false;
+    }
+  }
+
+  /**
+   * 获取指定用户的收藏列表（公开接口，用于查看他人主页）
+   */
+  static async getUserFavorites(userId: number, page: number = 1, limit: number = 20): Promise<FavoriteListResponse> {
+    const response = await httpClient.get('/favorites/user/' + userId + '?page=' + page + '&limit=' + limit);
+    
+    const result = parseJsonSafe(response.data);
+    if (result) {
+      const data = result as Record<string, Object>;
+      const favResponse = new FavoriteListResponse();
+      favResponse.code = (data['code'] as number) || 0;
+      favResponse.message = (data['message'] as string) || '';
+      
+      if (data['data']) {
+        const listData = data['data'] as Record<string, Object>;
+        favResponse.data = {
+          list: [],
+          pagination: {
+            total: (listData['total'] as number) || 0,
+            page: (listData['page'] as number) || 1,
+            limit: (listData['limit'] as number) || 20,
+            totalPages: (listData['totalPages'] as number) || 0
+          }
+        };
+        
+        if (listData['list'] && Array.isArray(listData['list'])) {
+          const favorites = listData['list'] as Object[];
+          for (let i = 0; i < favorites.length; i++) {
+            favResponse.data.list.push(createFavoriteInfo(favorites[i]));
+          }
+        }
+      }
+      return favResponse;
+    }
+    
+    const errorResponse = new FavoriteListResponse();
+    errorResponse.code = response.code;
+    errorResponse.message = 'Failed to parse response';
+    return errorResponse;
+  }
 }
 
 /**
@@ -498,10 +581,40 @@ export class FollowApi {
   }
   
   /**
-   * 获取关注统计
+   * 检查是否已关注某用户
    */
-  static async getStats(userId: number): Promise<FollowStatsResponse> {
-    const response = await httpClient.get('/follows/stats/' + userId);
+  static async checkFollow(targetUserId: number): Promise<CheckFollowResponse> {
+    const response = await httpClient.get('/follows/check/' + targetUserId);
+    
+    const result = parseJsonSafe(response.data);
+    if (result) {
+      const data = result as Record<string, Object>;
+      const checkResponse = new CheckFollowResponse();
+      checkResponse.code = (data['code'] as number) || 0;
+      checkResponse.message = (data['message'] as string) || '';
+      
+      if (data['data']) {
+        const checkData = data['data'] as Record<string, Object>;
+        checkResponse.isFollowing = (checkData['isFollowing'] as boolean) || false;
+      }
+      return checkResponse;
+    }
+    
+    const errorResponse = new CheckFollowResponse();
+    errorResponse.code = response.code;
+    errorResponse.message = 'Failed to parse response';
+    return errorResponse;
+  }
+  
+  /**
+   * 获取关注统计（支持查询任意用户）
+   */
+  static async getStats(userId?: number): Promise<FollowStatsResponse> {
+    // 使用 /follows/count 端点，可选传入 userId 参数
+    const url = userId ? '/follows/count?userId=' + userId : '/follows/count';
+    console.info(`FollowApi.getStats: Calling ${url}`);
+    const response = await httpClient.get(url);
+    console.info(`FollowApi.getStats: HTTP code=${response.code}, data=${response.data}`);
     
     const result = parseJsonSafe(response.data);
     if (result) {
@@ -509,6 +622,7 @@ export class FollowApi {
       const statsResponse = new FollowStatsResponse();
       statsResponse.code = (data['code'] as number) || 0;
       statsResponse.message = (data['message'] as string) || '';
+      console.info(`FollowApi.getStats: Parsed code=${statsResponse.code}, hasData=${!!data['data']}`);
       
       if (data['data']) {
         const statsData = data['data'] as Record<string, Object>;
@@ -516,10 +630,12 @@ export class FollowApi {
           followerCount: (statsData['followerCount'] as number) || 0,
           followingCount: (statsData['followingCount'] as number) || 0
         };
+        console.info(`FollowApi.getStats: followerCount=${statsResponse.data.followerCount}, followingCount=${statsResponse.data.followingCount}`);
       }
       return statsResponse;
     }
     
+    console.error(`FollowApi.getStats: Failed to parse response`);
     const errorResponse = new FollowStatsResponse();
     errorResponse.code = response.code;
     errorResponse.message = 'Failed to parse response';
@@ -529,8 +645,10 @@ export class FollowApi {
   /**
    * 获取关注列表
    */
-  static async getFollowing(userId: number, page: number = 1): Promise<FollowListResponse> {
-    const response = await httpClient.get('/follows/following/' + userId + '?page=' + page);
+  static async getFollowing(userId?: number): Promise<FollowListResponse> {
+    // 支持查询指定用户或当前用户
+    const url = userId ? '/follows/following/' + userId : '/follows/following';
+    const response = await httpClient.get(url);
     
     const result = parseJsonSafe(response.data);
     if (result) {
@@ -539,24 +657,22 @@ export class FollowApi {
       followResponse.code = (data['code'] as number) || 0;
       followResponse.message = (data['message'] as string) || '';
       
-      if (data['data']) {
-        const listData = data['data'] as Record<string, Object>;
+      // 服务端返回的是简单数组 data: [...]
+      if (data['data'] && Array.isArray(data['data'])) {
+        const userList = data['data'] as Object[];
+        const list: FollowUserInfo[] = [];
+        for (let i = 0; i < userList.length; i++) {
+          list.push(createFollowUserInfo(userList[i]));
+        }
         followResponse.data = {
-          list: [],
+          list: list,
           pagination: {
-            total: (listData['total'] as number) || 0,
-            page: (listData['page'] as number) || 1,
-            limit: (listData['limit'] as number) || 20,
-            totalPages: (listData['totalPages'] as number) || 0
+            total: userList.length,
+            page: 1,
+            limit: userList.length,
+            totalPages: 1
           }
         };
-        
-        if (listData['list'] && Array.isArray(listData['list'])) {
-          const follows = listData['list'] as Object[];
-          for (let i = 0; i < follows.length; i++) {
-            followResponse.data.list.push(createFollowUserInfo(follows[i]));
-          }
-        }
       }
       return followResponse;
     }
@@ -570,8 +686,10 @@ export class FollowApi {
   /**
    * 获取粉丝列表
    */
-  static async getFollowers(userId: number, page: number = 1): Promise<FollowListResponse> {
-    const response = await httpClient.get('/follows/followers/' + userId + '?page=' + page);
+  static async getFollowers(userId?: number): Promise<FollowListResponse> {
+    // 支持查询指定用户或当前用户
+    const url = userId ? '/follows/followers/' + userId : '/follows/followers';
+    const response = await httpClient.get(url);
     
     const result = parseJsonSafe(response.data);
     if (result) {
@@ -580,24 +698,22 @@ export class FollowApi {
       followResponse.code = (data['code'] as number) || 0;
       followResponse.message = (data['message'] as string) || '';
       
-      if (data['data']) {
-        const listData = data['data'] as Record<string, Object>;
+      // 服务端返回的是简单数组 data: [...]
+      if (data['data'] && Array.isArray(data['data'])) {
+        const userList = data['data'] as Object[];
+        const list: FollowUserInfo[] = [];
+        for (let i = 0; i < userList.length; i++) {
+          list.push(createFollowUserInfo(userList[i]));
+        }
         followResponse.data = {
-          list: [],
+          list: list,
           pagination: {
-            total: (listData['total'] as number) || 0,
-            page: (listData['page'] as number) || 1,
-            limit: (listData['limit'] as number) || 20,
-            totalPages: (listData['totalPages'] as number) || 0
+            total: userList.length,
+            page: 1,
+            limit: userList.length,
+            totalPages: 1
           }
         };
-        
-        if (listData['list'] && Array.isArray(listData['list'])) {
-          const follows = listData['list'] as Object[];
-          for (let i = 0; i < follows.length; i++) {
-            followResponse.data.list.push(createFollowUserInfo(follows[i]));
-          }
-        }
       }
       return followResponse;
     }
@@ -690,6 +806,68 @@ export class MessageApi {
     }
     
     const errorResponse = new UnreadCountResponse();
+    errorResponse.code = response.code;
+    errorResponse.message = 'Failed to parse response';
+    return errorResponse;
+  }
+  
+  /**
+   * 获取与某用户的消息列表
+   */
+  static async getMessages(userId: number, page: number = 1): Promise<MessageListResponse> {
+    const response = await httpClient.get('/messages/with/' + userId + '?page=' + page);
+    
+    const result = parseJsonSafe(response.data);
+    if (result) {
+      const data = result as Record<string, Object>;
+      const msgResponse = new MessageListResponse();
+      msgResponse.code = (data['code'] as number) || 0;
+      msgResponse.message = (data['message'] as string) || '';
+      
+      if (data['data']) {
+        const listData = data['data'] as Record<string, Object>;
+        msgResponse.data = {
+          list: [],
+          pagination: {
+            total: (listData['total'] as number) || 0,
+            page: (listData['page'] as number) || 1,
+            limit: (listData['pageSize'] as number) || 50,
+            totalPages: Math.ceil((listData['total'] as number || 0) / (listData['pageSize'] as number || 50))
+          }
+        };
+        
+        if (listData['list'] && Array.isArray(listData['list'])) {
+          const messages = listData['list'] as Object[];
+          for (let i = 0; i < messages.length; i++) {
+            msgResponse.data.list.push(createMessageInfo(messages[i]));
+          }
+        }
+      }
+      return msgResponse;
+    }
+    
+    const errorResponse = new MessageListResponse();
+    errorResponse.code = response.code;
+    errorResponse.message = 'Failed to parse response';
+    return errorResponse;
+  }
+
+  /**
+   * 删除会话（按对方用户ID删除）
+   */
+  static async deleteConversation(otherUserId: number): Promise<ApiResponse> {
+    const response = await httpClient.delete('/messages/conversations/' + otherUserId);
+    
+    const result = parseJsonSafe(response.data);
+    if (result) {
+      const data = result as Record<string, Object>;
+      const apiResponse = new ApiResponse();
+      apiResponse.code = getResponseCode(data, response.code);
+      apiResponse.message = (data['message'] as string) || '';
+      return apiResponse;
+    }
+    
+    const errorResponse = new ApiResponse();
     errorResponse.code = response.code;
     errorResponse.message = 'Failed to parse response';
     return errorResponse;
@@ -901,6 +1079,47 @@ export class CommentApi {
     errorResponse.message = 'Failed to parse response';
     return errorResponse;
   }
+
+  /**
+   * 获取用户的评论列表（根据用户名）
+   */
+  static async getUserComments(username: string, page: number = 1, pageSize: number = 50): Promise<CommentListResponse> {
+    const response = await httpClient.get(`/comments/user/${encodeURIComponent(username)}?page=${page}&pageSize=${pageSize}`);
+    
+    const result = parseJsonSafe(response.data);
+    if (result) {
+      const data = result as Record<string, Object>;
+      const commentResponse = new CommentListResponse();
+      commentResponse.code = (data['code'] as number) || 0;
+      commentResponse.message = (data['message'] as string) || '';
+      
+      if (data['data']) {
+        const listData = data['data'] as Record<string, Object>;
+        commentResponse.data = {
+          list: [],
+          pagination: {
+            total: (listData['total'] as number) || 0,
+            page: (listData['page'] as number) || 1,
+            limit: (listData['limit'] as number) || 10,
+            totalPages: (listData['totalPages'] as number) || 0
+          }
+        };
+        
+        if (listData['list'] && Array.isArray(listData['list'])) {
+          const comments = listData['list'] as Object[];
+          for (let i = 0; i < comments.length; i++) {
+            commentResponse.data.list.push(createCommentInfo(comments[i]));
+          }
+        }
+      }
+      return commentResponse;
+    }
+    
+    const errorResponse = new CommentListResponse();
+    errorResponse.code = response.code;
+    errorResponse.message = 'Failed to parse response';
+    return errorResponse;
+  }
 }
 
 /**
@@ -961,7 +1180,43 @@ export class CouponApi {
    * 使用优惠券
    */
   static async useCoupon(couponId: number): Promise<ApiResponse> {
-    const response = await httpClient.post(`/coupons/${couponId}/use`, '{}');
+    console.info('CouponApi.useCoupon: Starting request for couponId=' + couponId);
+    try {
+      const response = await httpClient.post(`/coupons/${couponId}/use`, '{}');
+      console.info('CouponApi.useCoupon: HTTP response code=' + response.code);
+      console.info('CouponApi.useCoupon: HTTP response data=' + response.data);
+      
+      const result = parseJsonSafe(response.data);
+      console.info('CouponApi.useCoupon: Parsed result=' + (result ? 'valid' : 'null'));
+      
+      if (result) {
+        const data = result as Record<string, Object>;
+        const apiResponse = new ApiResponse();
+        apiResponse.code = getResponseCode(data, response.code);
+        apiResponse.message = (data['message'] as string) || '';
+        console.info('CouponApi.useCoupon: Final code=' + apiResponse.code + ', message=' + apiResponse.message);
+        return apiResponse;
+      }
+      
+      const errorResponse = new ApiResponse();
+      errorResponse.code = response.code;
+      errorResponse.message = 'Failed to parse response';
+      console.error('CouponApi.useCoupon: JSON parse failed, returning HTTP code=' + response.code);
+      return errorResponse;
+    } catch (err) {
+      console.error('CouponApi.useCoupon: Exception caught', err);
+      const errorResponse = new ApiResponse();
+      errorResponse.code = -1;
+      errorResponse.message = 'Network error';
+      return errorResponse;
+    }
+  }
+
+  /**
+   * 获取可用优惠券数量
+   */
+  static async getCount(): Promise<ApiResponse> {
+    const response = await httpClient.get('/coupons/count');
     
     const result = parseJsonSafe(response.data);
     if (result) {
@@ -969,6 +1224,7 @@ export class CouponApi {
       const apiResponse = new ApiResponse();
       apiResponse.code = getResponseCode(data, response.code);
       apiResponse.message = (data['message'] as string) || '';
+      apiResponse.data = data['data'] || null;
       return apiResponse;
     }
     

@@ -161,15 +161,23 @@ struct ProductDetailPage {
   }
 
   async toggleFavorite(): Promise<void> {
+    console.info('ProductDetailPage: toggleFavorite clicked, productId:', this.product?.id, 'username:', this.currentUsername);
     if (!this.currentUsername) {
       promptAction.showToast({ message: '请先登录' });
       return;
     }
     
-    if (!this.product || !this.product.id) return;
+    if (!this.product || !this.product.id) {
+      console.info('ProductDetailPage: No product or product id');
+      return;
+    }
+
+    console.info('ProductDetailPage: isFavorite:', this.isFavorite);
 
     if (this.isFavorite) {
+       console.info('ProductDetailPage: Calling removeFavorite...');
        const success = await FavoritesManager.removeFavorite(this.product.id, this.currentUsername);
+       console.info('ProductDetailPage: removeFavorite result:', success);
        if (success) {
          this.isFavorite = false;
          promptAction.showToast({ message: '已取消收藏' });
@@ -179,6 +187,7 @@ struct ProductDetailPage {
           ? this.product.image_url 
           : JSON.stringify(this.product.image_url); // Simple resource handling or need real string path? 
        
+       console.info('ProductDetailPage: Calling addFavorite...');
        const success = await FavoritesManager.addFavorite(
          this.product.id,
          this.product.name,
@@ -186,6 +195,7 @@ struct ProductDetailPage {
          imageUrl,
          this.currentUsername
        );
+       console.info('ProductDetailPage: addFavorite result:', success);
        if (success) {
          this.isFavorite = true;
          promptAction.showToast({ message: '收藏成功' });
@@ -761,7 +771,7 @@ struct ProductDetailPage {
                         Column() {
                           // Username and Time
                           Row() {
-                            Text(comment.username)
+                            Text(comment.nickname || comment.username)
                               .fontSize(14)
                               .fontWeight(FontWeight.Medium)
                               .fontColor('#007DFF')
@@ -884,7 +894,7 @@ struct ProductDetailPage {
                               Column() {
                                 // Reply Header
                                 Row() {
-                                  Text(reply.username)
+                                  Text(reply.nickname || reply.username)
                                     .fontSize(13)
                                     .fontWeight(FontWeight.Medium)
                                     .fontColor('#333333')
@@ -903,7 +913,7 @@ struct ProductDetailPage {
                                     Text(' 回复 ')
                                       .fontSize(12)
                                       .fontColor('#999999')
-                                    Text(reply.replyToUsername)
+                                    Text(reply.replyToNickname || reply.replyToUsername)
                                       .fontSize(13)
                                       .fontWeight(FontWeight.Medium)
                                       .fontColor('#333333')
@@ -1231,18 +1241,11 @@ struct ProductDetailPage {
                suggestedCoupon = 200;
              }
 
-             // 将 Resource 转换为字符串存储（用于 JSON 序列化）
-             let imageUrlStr = '';
-             if (this.product.image_url) {
-               imageUrlStr = this.product.id || JSON.stringify(this.product.image_url);
-             }
-
              const item: IOrderItem = {
                id: this.product.id,
                name: this.product.name,
                price: this.product.price, // 传递原价，让支付页面计算折扣
                quantity: this.buyQuantity,
-               image_url: imageUrlStr,
                selectedColor: color,
                selectedCapacity: capacity
              };

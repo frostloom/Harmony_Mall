@@ -38,6 +38,7 @@ export class UserInfo {
   avatar: string = '';
   gender: string = '';
   birthday: string = '';
+  location: string = '';
   bio: string = '';
   createdAt: string = '';
 }
@@ -69,19 +70,25 @@ export class RegisterRequest {
   username: string = '';
   password: string = '';
   nickname: string = '';
+  email: string = '';
+  phone: string = '';
   
-  constructor(username: string, password: string, nickname: string) {
+  constructor(username: string, password: string, nickname: string, email?: string, phone?: string) {
     this.username = username;
     this.password = password;
     this.nickname = nickname;
+    this.email = email || '';
+    this.phone = phone || '';
   }
   
   toJson(): string {
-    return JSON.stringify({
-      username: this.username,
-      password: this.password,
-      nickname: this.nickname
-    });
+    let jsonObj: Record<string, string> = {};
+    jsonObj['username'] = this.username;
+    jsonObj['password'] = this.password;
+    jsonObj['nickname'] = this.nickname;
+    if (this.email) jsonObj['email'] = this.email;
+    if (this.phone) jsonObj['phone'] = this.phone;
+    return JSON.stringify(jsonObj);
   }
 }
 
@@ -337,6 +344,13 @@ export class FollowStatsData {
   followingCount: number = 0;
 }
 
+/**
+ * 检查关注状态响应
+ */
+export class CheckFollowResponse extends ApiResponse {
+  isFollowing: boolean = false;
+}
+
 // ==================== 消息相关 ====================
 
 /**
@@ -359,9 +373,9 @@ export class MessageInfo {
 export class ConversationInfo {
   id: number = 0;
   otherUser: UserInfo = new UserInfo();
-  lastMessage: MessageInfo | null = null;
+  lastMessage: string = '';  // 服务端返回的是字符串
+  lastMessageTime: string = '';  // 最后消息时间
   unreadCount: number = 0;
-  updatedAt: string = '';
 }
 
 /**
@@ -416,6 +430,7 @@ export class CommentReplyInfo {
   id: number = 0;
   content: string = '';
   user: UserInfo = new UserInfo();
+  replyToUser: UserInfo | null = null; // 被回复的用户
   likeCount: number = 0;
   dislikeCount: number = 0;
   userVote: string | null = null; // 'like', 'dislike', 或 null
@@ -550,6 +565,8 @@ export function createUserInfo(obj: Object): UserInfo {
   user.avatar = (data['avatar'] as string) || '';
   user.gender = (data['gender'] as string) || '';
   user.birthday = (data['birthday'] as string) || '';
+  user.location = (data['location'] as string) || '';
+  user.bio = (data['bio'] as string) || '';
   user.createdAt = (data['createdAt'] as string) || '';
   return user;
 }
@@ -643,7 +660,8 @@ export function createFavoriteInfo(obj: Object): FavoriteInfo {
   favorite.productId = (data['productId'] as number) || 0;
   favorite.productName = (data['productName'] as string) || '';
   favorite.productImage = (data['productImage'] as string) || '';
-  favorite.productPrice = (data['productPrice'] as number) || 0;
+  // 服务器返回的字段是 price，不是 productPrice
+  favorite.productPrice = (data['price'] as number) || (data['productPrice'] as number) || 0;
   favorite.createdAt = (data['createdAt'] as string) || '';
   return favorite;
 }
@@ -739,14 +757,12 @@ export function createConversationInfo(obj: Object): ConversationInfo {
   const data = obj as Record<string, Object>;
   conversation.id = (data['id'] as number) || 0;
   conversation.unreadCount = (data['unreadCount'] as number) || 0;
-  conversation.updatedAt = (data['updatedAt'] as string) || '';
+  // 服务端返回 lastMessage 是字符串，lastMessageTime 是时间字符串
+  conversation.lastMessage = (data['lastMessage'] as string) || '';
+  conversation.lastMessageTime = (data['lastMessageTime'] as string) || '';
   
   if (data['otherUser']) {
     conversation.otherUser = createUserInfo(data['otherUser']);
-  }
-  
-  if (data['lastMessage']) {
-    conversation.lastMessage = createMessageInfo(data['lastMessage']);
   }
   
   return conversation;

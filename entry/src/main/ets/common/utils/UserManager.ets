@@ -23,6 +23,7 @@ import { AuthApi } from '../network/ApiService';
  * Current user interface (without password).
  */
 export interface CurrentUser {
+  id: number;
   username: string;
   email?: string;
   phone?: string;
@@ -127,7 +128,7 @@ export class UserManager {
       // 强制服务器注册模式
       if (SERVER_ENABLED) {
         try {
-          const response = await AuthApi.register(user.username, user.password, user.nickname || user.username);
+          const response = await AuthApi.register(user.username, user.password, user.nickname || user.username, user.email, user.phone);
           if (response.code === 200 && response.data) {
             // 设置 HttpClient 的 token（重要！）
             AuthApi.setToken(response.data.token);
@@ -218,13 +219,15 @@ export class UserManager {
             // 将服务器用户信息保存到本地
             const serverUser = response.data.user;
             const currentUser: CurrentUser = {
+              id: serverUser.id,
               username: serverUser.username,
               email: serverUser.email,
               phone: serverUser.phone,
               avatar: serverUser.avatar,
               nickname: serverUser.nickname,
               gender: serverUser.gender,
-              birthday: serverUser.birthday
+              birthday: serverUser.birthday,
+              location: serverUser.location
             };
             await UserManager.dataPreferences.put(UserManager.KEY_CURRENT_USER, JSON.stringify(currentUser));
             await UserManager.dataPreferences.flush();
@@ -260,6 +263,7 @@ export class UserManager {
       }
 
       const currentUser: CurrentUser = {
+        id: 0, // 本地用户没有服务器ID
         username: user.username,
         email: user.email,
         phone: user.phone,
@@ -342,7 +346,9 @@ export class UserManager {
         return null;
       }
 
-      return JSON.parse(currentUserJson) as CurrentUser;
+      const user = JSON.parse(currentUserJson) as CurrentUser;
+      Logger.info('UserManager', `getCurrentUser raw data - location: ${user.location}`);
+      return user;
     } catch (err) {
       Logger.error('UserManager', `Failed to get current user: ${JSON.stringify(err)}`);
       return null;
@@ -351,6 +357,7 @@ export class UserManager {
 
   /**
    * Update user profile information.
+   * 同时更新服务器和本地存储
    */
   static async updateUserProfile(updates: Partial<CurrentUser>): Promise<boolean> {
     try {
@@ -366,6 +373,58 @@ export class UserManager {
         return false;
       }
 
+      Logger.info('UserManager', 'updateUserProfile called with: ' + JSON.stringify(updates));
+
+      // 先同步到服务器
+      if (SERVER_ENABLED) {
+        try {
+          const serverUpdates: Record<string, string> = {};
+          if (updates.nickname !== undefined) serverUpdates['nickname'] = updates.nickname;
+          if (updates.email !== undefined) serverUpdates['email'] = updates.email;
+          if (updates.phone !== undefined) serverUpdates['phone'] = updates.phone;
+          if (updates.avatar !== undefined) serverUpdates['avatar'] = updates.avatar;
+          if (updates.gender !== undefined) serverUpdates['gender'] = updates.gender;
+          if (updates.birthday !== undefined) serverUpdates['birthday'] = updates.birthday;
+          if (updates.location !== undefined) serverUpdates['location'] = updates.location ?? '';  // 将 undefined 转为空字符串
+          
+          Logger.info('UserManager', 'Sending serverUpdates: ' + JSON.stringify(serverUpdates));
+          
+          if (Object.keys(serverUpdates).length > 0) {
+            const response = await AuthApi.updateProfile(serverUpdates);
+            Logger.info('UserManager', 'Server response code: ' + response.code + ', message: ' + response.message);
+            if (response.code !== 200) {
+              Logger.error('UserManager', 'Server update failed: ' + response.message);
+              // 服务器更新失败不阻止本地更新，但记录错误
+            } else {
+              Logger.info('UserManager', 'Profile updated on server successfully');
+              // 服务器更新成功后，使用服务器返回的数据更新本地存储
+              if (response.data) {
+                const serverUser = response.data;
+                const updatedCurrentUser: CurrentUser = {
+                  id: serverUser.id || currentUser.id,
+                  username: serverUser.username || currentUser.username,
+                  email: serverUser.email,
+                  phone: serverUser.phone,
+                  avatar: serverUser.avatar,
+                  nickname: serverUser.nickname,
+                  gender: serverUser.gender,
+                  birthday: serverUser.birthday,
+                  location: serverUser.location,
+                  memberLevel: currentUser.memberLevel,
+                  points: currentUser.points
+                };
+                await UserManager.dataPreferences.put(UserManager.KEY_CURRENT_USER, JSON.stringify(updatedCurrentUser));
+                await UserManager.dataPreferences.flush();
+                Logger.info('UserManager', 'Local storage updated from server response, location: ' + serverUser.location);
+                return true;
+              }
+            }
+          }
+        } catch (err) {
+          Logger.warn('UserManager', 'Failed to sync profile to server');
+        }
+      }
+
       // Get all users
       const usersJson = await UserManager.dataPreferences.get(UserManager.KEY_USERS, '[]') as string;
       const users: IUser[] = JSON.parse(usersJson);
@@ -373,40 +432,53 @@ export class UserManager {
       // Find and update the user
       const userIndex = users.findIndex(u => u.username === currentUser.username);
       if (userIndex === -1) {
-        Logger.error('UserManager', 'User not found in database');
-        return false;
-      }
-
-      // Update user data
-      if (updates.username !== undefined) {
-        users[userIndex].username = updates.username;
-      }
-      if (updates.email !== undefined) {
-        users[userIndex].email = updates.email;
-      }
-      if (updates.phone !== undefined) {
-        users[userIndex].phone = updates.phone;
-      }
-      if (updates.avatar !== undefined) {
-        users[userIndex].avatar = updates.avatar;
-      }
-      if (updates.nickname !== undefined) {
-        users[userIndex].nickname = updates.nickname;
-      }
-      if (updates.gender !== undefined) {
-        users[userIndex].gender = updates.gender;
-      }
-      if (updates.birthday !== undefined) {
-        users[userIndex].birthday = updates.birthday;
-      }
-      if (updates.location !== undefined) {
-        users[userIndex].location = updates.location;
-      }
-      if (updates.memberLevel !== undefined) {
-        users[userIndex].memberLevel = updates.memberLevel;
-      }
-      if (updates.points !== undefined) {
-        users[userIndex].points = updates.points;
+        // 如果本地没有该用户记录，创建一个新的
+        const newUser: IUser = {
+          username: currentUser.username,
+          password: '',
+          email: updates.email || currentUser.email,
+          phone: updates.phone || currentUser.phone,
+          avatar: updates.avatar || currentUser.avatar,
+          nickname: updates.nickname || currentUser.nickname,
+          gender: updates.gender || currentUser.gender,
+          birthday: updates.birthday || currentUser.birthday,
+          location: updates.location || currentUser.location,
+          memberLevel: currentUser.memberLevel,
+          points: currentUser.points
+        };
+        users.push(newUser);
+      } else {
+        // Update user data
+        if (updates.username !== undefined) {
+          users[userIndex].username = updates.username;
+        }
+        if (updates.email !== undefined) {
+          users[userIndex].email = updates.email;
+        }
+        if (updates.phone !== undefined) {
+          users[userIndex].phone = updates.phone;
+        }
+        if (updates.avatar !== undefined) {
+          users[userIndex].avatar = updates.avatar;
+        }
+        if (updates.nickname !== undefined) {
+          users[userIndex].nickname = updates.nickname;
+        }
+        if (updates.gender !== undefined) {
+          users[userIndex].gender = updates.gender;
+        }
+        if (updates.birthday !== undefined) {
+          users[userIndex].birthday = updates.birthday;
+        }
+        if (updates.location !== undefined) {
+          users[userIndex].location = updates.location;
+        }
+        if (updates.memberLevel !== undefined) {
+          users[userIndex].memberLevel = updates.memberLevel;
+        }
+        if (updates.points !== undefined) {
+          users[userIndex].points = updates.points;
+        }
       }
 
       // Save updated users
@@ -415,16 +487,17 @@ export class UserManager {
 
       // Update current user
       const updatedCurrentUser: CurrentUser = {
-        username: users[userIndex].username,
-        email: users[userIndex].email,
-        phone: users[userIndex].phone,
-        avatar: users[userIndex].avatar,
-        nickname: users[userIndex].nickname,
-        gender: users[userIndex].gender,
-        birthday: users[userIndex].birthday,
-        location: users[userIndex].location,
-        memberLevel: users[userIndex].memberLevel,
-        points: users[userIndex].points
+        id: currentUser.id,
+        username: updates.username || currentUser.username,
+        email: updates.email !== undefined ? updates.email : currentUser.email,
+        phone: updates.phone !== undefined ? updates.phone : currentUser.phone,
+        avatar: updates.avatar !== undefined ? updates.avatar : currentUser.avatar,
+        nickname: updates.nickname !== undefined ? updates.nickname : currentUser.nickname,
+        gender: updates.gender !== undefined ? updates.gender : currentUser.gender,
+        birthday: updates.birthday !== undefined ? updates.birthday : currentUser.birthday,
+        location: updates.location !== undefined ? updates.location : currentUser.location,
+        memberLevel: updates.memberLevel !== undefined ? updates.memberLevel : currentUser.memberLevel,
+        points: updates.points !== undefined ? updates.points : currentUser.points
       };
       await UserManager.dataPreferences.put(UserManager.KEY_CURRENT_USER, JSON.stringify(updatedCurrentUser));
       await UserManager.dataPreferences.flush();
@@ -439,6 +512,7 @@ export class UserManager {
 
   /**
    * Get user info by username.
+   * 优先从服务器获取，然后缓存到本地
    */
   static async getUserInfo(username: string): Promise<IUser | null> {
     try {
@@ -447,6 +521,37 @@ export class UserManager {
         return null;
       }
 
+      // 优先从服务器获取用户信息
+      if (SERVER_ENABLED) {
+        try {
+          const response = await AuthApi.getUserByUsername(username);
+          if (response.code === 200 && response.data) {
+            const serverUser = response.data;
+            // 将服务器数据转换为 IUser 格式并缓存
+            const userInfo: IUser = {
+              username: serverUser.username,
+              password: '', // 不存储密码
+              nickname: serverUser.nickname || serverUser.username,
+              avatar: serverUser.avatar || '',
+              gender: serverUser.gender || '',
+              birthday: serverUser.birthday || '',
+              email: serverUser.email || '',
+              phone: serverUser.phone || '',
+              location: serverUser.location || '',
+              bio: serverUser.bio || ''
+            };
+            
+            // 缓存到本地
+            await UserManager.cacheUserInfo(username, userInfo);
+            
+            return userInfo;
+          }
+        } catch (err) {
+          Logger.warn('UserManager', `Failed to get user info from server for ${username}, trying local cache`);
+        }
+      }
+
+      // 服务器获取失败或离线模式，从本地缓存获取
       const usersStr = await UserManager.dataPreferences.get(UserManager.KEY_USERS, '[]') as string;
       const users = JSON.parse(usersStr) as IUser[];
 
@@ -460,6 +565,41 @@ export class UserManager {
     } catch (err) {
       Logger.error('UserManager', `Failed to get user info: ${JSON.stringify(err)}`);
       return null;
+    }
+  }
+
+  /**
+   * 缓存用户信息到本地
+   */
+  static async cacheUserInfo(username: string, userInfo: IUser): Promise<void> {
+    try {
+      if (!UserManager.dataPreferences) {
+        return;
+      }
+
+      const usersStr = await UserManager.dataPreferences.get(UserManager.KEY_USERS, '[]') as string;
+      const users = JSON.parse(usersStr) as IUser[];
+
+      const existingIndex = users.findIndex(u => u.username === username);
+      if (existingIndex >= 0) {
+        // 更新已存在的用户信息（保留密码等本地字段）
+        users[existingIndex].nickname = userInfo.nickname;
+        users[existingIndex].avatar = userInfo.avatar;
+        users[existingIndex].gender = userInfo.gender;
+        users[existingIndex].birthday = userInfo.birthday;
+        users[existingIndex].email = userInfo.email;
+        users[existingIndex].phone = userInfo.phone;
+        users[existingIndex].location = userInfo.location;
+        users[existingIndex].bio = userInfo.bio;
+      } else {
+        // 添加新用户信息
+        users.push(userInfo);
+      }
+
+      await UserManager.dataPreferences.put(UserManager.KEY_USERS, JSON.stringify(users));
+      await UserManager.dataPreferences.flush();
+    } catch (err) {
+      Logger.error('UserManager', `Failed to cache user info: ${JSON.stringify(err)}`);
     }
   }
 

@@ -41,6 +41,7 @@ struct OrderListPage {
   // 根据产品 ID 获取图片资源
   private getProductImage(productId: string | undefined): Resource {
     const imageMap: Record<string, Resource> = {
+      // 支持两种格式：product_001 和 1
       'product_001': $r('app.media.ic_holder_50e'),
       'product_002': $r('app.media.ic_holder_xs2'),
       'product_003': $r('app.media.ic_holder_computer'),
@@ -59,6 +60,25 @@ struct OrderListPage {
       'product_016': $r('app.media.ic_holder_mate80'),
       'product_017': $r('app.media.ic_holder_xiaoxin'),
       'product_018': $r('app.media.ic_holder_huipu'),
+      // 纯数字格式（服务器返回的 productId）
+      '1': $r('app.media.ic_holder_50e'),
+      '2': $r('app.media.ic_holder_xs2'),
+      '3': $r('app.media.ic_holder_computer'),
+      '4': $r('app.media.ic_holder_mouse'),
+      '5': $r('app.media.ic_holder_pad'),
+      '6': $r('app.media.ic_holder_mate50'),
+      '7': $r('app.media.ic_holder_60pro'),
+      '8': $r('app.media.ic_holder_50e'),
+      '9': $r('app.media.ic_holder_xs2'),
+      '10': $r('app.media.ic_holder_computer'),
+      '11': $r('app.media.ic_holder_mouse'),
+      '12': $r('app.media.ic_holder_pad'),
+      '13': $r('app.media.ic_holder_mate50'),
+      '14': $r('app.media.ic_holder_60pro'),
+      '15': $r('app.media.ic_holder_70plus'),
+      '16': $r('app.media.ic_holder_mate80'),
+      '17': $r('app.media.ic_holder_xiaoxin'),
+      '18': $r('app.media.ic_holder_huipu'),
     };
     if (productId && imageMap[productId]) {
       return imageMap[productId];
@@ -285,13 +305,20 @@ struct OrderListPage {
                       .borderRadius(16)
                       .onClick(async () => {
                         // 取消订单
-                        await OrderManager.cancelOrder(order.orderId);
-                        // 如果使用了优惠券，退回优惠券
-                        if (order.couponUsed && order.usedCouponId) {
-                          await restoreCoupon(order.usedCouponId);
-                          promptAction.showToast({ message: '订单已取消，优惠券已退回' });
+                        const success = await OrderManager.cancelOrder(order.orderId);
+                        if (success) {
+                          // 如果使用了优惠券，退回优惠券
+                          if (order.couponUsed && order.usedCouponId) {
+                            await restoreCoupon(order.usedCouponId);
+                            promptAction.showToast({ message: '订单已取消，优惠券已退回' });
+                          } else {
+                            promptAction.showToast({ message: '订单已取消' });
+                          }
+                          // 刷新订单列表
+                          const updatedOrders = OrderManager.getOrders();
+                          AppStorage.setOrCreate('orders_list', updatedOrders);
                         } else {
-                          promptAction.showToast({ message: '订单已取消' });
+                          promptAction.showToast({ message: '取消订单失败，请重试' });
                         }
                       })
 

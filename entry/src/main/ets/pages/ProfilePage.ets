@@ -44,8 +44,6 @@ export struct ProfileView {
   @State historyCount: number = 0;
   @State couponCount: number = 0;
   @StorageLink('topRectHeight') topRectHeight: number = 0;
-  @State showUsernameDialog: boolean = false;
-  @State newUsername: string = '';
   @State showEmailDialog: boolean = false;
   @State newEmail: string = '';
   @State showPhoneDialog: boolean = false;
@@ -83,18 +81,13 @@ export struct ProfileView {
     });
 
     if (this.currentUsername) {
-      FollowManager.getFollowingCount(this.currentUsername).then((count: number) => {
-        this.followCount = count;
-        console.log('ProfilePage: followCount refreshed to', count);
+      // 一次请求获取关注和粉丝数量
+      FollowManager.getFollowStats().then((stats) => {
+        this.followCount = stats.followingCount;
+        this.followerCount = stats.followerCount;
+        console.log('ProfilePage: followStats refreshed - following:', this.followCount, 'followers:', this.followerCount);
       }).catch((error: Error) => {
-        console.log('ProfilePage: Error refreshing followCount', error);
-      });
-
-      FollowManager.getFollowerCount(this.currentUsername).then((count: number) => {
-        this.followerCount = count;
-        console.log('ProfilePage: followerCount refreshed to', count);
-      }).catch((error: Error) => {
-        console.log('ProfilePage: Error refreshing followerCount', error);
+        console.log('ProfilePage: Error refreshing followStats', error);
       });
 
       FavoritesManager.getFavoritesByUsername(this.currentUsername).then((favorites) => {
@@ -127,7 +120,7 @@ export struct ProfileView {
         this.memberLevel = user.memberLevel || 1;
         this.points = user.points || 0;
 
-        console.log('ProfilePage: User data loaded:', user.username);
+        console.log('ProfilePage: User data loaded:', user.username, 'location:', user.location, '-> this.location:', this.location);
 
         // Add a small delay to ensure FollowManager is fully initialized
         await new Promise<void>((resolve) => {
@@ -147,23 +140,16 @@ export struct ProfileView {
           this.favoriteCount = 0;
         }
 
+        // 一次请求获取关注和粉丝数量
         try {
-          console.log('ProfilePage: About to load followingCount for:', user.username);
-          const followingCount = await FollowManager.getFollowingCount(user.username);
-          this.followCount = followingCount;
-          console.log('ProfilePage: followCount loaded =', this.followCount);
+          console.log('ProfilePage: About to load follow stats');
+          const stats = await FollowManager.getFollowStats();
+          this.followCount = stats.followingCount;
+          this.followerCount = stats.followerCount;
+          console.log('ProfilePage: followStats loaded - following:', this.followCount, 'followers:', this.followerCount);
         } catch (err) {
-          console.log('ProfilePage: Error loading followCount:', err);
+          console.log('ProfilePage: Error loading follow stats:', err);
           this.followCount = 0;
-        }
-
-        try {
-          console.log('ProfilePage: About to load followerCount for:', user.username);
-          const followerCount = await FollowManager.getFollowerCount(user.username);
-          this.followerCount = followerCount;
-          console.log('ProfilePage: followerCount loaded =', this.followerCount);
-        } catch (err) {
-          console.log('ProfilePage: Error loading followerCount:', err);
           this.followerCount = 0;
         }
 
@@ -221,9 +207,6 @@ export struct ProfileView {
       .scrollBar(BarState.Auto)
 
       // Custom Dialogs
-      if (this.showUsernameDialog) {
-        this.UsernameDialog()
-      }
       if (this.showEmailDialog) {
         this.EmailDialog()
       }
@@ -286,65 +269,6 @@ export struct ProfileView {
     }).catch((err: BusinessError) => {
       console.error('Logout failed:', err.code, err.message);
     });
-  }
-
-  @Builder
-  UsernameDialog() {
-    Column() {
-      Column() {
-        Text('修改用户名')
-          .fontSize(18)
-          .fontWeight(FontWeight.Bold)
-          .margin({ bottom: 20 })
-
-        TextInput({ placeholder: '请输入新用户名', text: this.newUsername })
-          .width('100%')
-          .height(48)
-          .fontSize(16)
-          .backgroundColor('#F5F5F5')
-          .borderRadius(8)
-          .padding({ left: 16, right: 16 })
-          .margin({ bottom: 20 })
-          .onChange((value: string) => {
-            this.newUsername = value;
-          })
-
-        Row() {
-          Button('取消')
-            .fontSize(16)
-            .fontColor('#666666')
-            .backgroundColor('#F0F0F0')
-            .layoutWeight(1)
-            .onClick(() => {
-              this.showUsernameDialog = false;
-              this.newUsername = '';
-            })
-
-          Button('确定')
-            .fontSize(16)
-            .fontColor(Color.White)
-            .backgroundColor($r('app.color.focus_color'))
-            .layoutWeight(1)
-            .margin({ left: 12 })
-            .onClick(() => {
-              this.confirmChangeUsername();
-            })
-        }
-        .width('100%')
-      }
-      .width('80%')
-      .padding(24)
-      .backgroundColor(Color.White)
-      .borderRadius(12)
-    }
-    .width('100%')
-    .height('100%')
-    .backgroundColor('rgba(0, 0, 0, 0.5)')
-    .justifyContent(FlexAlign.Center)
-    .onClick(() => {
-      this.showUsernameDialog = false;
-      this.newUsername = '';
-    })
   }
 
   @Builder
@@ -606,7 +530,7 @@ export struct ProfileView {
       .padding({ left: 16, right: 16, top: 14, bottom: 10 })
 
       this.ProfileItem('昵称', this.nickname, () => this.handleChangeNickname())
-      this.ProfileItem('用户名', this.currentUsername, () => this.handleChangeUsername())
+      this.ProfileItemReadOnly('用户名', this.currentUsername)
       this.ProfileItem('性别', this.gender, () => this.handleChangeGender())
       this.ProfileItem('生日', this.birthday, () => this.handleChangeBirthday())
       this.ProfileItem('所在地', this.location, () => this.handleChangeLocation())
@@ -725,6 +649,29 @@ export struct ProfileView {
   }
 
   @Builder
+  ProfileItemReadOnly(label: string, value: string) {
+    Row() {
+      Text(label)
+        .fontSize(15)
+        .fontColor('#333333')
+        .fontWeight(FontWeight.Medium)
+      Blank()
+      Text(value)
+        .fontSize(15)
+        .fontColor('#666666')
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+    }
+    .width(Const.FULL_WIDTH)
+    .padding({ left: 16, right: 16, top: 14, bottom: 14 })
+    .backgroundColor(Color.White)
+    .border({ width: { bottom: 0.5 }, color: '#F1F1F1' })
+    .onClick(() => {
+      promptAction.showToast({ message: '用户名是您的唯一标识，注册后不可修改' });
+    })
+  }
+
+  @Builder
   RecordItem(label: string, onClick: () => void) {
     Row() {
       Text(label)
@@ -756,41 +703,24 @@ export struct ProfileView {
     this.showAvatarDialog = true;
   }
 
-  handleChangeUsername(): void {
-    this.newUsername = this.currentUsername;
-    this.showUsernameDialog = true;
-  }
-
-  async confirmChangeUsername(): Promise<void> {
-    if (!this.newUsername.trim()) {
-      promptAction.showToast({ message: '用户名不能为空' });
-      return;
-    }
-
-    if (this.newUsername === this.currentUsername) {
-      this.showUsernameDialog = false;
-      return;
-    }
-
-    const success = await UserManager.updateUserProfile({ username: this.newUsername });
-
-    if (success) {
-      this.showUsernameDialog = false;
-      await this.loadUserData();
-      promptAction.showToast({ message: '用户名修改成功' });
-    } else {
-      promptAction.showToast({ message: '用户名修改失败' });
-    }
-  }
-
   handleChangeEmail(): void {
     this.newEmail = this.email === '未设置' ? '' : this.email;
     this.showEmailDialog = true;
   }
 
   async confirmChangeEmail(): Promise<void> {
-    const emailValue = this.newEmail.trim() === '' ? undefined : this.newEmail.trim();
-    const success = await UserManager.updateUserProfile({ email: emailValue });
+    const emailValue = this.newEmail.trim();
+    
+    // 验证邮箱格式（允许空值表示清空）
+    if (emailValue !== '') {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(emailValue)) {
+        promptAction.showToast({ message: '邮箱格式不正确，请输入有效的邮箱地址' });
+        return;
+      }
+    }
+    
+    const success = await UserManager.updateUserProfile({ email: emailValue === '' ? undefined : emailValue });
 
     if (success) {
       this.showEmailDialog = false;
@@ -881,12 +811,16 @@ export struct ProfileView {
   }
 
   async confirmChangeLocation(): Promise<void> {
-    const locationValue = this.newLocation.trim() === '' ? undefined : this.newLocation.trim();
+    // 不再用 undefined，用空字符串表示清空
+    const locationValue = this.newLocation.trim();
+    console.log('ProfilePage: confirmChangeLocation called with:', locationValue);
     const success = await UserManager.updateUserProfile({ location: locationValue });
+    console.log('ProfilePage: updateUserProfile result:', success);
 
     if (success) {
       this.showLocationDialog = false;
       await this.loadUserData();
+      console.log('ProfilePage: After loadUserData, this.location =', this.location);
       promptAction.showToast({ message: '所在地修改成功' });
     } else {
       promptAction.showToast({ message: '所在地修改失败' });

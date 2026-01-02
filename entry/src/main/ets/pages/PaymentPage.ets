@@ -5,6 +5,49 @@ import { CartManager } from '../common/utils/CartManager';
 import { IOrderItem, IPaymentPageParams, OrderManager, PaymentChannel } from '../common/utils/OrderManager';
 import { findBestCoupon, useCoupon, ICoupon } from '../common/utils/CouponManager';
 
+// 产品ID到图片资源的映射
+function getProductImage(productId: string | undefined): Resource {
+  const imageMap: Record<string, Resource> = {
+    'product_001': $r('app.media.ic_holder_50e'),
+    'product_002': $r('app.media.ic_holder_xs2'),
+    'product_003': $r('app.media.ic_holder_computer'),
+    'product_004': $r('app.media.ic_holder_mouse'),
+    'product_005': $r('app.media.ic_holder_pad'),
+    'product_006': $r('app.media.ic_holder_mate50'),
+    'product_007': $r('app.media.ic_holder_60pro'),
+    'product_008': $r('app.media.ic_holder_50e'),
+    'product_009': $r('app.media.ic_holder_xs2'),
+    'product_010': $r('app.media.ic_holder_computer'),
+    'product_011': $r('app.media.ic_holder_mouse'),
+    'product_012': $r('app.media.ic_holder_pad'),
+    'product_013': $r('app.media.ic_holder_mate50'),
+    'product_014': $r('app.media.ic_holder_60pro'),
+    'product_015': $r('app.media.ic_holder_70plus'),
+    'product_016': $r('app.media.ic_holder_mate80'),
+    'product_017': $r('app.media.ic_holder_xiaoxin'),
+    'product_018': $r('app.media.ic_holder_huipu'),
+    'product_019': $r('app.media.ic_holder_huashuo'),
+    'product_020': $r('app.media.ic_holder_50e'),
+    'product_021': $r('app.media.ic_holder_harmony'),
+    'product_022': $r('app.media.ic_holder_70X'),
+    'product_023': $r('app.media.ic_holder_Pura80'),
+    'product_024': $r('app.media.ic_holder_leishen'),
+    'product_025': $r('app.media.ic_holder_alien'),
+    'product_026': $r('app.media.ic_holder_pad'),
+    'product_027': $r('app.media.ic_holder_mate50'),
+    'product_028': $r('app.media.ic_holder_60pro'),
+    'product_029': $r('app.media.ic_holder_bread'),
+    'product_030': $r('app.media.ic_holder_50e'),
+    'product_031': $r('app.media.ic_holder_50e'),
+    'product_032': $r('app.media.ic_holder_50e'),
+    'product_033': $r('app.media.ic_holder_50e'),
+  };
+  if (productId && imageMap[productId]) {
+    return imageMap[productId];
+  }
+  return $r('app.media.ic_holder_50e'); // 默认图片
+}
+
 @Entry
 @Component
 struct PaymentPage {
@@ -16,6 +59,7 @@ struct PaymentPage {
   @State fromCart: boolean = false;
   @State selectedCoupon: ICoupon | null = null; // 选中的优惠券
   @State cartIds: number[] = [];
+  @State isProcessing: boolean = false; // 防止重复点击
   @StorageLink('topRectHeight') topRectHeight: number = 0;
 
   private getSafeTop(): number {
@@ -57,43 +101,62 @@ struct PaymentPage {
   }
 
   private async handlePayDone() {
+    // 防止重复点击
+    if (this.isProcessing) {
+      console.info('PaymentPage: Payment already in progress, ignoring click');
+      return;
+    }
+    
     if (this.items.length === 0) {
       promptAction.showToast({ message: '没有需要支付的商品' });
       return;
     }
 
-    // 如果使用了优惠券，标记优惠券为已使用
-    let usedCouponId: number | undefined = undefined;
-    if (this.useCoupon && this.selectedCoupon) {
-      const couponUsed = await useCoupon(this.selectedCoupon.id);
-      if (!couponUsed) {
-        promptAction.showToast({ message: '❌ 优惠券使用失败，请检查网络连接' });
+    // 开始处理，锁定按钮
+    this.isProcessing = true;
+    
+    try {
+      // 如果使用了优惠券，标记优惠券为已使用
+      let usedCouponId: number | undefined = undefined;
+      if (this.useCoupon && this.selectedCoupon) {
+        console.info('PaymentPage: Using coupon id=' + this.selectedCoupon.id);
+        const couponUsed = await useCoupon(this.selectedCoupon.id);
+        console.info('PaymentPage: Coupon use result=' + couponUsed);
+        if (!couponUsed) {
+          promptAction.showToast({ message: '❌ 优惠券使用失败，请检查网络连接' });
+          this.isProcessing = false;
+          return;
+        }
+        usedCouponId = this.selectedCoupon.id;
+      }
+
+      const order = await OrderManager.createOrder({
+        items: this.items,
+        baseTotal: this.baseTotal,
+        couponUsed: this.useCoupon && this.couponAmount > 0,
+        couponAmount: this.couponAmount,
+        usedCouponId: usedCouponId,
+        paymentMethod: this.paymentMethod
+      });
+
+      if (!order) {
+        promptAction.showToast({ message: '❌ 订单创建失败，请检查网络连接' });
+        this.isProcessing = false;
         return;
       }
-      usedCouponId = this.selectedCoupon.id;
+
+      // 如果来自购物车，支付成功后移除已选中商品
+      if (this.fromCart && this.cartIds.length > 0) {
+        await CartManager.removeSelectedItems(this.cartIds);
+      }
+
+      promptAction.showToast({ message: '支付完成，已生成订单' });
+      router.replaceUrl({ url: 'pages/OrderListPage' });
+    } catch (err) {
+      console.error('PaymentPage: Payment error', err);
+      promptAction.showToast({ message: '❌ 支付过程出错，请重试' });
+      this.isProcessing = false;
     }
-
-    const order = await OrderManager.createOrder({
-      items: this.items,
-      baseTotal: this.baseTotal,
-      couponUsed: this.useCoupon && this.couponAmount > 0,
-      couponAmount: this.couponAmount,
-      usedCouponId: usedCouponId,
-      paymentMethod: this.paymentMethod
-    });
-
-    if (!order) {
-      promptAction.showToast({ message: '❌ 订单创建失败，请检查网络连接' });
-      return;
-    }
-
-    // 如果来自购物车，支付成功后移除已选中商品
-    if (this.fromCart && this.cartIds.length > 0) {
-      await CartManager.removeSelectedItems(this.cartIds);
-    }
-
-    promptAction.showToast({ message: '支付完成，已生成订单' });
-    router.replaceUrl({ url: 'pages/OrderListPage' });
   }
 
   @Builder
@@ -365,14 +428,12 @@ struct PaymentPage {
 
               ForEach(this.items, (item: IOrderItem, index: number) => {
                 Row() {
-                  if (item.image_url) {
-                    Image(item.image_url)
-                      .width(60)
-                      .height(60)
-                      .objectFit(ImageFit.Contain)
-                      .borderRadius(10)
-                      .backgroundColor('#F6F6F6')
-                  }
+                  Image(getProductImage(item.id))
+                    .width(60)
+                    .height(60)
+                    .objectFit(ImageFit.Contain)
+                    .borderRadius(10)
+                    .backgroundColor('#F6F6F6')
                   Column() {
                     Text(item.name || `商品${index + 1}`)
                       .fontSize(14)
@@ -435,13 +496,14 @@ struct PaymentPage {
 
       // 底部支付完成按钮固定在页面底部
       Column() {
-        Button('支付完成')
+        Button(this.isProcessing ? '处理中...' : '支付完成')
           .width('100%')
           .height(48)
           .fontSize(16)
           .fontColor(Color.White)
-          .backgroundColor('#FF6B9D')
+          .backgroundColor(this.isProcessing ? '#CCCCCC' : '#FF6B9D')
           .borderRadius(24)
+          .enabled(!this.isProcessing)
           .onClick(() => this.handlePayDone())
       }
       .width('100%')

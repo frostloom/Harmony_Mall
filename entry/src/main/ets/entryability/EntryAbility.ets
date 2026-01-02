@@ -46,6 +46,9 @@ export async function loadUserData(username: string): Promise<void> {
   // 加载订单数据
   await OrderManager.loadUserOrders(username);
   
+  // 加载用户收藏列表到内存缓存
+  await FavoritesManager.loadUserFavorites(username);
+  
   // 如果启用服务器，尝试从服务器同步数据
   if (SERVER_ENABLED) {
     Logger.info('EntryAbility', 'Syncing data from server...');
@@ -73,6 +76,7 @@ export function clearUserData(): void {
   AppStorage.setOrCreate('shopping_cart_list', []);
   AppStorage.setOrCreate('orders_list', []);
   setCurrentCouponUser('');
+  FavoritesManager.clearCache();
 }
 
 /**

@@ -149,7 +149,7 @@ export class MessageManager {
   }
 
   /**
-   * Get messages for a conversation.
+   * Get messages for a conversation (local only, for compatibility).
    */
   static async getConversationMessages(conversationId: string): Promise<IMessage[]> {
     try {
@@ -167,6 +167,55 @@ export class MessageManager {
   }
 
   /**
+   * Get messages with a specific user (server-first).
+   * 优先从服务器获取消息
+   */
+  static async getMessagesWithUser(otherUserId: number, currentUsername: string, otherUsername: string): Promise<IMessage[]> {
+    try {
+      // 服务器模式下优先从服务器获取
+      if (SERVER_ENABLED && otherUserId > 0) {
+        try {
+          const response = await MessageApi.getMessages(otherUserId);
+          Logger.info('MessageManager', `getMessagesWithUser response code=${response.code}`);
+          if (response.code === 200 && response.data && response.data.list) {
+            const messages: IMessage[] = [];
+            const conversationId = Message.generateConversationId(currentUsername, otherUsername);
+            
+            for (let i = 0; i < response.data.list.length; i++) {
+              const msg = response.data.list[i];
+              // 使用 sender.username 来判断是否为当前用户发送的消息
+              const senderUser = msg.sender ? msg.sender.username : '';
+              const isSentByMe = senderUser === currentUsername;
+              const iMessage: IMessage = {
+                id: msg.id.toString(),
+                conversationId: conversationId,
+                senderUsername: isSentByMe ? currentUsername : otherUsername,
+                receiverUsername: isSentByMe ? otherUsername : currentUsername,
+                content: msg.content,
+                timestamp: new Date(msg.createdAt).getTime(),
+                isRead: msg.isRead
+              };
+              messages.push(iMessage);
+            }
+            
+            Logger.info('MessageManager', `Server returned ${messages.length} messages`);
+            return messages;
+          }
+        } catch (err) {
+          Logger.error('MessageManager', 'Failed to get messages from server, fallback to local');
+        }
+      }
+      
+      // 回退到本地
+      const conversationId = Message.generateConversationId(currentUsername, otherUsername);
+      return await MessageManager.getConversationMessages(conversationId);
+    } catch (err) {
+      Logger.error('MessageManager', `Failed to get messages with user: ${JSON.stringify(err)}`);
+      return [];
+    }
+  }
+
+  /**
    * Get all conversations for a user.
    */
   static async getConversations(currentUsername: string): Promise<IConversation[]> {
@@ -175,15 +224,19 @@ export class MessageManager {
       if (SERVER_ENABLED) {
         try {
           const response = await MessageApi.getConversations();
-          if (response.code === 200 && response.data !== null && response.data.length > 0) {
+          // 服务端返回成功时，即使数据为空也使用服务端结果（因为可能是用户删除了会话）
+          if (response.code === 200 && response.data !== null) {
             const serverConversations: IConversation[] = [];
             for (let i = 0; i < response.data.length; i++) {
               const item = response.data[i];
-              const lastMsgContent = item.lastMessage !== null ? item.lastMessage.content : '';
-              const lastMsgTime = item.lastMessage !== null ? new Date(item.lastMessage.createdAt).getTime() : Date.now();
+              // 服务端返回: lastMessage 是字符串, lastMessageTime 是时间字符串
+              const lastMsgContent = item.lastMessage || '';
+              const lastMsgTime = item.lastMessageTime ? new Date(item.lastMessageTime).getTime() : Date.now();
               const conv: IConversation = {
                 conversationId: item.id.toString(),
-                otherUsername: item.otherUser.nickname || item.otherUser.username,
+                otherUsername: item.otherUser.username,
+                otherNickname: item.otherUser.nickname || item.otherUser.username,
+                otherUserId: item.otherUser.id,  // 保存对方用户ID
                 lastMessage: lastMsgContent,
                 lastMessageTime: lastMsgTime,
                 unreadCount: item.unreadCount
@@ -311,9 +364,28 @@ export class MessageManager {
 
   /**
    * Delete a conversation (all messages in it).
+   * @param conversationId 本地会话ID（用于删除本地缓存）
+   * @param otherUserId 对方用户ID（用于服务器删除）
    */
-  static async deleteConversation(conversationId: string): Promise<boolean> {
+  static async deleteConversation(conversationId: string, otherUserId?: number): Promise<boolean> {
     try {
+      // 尝试调用服务器API删除会话
+      if (SERVER_ENABLED && otherUserId !== undefined && otherUserId > 0) {
+        const response = await MessageApi.deleteConversation(otherUserId);
+        if (response.code === 200) {
+          Logger.info('MessageManager', `Conversation with user ${otherUserId} deleted from server`);
+          // 同时删除本地缓存
+          const allMessages = await MessageManager.getAllMessages();
+          const filteredMessages = allMessages.filter(msg => msg.conversationId !== conversationId);
+          await MessageManager.saveAllMessages(filteredMessages);
+          return true;
+        } else {
+          Logger.error('MessageManager', `Server failed to delete conversation: ${response.message}`);
+          return false;
+        }
+      }
+      
+      // 如果服务器不可用，只删除本地
       const allMessages = await MessageManager.getAllMessages();
       const filteredMessages = allMessages.filter(msg => msg.conversationId !== conversationId);
       
