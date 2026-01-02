@@ -92,8 +92,8 @@ export class AuthApi {
   /**
    * 注册
    */
-  static async register(username: string, password: string, nickname: string): Promise<AuthResponse> {
-    const request = new RegisterRequest(username, password, nickname);
+  static async register(username: string, password: string, nickname: string, email?: string, phone?: string): Promise<AuthResponse> {
+    const request = new RegisterRequest(username, password, nickname, email, phone);
     const response = await httpClient.post('/auth/register', request.toJson());
     
     const result = parseJsonSafe(response.data);

@@ -128,7 +128,7 @@ export class UserManager {
       // 强制服务器注册模式
       if (SERVER_ENABLED) {
         try {
-          const response = await AuthApi.register(user.username, user.password, user.nickname || user.username);
+          const response = await AuthApi.register(user.username, user.password, user.nickname || user.username, user.email, user.phone);
           if (response.code === 200 && response.data) {
             // 设置 HttpClient 的 token（重要！）
             AuthApi.setToken(response.data.token);

@@ -70,19 +70,25 @@ export class RegisterRequest {
   username: string = '';
   password: string = '';
   nickname: string = '';
+  email: string = '';
+  phone: string = '';
   
-  constructor(username: string, password: string, nickname: string) {
+  constructor(username: string, password: string, nickname: string, email?: string, phone?: string) {
     this.username = username;
     this.password = password;
     this.nickname = nickname;
+    this.email = email || '';
+    this.phone = phone || '';
   }
   
   toJson(): string {
-    return JSON.stringify({
-      username: this.username,
-      password: this.password,
-      nickname: this.nickname
-    });
+    let jsonObj: Record<string, string> = {};
+    jsonObj['username'] = this.username;
+    jsonObj['password'] = this.password;
+    jsonObj['nickname'] = this.nickname;
+    if (this.email) jsonObj['email'] = this.email;
+    if (this.phone) jsonObj['phone'] = this.phone;
+    return JSON.stringify(jsonObj);
   }
 }
 
