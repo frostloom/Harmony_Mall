@@ -165,16 +165,7 @@ export class AuthApi {
       userResponse.message = (data['message'] as string) || '';
       
       if (data['data']) {
-        const userData = data['data'] as Record<string, Object>;
-        const userInfo = new UserInfo();
-        userInfo.id = (userData['id'] as number) || 0;
-        userInfo.username = (userData['username'] as string) || '';
-        userInfo.nickname = (userData['nickname'] as string) || '';
-        userInfo.avatar = (userData['avatar'] as string) || '';
-        userInfo.bio = (userData['bio'] as string) || '';
-        userInfo.gender = (userData['gender'] as string) || '';
-        userInfo.birthday = (userData['birthday'] as string) || '';
-        userResponse.data = userInfo;
+        userResponse.data = createUserInfo(data['data']);
       }
       return userResponse;
     }

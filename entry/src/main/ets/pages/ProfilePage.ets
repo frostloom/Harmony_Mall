@@ -120,7 +120,7 @@ export struct ProfileView {
         this.memberLevel = user.memberLevel || 1;
         this.points = user.points || 0;
 
-        console.log('ProfilePage: User data loaded:', user.username);
+        console.log('ProfilePage: User data loaded:', user.username, 'location:', user.location, '-> this.location:', this.location);
 
         // Add a small delay to ensure FollowManager is fully initialized
         await new Promise<void>((resolve) => {
@@ -803,11 +803,14 @@ export struct ProfileView {
   async confirmChangeLocation(): Promise<void> {
     // 不再用 undefined，用空字符串表示清空
     const locationValue = this.newLocation.trim();
+    console.log('ProfilePage: confirmChangeLocation called with:', locationValue);
     const success = await UserManager.updateUserProfile({ location: locationValue });
+    console.log('ProfilePage: updateUserProfile result:', success);
 
     if (success) {
       this.showLocationDialog = false;
       await this.loadUserData();
+      console.log('ProfilePage: After loadUserData, this.location =', this.location);
       promptAction.showToast({ message: '所在地修改成功' });
     } else {
       promptAction.showToast({ message: '所在地修改失败' });

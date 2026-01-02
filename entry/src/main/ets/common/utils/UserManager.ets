@@ -226,7 +226,8 @@ export class UserManager {
               avatar: serverUser.avatar,
               nickname: serverUser.nickname,
               gender: serverUser.gender,
-              birthday: serverUser.birthday
+              birthday: serverUser.birthday,
+              location: serverUser.location
             };
             await UserManager.dataPreferences.put(UserManager.KEY_CURRENT_USER, JSON.stringify(currentUser));
             await UserManager.dataPreferences.flush();
@@ -345,7 +346,9 @@ export class UserManager {
         return null;
       }
 
-      return JSON.parse(currentUserJson) as CurrentUser;
+      const user = JSON.parse(currentUserJson) as CurrentUser;
+      Logger.info('UserManager', `getCurrentUser raw data - location: ${user.location}`);
+      return user;
     } catch (err) {
       Logger.error('UserManager', `Failed to get current user: ${JSON.stringify(err)}`);
       return null;
@@ -394,6 +397,27 @@ export class UserManager {
               // 服务器更新失败不阻止本地更新，但记录错误
             } else {
               Logger.info('UserManager', 'Profile updated on server successfully');
+              // 服务器更新成功后，使用服务器返回的数据更新本地存储
+              if (response.data) {
+                const serverUser = response.data;
+                const updatedCurrentUser: CurrentUser = {
+                  id: serverUser.id || currentUser.id,
+                  username: serverUser.username || currentUser.username,
+                  email: serverUser.email,
+                  phone: serverUser.phone,
+                  avatar: serverUser.avatar,
+                  nickname: serverUser.nickname,
+                  gender: serverUser.gender,
+                  birthday: serverUser.birthday,
+                  location: serverUser.location,
+                  memberLevel: currentUser.memberLevel,
+                  points: currentUser.points
+                };
+                await UserManager.dataPreferences.put(UserManager.KEY_CURRENT_USER, JSON.stringify(updatedCurrentUser));
+                await UserManager.dataPreferences.flush();
+                Logger.info('UserManager', 'Local storage updated from server response, location: ' + serverUser.location);
+                return true;
+              }
             }
           }
         } catch (err) {
@@ -511,9 +535,9 @@ export class UserManager {
               avatar: serverUser.avatar || '',
               gender: serverUser.gender || '',
               birthday: serverUser.birthday || '',
-              email: '',
-              phone: '',
-              location: '',
+              email: serverUser.email || '',
+              phone: serverUser.phone || '',
+              location: serverUser.location || '',
               bio: serverUser.bio || ''
             };
             
@@ -563,6 +587,9 @@ export class UserManager {
         users[existingIndex].avatar = userInfo.avatar;
         users[existingIndex].gender = userInfo.gender;
         users[existingIndex].birthday = userInfo.birthday;
+        users[existingIndex].email = userInfo.email;
+        users[existingIndex].phone = userInfo.phone;
+        users[existingIndex].location = userInfo.location;
         users[existingIndex].bio = userInfo.bio;
       } else {
         // 添加新用户信息

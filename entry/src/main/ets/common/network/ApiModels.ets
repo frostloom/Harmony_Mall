@@ -38,6 +38,7 @@ export class UserInfo {
   avatar: string = '';
   gender: string = '';
   birthday: string = '';
+  location: string = '';
   bio: string = '';
   createdAt: string = '';
 }
@@ -558,6 +559,8 @@ export function createUserInfo(obj: Object): UserInfo {
   user.avatar = (data['avatar'] as string) || '';
   user.gender = (data['gender'] as string) || '';
   user.birthday = (data['birthday'] as string) || '';
+  user.location = (data['location'] as string) || '';
+  user.bio = (data['bio'] as string) || '';
   user.createdAt = (data['createdAt'] as string) || '';
   return user;
 }
