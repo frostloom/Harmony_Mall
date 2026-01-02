@@ -11,7 +11,7 @@ export const SERVER_ENABLED: boolean = true;
 // 本地开发时使用 localhost，部署后修改为服务器IP或域名
 // 真机调试时需要使用电脑的局域网IP地址（如 192.168.x.x）
 // 鸿蒙模拟器使用 10.0.2.2 代替 localhost
-export const SERVER_BASE_URL: string = 'http://10.21.142.137:3000';
+export const SERVER_BASE_URL: string = 'http://182.92.87.206:3000';
 
 // API 基础路径
 export const API_BASE_PATH: string = '/api';
