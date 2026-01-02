@@ -421,9 +421,9 @@ this.items = this.items.map((item, i) =>
 
 ## 📄 相关文档
 
-- [服务器功能总结文档.md](服务器功能总结文档.md) - API详细说明
-- [服务器启动操作指南.md](服务器启动操作指南.md) - 部署指南
-- [开发文档.md](开发文档.md) - 开发细节
+- [server文件夹说明.md](server文件夹说明.md) - server 与 App 编译无关的说明
+- [自建服务器配置教程.md](自建服务器配置教程.md) - 本地/云服务器搭建教程
+- [server/README.md](server/README.md) - 后端服务器详细说明
 
 ---
 
