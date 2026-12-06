@@ -5,7 +5,7 @@
 
 // 是否启用服务器同步功能
 // 设置为 true 启用云端数据同步，设置为 false 仅使用本地存储
-export const SERVER_ENABLED: boolean = true;
+export const SERVER_ENABLED: boolean = false;
 
 // 服务器地址（部署时修改为实际地址）
 // 本地开发时使用 localhost，部署后修改为服务器IP或域名
