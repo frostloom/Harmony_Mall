@@ -3,7 +3,7 @@
  * 使用 @ohos.net.http 模块
  */
 import http from '@ohos.net.http';
-import { SERVER_BASE_URL, API_BASE_PATH, REQUEST_TIMEOUT } from '../constants/ServerConfig';
+import { SERVER_ENABLED, SERVER_BASE_URL, API_BASE_PATH, REQUEST_TIMEOUT } from '../constants/ServerConfig';
 
 /**
  * HTTP 响应结果类
@@ -96,11 +96,15 @@ export class HttpClient {
    * 构建完整 URL
    */
   private buildUrl(path: string): string {
+    const baseUrl = SERVER_BASE_URL.trim();
+    if (!SERVER_ENABLED || baseUrl.length === 0) {
+      throw new HttpError('Server sync is unavailable', -1);
+    }
     let fullPath = path;
     if (!path.startsWith('/')) {
       fullPath = '/' + path;
     }
-    return SERVER_BASE_URL + API_BASE_PATH + fullPath;
+    return baseUrl + API_BASE_PATH + fullPath;
   }
   
   /**
@@ -118,8 +122,8 @@ export class HttpClient {
    * GET 请求
    */
   async get(path: string): Promise<HttpResponse> {
-    const httpRequest = http.createHttp();
     const url = this.buildUrl(path);
+    const httpRequest = http.createHttp();
     
     try {
       const response = await httpRequest.request(
@@ -149,13 +153,11 @@ export class HttpClient {
    * POST 请求
    */
   async post(path: string, body: string): Promise<HttpResponse> {
-    const httpRequest = http.createHttp();
     const url = this.buildUrl(path);
+    const httpRequest = http.createHttp();
     const headers = this.buildHeaders();
     
     console.info('HttpClient POST: ' + url);
-    console.info('HttpClient POST body: ' + body.substring(0, 500));
-    console.info('HttpClient POST auth token: ' + (this.authToken.length > 0 ? this.authToken.substring(0, 20) + '...' : 'NONE'));
     
     try {
       const response = await httpRequest.request(
@@ -175,7 +177,6 @@ export class HttpClient {
       const responseData = response.result as string;
       
       console.info('HttpClient POST response code: ' + responseCode);
-      console.info('HttpClient POST response data: ' + responseData.substring(0, 500));
       
       return new HttpResponse(responseCode, responseData);
     } catch (err) {
@@ -190,8 +191,8 @@ export class HttpClient {
    * PUT 请求
    */
   async put(path: string, body: string): Promise<HttpResponse> {
-    const httpRequest = http.createHttp();
     const url = this.buildUrl(path);
+    const httpRequest = http.createHttp();
     
     try {
       const response = await httpRequest.request(
@@ -222,8 +223,8 @@ export class HttpClient {
    * DELETE 请求
    */
   async delete(path: string): Promise<HttpResponse> {
-    const httpRequest = http.createHttp();
     const url = this.buildUrl(path);
+    const httpRequest = http.createHttp();
     
     try {
       const response = await httpRequest.request(

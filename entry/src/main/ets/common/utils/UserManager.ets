@@ -69,42 +69,6 @@ export class UserManager {
   }
 
   /**
-   * Get all registered usernames (for debugging).
-   */
-  static async getAllUsernames(): Promise<string[]> {
-    if (!UserManager.dataPreferences) {
-      return [];
-    }
-
-    try {
-      const usersJson = await UserManager.dataPreferences.get(UserManager.KEY_USERS, '[]') as string;
-      const users: IUser[] = JSON.parse(usersJson);
-      return users.map(user => user.username);
-    } catch (err) {
-      Logger.error('UserManager', `Failed to get usernames: ${JSON.stringify(err)}`);
-      return [];
-    }
-  }
-
-  /**
-   * Clear all user data (for debugging/testing).
-   */
-  static async clearAllData(): Promise<void> {
-    if (!UserManager.dataPreferences) {
-      Logger.warn('UserManager', 'Preferences not initialized');
-      return;
-    }
-
-    try {
-      await UserManager.dataPreferences.clear();
-      await UserManager.dataPreferences.flush();
-      Logger.info('UserManager', 'All user data cleared');
-    } catch (err) {
-      Logger.error('UserManager', `Failed to clear data: ${JSON.stringify(err)}`);
-    }
-  }
-
-  /**
    * Register a new user.
    */
   static async register(user: IUser): Promise<boolean> {

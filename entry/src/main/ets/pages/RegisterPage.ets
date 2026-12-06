@@ -31,18 +31,11 @@ struct RegisterPage {
   @State email: string = '';
   @State phone: string = '';
   @State isLoading: boolean = false;
-  @State existingUsers: string[] = [];
   @StorageLink('topRectHeight') topRectHeight: number = 0;
 
   // 获取安全区域顶部高度
   getSafeTop(): number {
     return this.getUIContext().px2vp(this.topRectHeight || 0);
-  }
-
-  async aboutToAppear(): Promise<void> {
-    // Load existing usernames for debugging
-    this.existingUsers = await UserManager.getAllUsernames();
-    console.log('Existing users:', this.existingUsers);
   }
 
   build() {
@@ -222,27 +215,6 @@ struct RegisterPage {
 
       // Register Button - Fixed at bottom
       Column() {
-        // Debug info - show existing users
-        if (this.existingUsers.length > 0) {
-          Row() {
-            Text(`已注册用户：${this.existingUsers.join(', ')}`)
-              .fontSize(12)
-              .fontColor('#FF6B6B')
-              .layoutWeight(1)
-
-            Text('清除')
-              .fontSize(12)
-              .fontColor('#FF6B6B')
-              .padding({ left: 8, right: 8, top: 4, bottom: 4 })
-              .border({ width: 1, color: '#FF6B6B', radius: 4 })
-              .onClick(async () => {
-                await this.clearAllUsers();
-              })
-          }
-          .width('100%')
-          .margin({ bottom: 8 })
-        }
-
         Button(this.isLoading ? '注册中...' : $r('app.string.register_button'))
           .width('100%')
           .height(50)
@@ -322,7 +294,6 @@ struct RegisterPage {
         phone: this.phone.trim() || undefined
       });
 
-      console.log('User object created:', this.username);
       const result = await UserManager.registerWithResult(user);
       console.log('Registration result:', result.success);
 
@@ -361,35 +332,6 @@ struct RegisterPage {
     } finally {
       this.isLoading = false;
     }
-  }
-
-  /**
-   * Clear all users (for debugging).
-   */
-  async clearAllUsers(): Promise<void> {
-    promptAction.showDialog({
-      title: '⚠️ 警告',
-      message: '确定要清除所有用户数据吗？此操作不可恢复！',
-      buttons: [
-        {
-          text: '取消',
-          color: '#999999'
-        },
-        {
-          text: '确定清除',
-          color: '#FF6B6B'
-        }
-      ]
-    }).then(async (data) => {
-      if (data.index === 1) {
-        await UserManager.clearAllData();
-        this.existingUsers = [];
-        promptAction.showToast({
-          message: '✅ 已清除所有用户数据',
-          duration: 2000
-        });
-      }
-    });
   }
 }
 

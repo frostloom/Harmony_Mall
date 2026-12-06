@@ -21,7 +21,7 @@ npm install
 
 ### 2. 配置环境变量
 
-复制 `.env` 文件并根据需要修改配置：
+在 `server/` 目录创建本地 `.env` 文件，再填写自己的服务配置。
 
 ```bash
 # 服务器配置
@@ -225,7 +225,7 @@ pm2 save
 export const SERVER_ENABLED: boolean = true;
 
 // 修改为你的服务器地址
-export const SERVER_BASE_URL: string = 'http://你的服务器IP:3000/api';
+export const SERVER_BASE_URL: string = 'https://mall.example.com';
 ```
 
 ## 目录结构

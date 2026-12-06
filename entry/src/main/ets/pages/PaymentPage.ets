@@ -100,7 +100,7 @@ struct PaymentPage {
     return finalVal > 0 ? finalVal : 0;
   }
 
-  private async handlePayDone() {
+  private async handleSimulatedPayment() {
     // 防止重复点击
     if (this.isProcessing) {
       console.info('PaymentPage: Payment already in progress, ignoring click');
@@ -150,7 +150,7 @@ struct PaymentPage {
         await CartManager.removeSelectedItems(this.cartIds);
       }
 
-      promptAction.showToast({ message: '支付完成，已生成订单' });
+      promptAction.showToast({ message: '模拟支付完成，已生成订单' });
       router.replaceUrl({ url: 'pages/OrderListPage' });
     } catch (err) {
       console.error('PaymentPage: Payment error', err);
@@ -228,7 +228,7 @@ struct PaymentPage {
             .onClick(() => router.back())
             .margin({ left: 8 })
 
-          Text('确认支付')
+          Text('模拟支付')
             .fontSize(20)
             .fontWeight(FontWeight.Bold)
             .fontColor('#5A3E5E')
@@ -329,85 +329,14 @@ struct PaymentPage {
               .fontColor('#5A3E5E')
               .padding({ bottom: 8 })
 
-            this.PaymentMethodRow('微信支付', 'wechat')
+            this.PaymentMethodRow('微信支付（模拟）', 'wechat')
             Divider().strokeWidth(0.5).color('#F0F0F0').margin({ left: 4, right: 4 })
-            this.PaymentMethodRow('支付宝支付', 'alipay')
+            this.PaymentMethodRow('支付宝（模拟）', 'alipay')
 
-            // 显示对应二维码
-            Column() {
-              // 推荐提示
-              Row() {
-                Text(this.paymentMethod === 'wechat' ? '推荐使用微信支付' : '推荐使用支付宝')
-                  .fontSize(13)
-                  .fontColor(Color.White)
-                  .padding({ left: 12, right: 12, top: 6, bottom: 6 })
-              }
-              .backgroundColor(this.paymentMethod === 'wechat' ? '#07C160' : '#1677FF')
-              .borderRadius(16)
-              .margin({ bottom: 12 })
-
-              // 二维码容器
-              Column() {
-                if (this.paymentMethod === 'wechat') {
-                  Image($r('app.media.wxzf'))
-                    .width(180)
-                    .height(180)
-                    .objectFit(ImageFit.Contain)
-                } else {
-                  Image($r('app.media.zfb'))
-                    .width(180)
-                    .height(180)
-                    .objectFit(ImageFit.Contain)
-                }
-              }
-              .padding(12)
-              .backgroundColor(Color.White)
-              .borderRadius(12)
-              .border({ width: 1, color: '#F0F0F0' })
-
-              // 支付方式图标和文字
-              Row() {
-                if (this.paymentMethod === 'wechat') {
-                  Text('✓')
-                    .fontSize(14)
-                    .fontColor(Color.White)
-                    .width(20)
-                    .height(20)
-                    .textAlign(TextAlign.Center)
-                    .backgroundColor('#07C160')
-                    .borderRadius(10)
-                    .margin({ right: 6 })
-                  Text('微信支付')
-                    .fontSize(14)
-                    .fontColor('#07C160')
-                } else {
-                  Text('✓')
-                    .fontSize(14)
-                    .fontColor(Color.White)
-                    .width(20)
-                    .height(20)
-                    .textAlign(TextAlign.Center)
-                    .backgroundColor('#1677FF')
-                    .borderRadius(10)
-                    .margin({ right: 6 })
-                  Text('支付宝')
-                    .fontSize(14)
-                    .fontColor('#1677FF')
-                }
-              }
-              .margin({ top: 12 })
-
-              Text('请使用手机扫描二维码完成支付')
-                .fontSize(12)
-                .fontColor('#999999')
-                .margin({ top: 8 })
-            }
-            .width('100%')
-            .alignItems(HorizontalAlign.Center)
-            .padding({ top: 16, bottom: 16 })
-            .backgroundColor('#FAFAFA')
-            .borderRadius(12)
-            .margin({ top: 8 })
+            Text('课程演示，金额仅供展示。')
+              .fontSize(13)
+              .fontColor('#777777')
+              .margin({ top: 8 })
           }
           .width('100%')
           .padding({ left: 16, right: 16, top: 16, bottom: 16 })
@@ -464,12 +393,6 @@ struct PaymentPage {
                 .backgroundColor('#FAFAFA')
                 .borderRadius(12)
               })
-
-              // 售后提示
-              Text('如有问题，质量退换，请联系芦效峰 luxf@bupt.edu.cn')
-                .fontSize(12)
-                .fontColor('#AAAAAA')
-                .margin({ top: 8 })
             }
             .width('100%')
             .padding({ left: 16, right: 16, top: 16, bottom: 16 })
@@ -494,9 +417,9 @@ struct PaymentPage {
       .layoutWeight(1)
       .width('100%')
 
-      // 底部支付完成按钮固定在页面底部
+      // 模拟支付按钮固定在页面底部
       Column() {
-        Button(this.isProcessing ? '处理中...' : '支付完成')
+        Button(this.isProcessing ? '处理中...' : '确认模拟支付')
           .width('100%')
           .height(48)
           .fontSize(16)
@@ -504,7 +427,7 @@ struct PaymentPage {
           .backgroundColor(this.isProcessing ? '#CCCCCC' : '#FF6B9D')
           .borderRadius(24)
           .enabled(!this.isProcessing)
-          .onClick(() => this.handlePayDone())
+          .onClick(() => this.handleSimulatedPayment())
       }
       .width('100%')
       .padding({ left: 16, right: 16, top: 12, bottom: 16 })

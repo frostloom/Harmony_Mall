@@ -147,7 +147,6 @@ export class AuthApi {
    * 设置 Token（用于恢复会话）
    */
   static setToken(token: string): void {
-    console.info('[AuthApi.setToken] Setting token: ' + (token.length > 0 ? token.substring(0, 20) + '...' : 'EMPTY'));
     httpClient.setToken(token);
   }
   
@@ -180,9 +179,8 @@ export class AuthApi {
    * 更新用户资料
    */
   static async updateProfile(updates: Record<string, string>): Promise<UserResponse> {
-    console.info('AuthApi.updateProfile: Sending updates: ' + JSON.stringify(updates));
     const response = await httpClient.put('/user/profile', JSON.stringify(updates));
-    console.info('AuthApi.updateProfile: HTTP code=' + response.code + ', data=' + response.data);
+    console.info('AuthApi.updateProfile: HTTP code=' + response.code);
     
     const result = parseJsonSafe(response.data);
     if (result) {
@@ -612,9 +610,8 @@ export class FollowApi {
   static async getStats(userId?: number): Promise<FollowStatsResponse> {
     // 使用 /follows/count 端点，可选传入 userId 参数
     const url = userId ? '/follows/count?userId=' + userId : '/follows/count';
-    console.info(`FollowApi.getStats: Calling ${url}`);
     const response = await httpClient.get(url);
-    console.info(`FollowApi.getStats: HTTP code=${response.code}, data=${response.data}`);
+    console.info(`FollowApi.getStats: HTTP code=${response.code}`);
     
     const result = parseJsonSafe(response.data);
     if (result) {
@@ -923,10 +920,8 @@ export class CommentApi {
    * 发布评论
    */
   static async postComment(request: PostCommentRequest): Promise<ApiResponse> {
-    console.info(`[ApiService.postComment] Request: ${request.toJson()}`);
     const response = await httpClient.post('/comments', request.toJson());
     console.info(`[ApiService.postComment] HTTP Code: ${response.code}`);
-    console.info(`[ApiService.postComment] Raw response: ${response.data.substring(0, 500)}`);
     
     const result = parseJsonSafe(response.data);
     console.info(`[ApiService.postComment] Parsed result: ${result ? 'SUCCESS' : 'NULL'}`);
@@ -1184,7 +1179,6 @@ export class CouponApi {
     try {
       const response = await httpClient.post(`/coupons/${couponId}/use`, '{}');
       console.info('CouponApi.useCoupon: HTTP response code=' + response.code);
-      console.info('CouponApi.useCoupon: HTTP response data=' + response.data);
       
       const result = parseJsonSafe(response.data);
       console.info('CouponApi.useCoupon: Parsed result=' + (result ? 'valid' : 'null'));
