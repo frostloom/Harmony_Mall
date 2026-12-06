@@ -29,8 +29,7 @@ interface DeepSeekResponse {
  */
 
 // Configuration
-const API_KEY = '***REMOVED***'; // User provided DeepSeek Key 
-// Note: Key updated by user.
+const API_KEY: string = '';
 const BASE_URL = 'https://api.deepseek.com/chat/completions';
 
 /**
@@ -78,6 +77,11 @@ export class AIService {
     }
 
     chatMessage.recommendations = recommendations;
+
+    if (API_KEY.length === 0) {
+      chatMessage.content = 'AI 客服暂未配置。';
+      return chatMessage;
+    }
 
     // 2. Call DeepSeek API for Text Response
     try {
