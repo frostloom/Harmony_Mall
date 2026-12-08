@@ -36,6 +36,7 @@ struct MainPage {
   }
 
   onPageShow(): void {
+    AppStorage.setOrCreate('cartPageRefresh', (AppStorage.get<number>('cartPageRefresh') || 0) + 1);
     openPendingPromotion().then((opened: boolean) => {
       if (!opened) this.getUIContext().getPromptAction().showToast({ message: '活动暂未打开，可从首页再次进入' });
     });
@@ -68,6 +69,7 @@ struct MainPage {
     .scrollable(false)
     .onChange((index: number) => {
       this.currentIndex = index;
+      if (index === 2) AppStorage.setOrCreate('cartPageRefresh', (AppStorage.get<number>('cartPageRefresh') || 0) + 1);
       if (index === 3) {
         const currentFlag = AppStorage.get<number>('profilePageRefresh') || 0;
         AppStorage.set<number>('profilePageRefresh', currentFlag + 1);

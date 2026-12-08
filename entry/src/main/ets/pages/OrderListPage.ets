@@ -16,6 +16,7 @@ struct OrderListPage {
   @StorageLink('orders_list') orderList: IOrder[] = [];
   @StorageLink('topRectHeight') topRectHeight: number = 0;
   @State filter: string = 'all';
+  @State rebuying: boolean = false;
 
   aboutToAppear() {
     // 确保初始化时有数据结构
@@ -60,33 +61,39 @@ struct OrderListPage {
   }
 
   private async handleRebuy(order: IOrder) {
+    if (this.rebuying) return;
     if (!order || !order.items || order.items.length === 0) {
       promptAction.showToast({ message: '暂无可重购的商品' });
       return;
     }
 
-    for (let i = 0; i < order.items.length; i++) {
-      const item: IOrderItem = order.items[i];
-      const product: IProductItem = {
-        id: item.id,
-        name: item.name,
-        price: item.price,
-        image_url: this.resolveImage(item),
-        discount: '',
-        promotion: '',
-        bonus_points: '',
-        categoryId: 0,
-        description: '',
-        colors: [],
-        capacities: []
-      };
-      const color = item.selectedColor || '默认';
-      const capacity = item.selectedCapacity || '默认';
-      const qty = item.quantity > 0 ? item.quantity : 1;
-      await CartManager.addToCart(product, qty, color, capacity);
-    }
+    this.rebuying = true;
+    let added = 0;
+    try {
+      for (let i = 0; i < order.items.length; i++) {
+        const item: IOrderItem = order.items[i];
+        const product: IProductItem = {
+          id: item.id,
+          name: item.name,
+          price: item.price,
+          image_url: this.resolveImage(item),
+          discount: '',
+          promotion: '',
+          bonus_points: '',
+          categoryId: item.categoryId || 0,
+          description: '',
+          colors: [],
+          capacities: []
+        };
+        const color = item.selectedColor || '默认';
+        const capacity = item.selectedCapacity || '默认';
+        const qty = item.quantity > 0 ? item.quantity : 1;
+        if (await CartManager.addToCart(product, qty, color, capacity)) added += 1;
+      }
 
-    promptAction.showToast({ message: '已加入购物车' });
+      promptAction.showToast({ message: added === order.items.length ? '已加入购物车' :
+        (added > 0 ? '部分商品未加入，请到购物车确认数量' : '加入失败，请确认同规格商品未超过99件后重试') });
+    } finally { this.rebuying = false; }
   }
 
   build() {

@@ -18,11 +18,12 @@ import { BusinessError } from '@kit.BasicServicesKit';
 import { SERVER_ENABLED } from '../constants/ServerConfig';
 import { CouponApi } from '../network/ApiService';
 import { ClaimCouponRequest } from '../network/ApiModels';
+import { CheckoutItem, CouponOffer, couponDiscountFor } from '../../viewmodel/CheckoutSummary';
 
 /**
  * Coupon data structure
  */
-export interface ICoupon {
+export interface ICoupon extends CouponOffer {
   id: number;
   username: string; // 用户名，绑定账号
   name: string;
@@ -358,21 +359,16 @@ export async function restoreCoupon(couponId: number): Promise<boolean> {
 /**
  * Find best available coupon for given amount (for current user)
  */
-export async function findBestCoupon(totalAmount: number): Promise<ICoupon | null> {
+export async function findBestCoupon(items: CheckoutItem[]): Promise<ICoupon | null> {
   const coupons = await getAllCoupons();
-  const now = new Date();
   let bestCoupon: ICoupon | null = null;
+  let bestDiscount: number = 0;
   
   for (const coupon of coupons) {
-    if (coupon.isUsed) continue;
-    if (coupon.expiryDate) {
-      const expiry = new Date(coupon.expiryDate);
-      if (expiry < now) continue;
-    }
-    if (totalAmount >= coupon.minSpend) {
-      if (!bestCoupon || coupon.amount > bestCoupon.amount) {
-        bestCoupon = coupon;
-      }
+    const discount = couponDiscountFor(coupon, items);
+    if (discount > bestDiscount) {
+      bestDiscount = discount;
+      bestCoupon = coupon;
     }
   }
   return bestCoupon;

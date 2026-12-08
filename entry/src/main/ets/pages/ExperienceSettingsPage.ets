@@ -2,6 +2,7 @@ import router from '@ohos.router';
 import { Theme as T } from '../common/constants/Theme';
 import { ExperienceManager } from '../common/utils/ExperienceManager';
 import { ModeOptions, InterestOptions } from '../view/ExperienceOptions';
+import { ExperienceSettings, normalizeExperience, sameExperiencePreferences, mergeExperienceDraft } from '../viewmodel/ExperienceSettings';
 
 @Entry
 @Component
@@ -14,15 +15,29 @@ struct ExperienceSettingsPage {
   @State showWelcomeOnLaunch: boolean = false;
   @State showLaunchPromotion: boolean = true;
   @State saving: boolean = false;
+  @State opening: boolean = false;
   @State error: string = '';
   private loadedRevision: number = -1;
+  private baseline: ExperienceSettings = new ExperienceSettings();
+
+  private draft(): ExperienceSettings {
+    const settings = normalizeExperience(this.baseline);
+    settings.careMode = this.careMode;
+    settings.interests = this.interests.slice();
+    settings.personalized = this.personalized;
+    settings.showWelcomeOnLaunch = this.showWelcomeOnLaunch;
+    settings.showLaunchPromotion = this.showLaunchPromotion;
+    return settings;
+  }
 
   aboutToAppear(): void { this.load(); }
   onPageShow(): void {
     if (this.loadedRevision !== (AppStorage.get<number>('experienceRevision') || 0)) this.load();
   }
   private load(): void {
-    const settings = ExperienceManager.snapshot();
+    const latest = ExperienceManager.snapshot();
+    const settings = this.loadedRevision < 0 ? latest : mergeExperienceDraft(this.baseline, this.draft(), latest);
+    this.baseline = latest;
     this.careMode = settings.careMode;
     this.interests = settings.interests;
     this.personalized = settings.personalized;
@@ -32,29 +47,41 @@ struct ExperienceSettingsPage {
   }
 
   private async save(): Promise<void> {
-    if (this.saving) return;
+    if (this.saving || this.opening) return;
     this.saving = true;
     this.error = '';
-    const settings = ExperienceManager.snapshot();
-    settings.careMode = this.careMode;
-    settings.interests = this.interests.slice();
-    settings.personalized = this.personalized;
-    settings.showWelcomeOnLaunch = this.showWelcomeOnLaunch;
-    settings.showLaunchPromotion = this.showLaunchPromotion;
-    if (await ExperienceManager.save(settings)) {
-      this.getUIContext().getPromptAction().showToast({ message: '偏好已保存' });
-      router.back();
-    } else this.error = '保存失败，请重试。当前设置尚未生效。';
-    this.saving = false;
+    try {
+      if (await ExperienceManager.save(this.draft())) {
+        this.baseline = ExperienceManager.snapshot();
+        this.getUIContext().getPromptAction().showToast({ message: '偏好已保存' });
+        router.back();
+      } else this.error = '保存失败，请重试。当前设置尚未生效。';
+    } finally { this.saving = false; }
   }
 
-  onBackPress(): boolean { return this.saving; }
+  private leave(): void {
+    if (this.saving || this.opening) return;
+    if (sameExperiencePreferences(this.draft(), this.baseline)) { router.back(); return; }
+    this.getUIContext().showAlertDialog({ title: '修改尚未保存', message: '返回后将保留原来的设置。',
+      primaryButton: { value: '继续编辑', action: () => {} },
+      secondaryButton: { value: '放弃修改', fontColor: T.accent, action: () => router.back() } });
+  }
+
+  private async preview(page: string): Promise<void> {
+    if (this.opening || this.saving) return;
+    this.opening = true;
+    try { await router.pushUrl({ url: page, params: { review: true } }); }
+    catch (_) { this.error = '预览暂未打开，请重试'; }
+    finally { this.opening = false; }
+  }
+
+  onBackPress(): boolean { this.leave(); return true; }
 
   build() {
     Column() {
       Row() {
         Button('‹', { type: ButtonType.Normal }).width(48).height(48).fontSize(32).fontColor(T.text)
-          .backgroundColor(Color.Transparent).accessibilityText('返回，不保存修改').enabled(!this.saving).onClick(() => router.back())
+          .backgroundColor(Color.Transparent).accessibilityText('返回').enabled(!this.saving && !this.opening).onClick(() => this.leave())
         Text('我的浏览偏好').fontSize(this.careMode ? 24 : 20).fontWeight(FontWeight.Bold).fontColor(T.text)
         Blank()
       }.width('100%').padding({ top: this.getUIContext().px2vp(this.topInset) })
@@ -65,7 +92,7 @@ struct ExperienceSettingsPage {
               Text('开屏活动').fontSize(this.careMode ? 22 : 18).fontWeight(FontWeight.Bold).fontColor(T.text).layoutWeight(1)
               Button('预览动画', { type: ButtonType.Normal }).height(44).fontSize(this.careMode ? 18 : 14)
                 .padding({ left: 12, right: 12 }).fontColor(T.accent).backgroundColor(T.accentSoft).borderRadius(12)
-                .onClick(() => router.pushUrl({ url: 'pages/SplashPage', params: { review: true } }))
+                .enabled(!this.opening).onClick(() => this.preview('pages/SplashPage'))
             }.width('100%')
             Row({ space: 12 }) {
               Column({ space: 5 }) {
@@ -81,7 +108,7 @@ struct ExperienceSettingsPage {
               Text('欢迎介绍').fontSize(this.careMode ? 22 : 18).fontWeight(FontWeight.Bold).fontColor(T.text).layoutWeight(1)
               Button('立即重看', { type: ButtonType.Normal }).height(44).fontSize(this.careMode ? 18 : 14)
                 .padding({ left: 12, right: 12 }).fontColor(T.accent).backgroundColor(T.accentSoft).borderRadius(12)
-                .onClick(() => router.pushUrl({ url: 'pages/OnboardingPage', params: { review: true } }))
+                .enabled(!this.opening).onClick(() => this.preview('pages/OnboardingPage'))
             }.width('100%').alignItems(VerticalAlign.Center)
             Divider().color(T.border)
             Row({ space: 12 }) {
@@ -113,7 +140,7 @@ struct ExperienceSettingsPage {
       }.layoutWeight(1).width('100%').scrollBar(BarState.Off).enabled(!this.saving)
       if (this.error) { Text(this.error).fontSize(16).fontColor(T.accent).padding(12) }
       Button(this.saving ? '正在保存…' : '保存偏好').height(52).width('90%').fontSize(this.careMode ? 21 : 17)
-        .fontColor(T.white).backgroundColor(T.accent).enabled(!this.saving).onClick(() => this.save())
+        .fontColor(T.white).backgroundColor(T.accent).enabled(!this.saving && !this.opening).onClick(() => this.save())
         .margin({ top: 12, bottom: this.getUIContext().px2vp(this.bottomInset) + 16 })
     }.width('100%').height('100%').backgroundColor(T.background)
   }

@@ -1,106 +1,41 @@
 import { Theme as T } from '../common/constants/Theme';
-/*
- * Copyright (c) 2023 Huawei Device Co., Ltd.
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
 
 @CustomDialog
 export default struct PriceDetailDialog {
   @StorageProp('careMode') careMode: boolean = false;
+  @StorageProp('bottomRectHeight') bottomInset: number = 0;
   controller: CustomDialogController;
-  
-  // Props
   totalPrice: number = 0;
-  totalDiscount: number = 0;
-  productTotal: number = 0; // Original Sum
+  productTotal: number = 0;
+  productDiscount: number = 0;
+  couponDiscount: number = 0;
+
+  @Builder
+  private amountRow(label: string, value: number, discount: boolean = false) {
+    Row({ space: 12 }) {
+      Text(label).fontSize(this.careMode ? 20 : 15).fontColor(T.muted).layoutWeight(1)
+      Text((discount ? '−¥' : '¥') + value.toFixed(2)).fontSize(this.careMode ? 22 : 17)
+        .fontWeight(FontWeight.Medium).fontColor(discount ? T.accent : T.text)
+    }.width('100%').padding({ top: 10, bottom: 10 })
+  }
 
   build() {
-    Column() {
-      // Header
+    Column({ space: 8 }) {
       Row() {
-        Text('优惠明细')
-          .fontSize(T.font(18, this.careMode))
-          .fontWeight(FontWeight.Bold)
-          .textAlign(TextAlign.Center)
-          .layoutWeight(1)
-          
-        Text('✕')
-          .fontSize(T.font(20, this.careMode))
-          .fontColor(Color.Gray)
-          .onClick(() => {
-            this.controller.close();
-          })
-      }
-      .width('100%')
-      .padding({ top: 16, bottom: 16, left: 16, right: 16 })
-      
-      // Rows
-      Row() {
-        Text('商品合计')
-          .fontSize(T.font(16, this.careMode))
-        Blank()
-        Text(`¥${this.productTotal}`)
-          .fontSize(T.font(16, this.careMode))
-          .fontWeight(FontWeight.Bold)
-      }
-      .width('100%')
-      .padding({ top: 8, bottom: 8, left: 16, right: 16 })
-      
-      Row() {
-        Text('优惠合计')
-          .fontSize(T.font(16, this.careMode))
-        Blank()
-        Text(`-¥${this.totalDiscount}`)
-          .fontSize(T.font(16, this.careMode))
-          .fontColor(Color.Red)
-          .fontWeight(FontWeight.Bold)
-      }
-      .width('100%')
-      .padding({ top: 8, bottom: 8, left: 16, right: 16 })
-
-      Row() {
-        Image($r('app.media.ic_red_packet')) // Reuse red packet icon
-          .width(16).height(16)
-          .margin({ right: 4 })
-        Text('平台红包')
-          .fontSize(T.font(14, this.careMode))
-          .fontColor(Color.Gray)
-        Blank()
-        Text(`¥${this.totalDiscount}`) // Assuming all discount comes from red packet for now
-          .fontSize(T.font(14, this.careMode))
-          .fontColor(Color.Red)
-      }
-      .width('100%')
-      .padding({ top: 4, bottom: 16, left: 16, right: 16 })
-
-      Divider().color(T.photo).margin({ left: 16, right: 16 })
-      
-      // Footer
-      Row() {
-        Text('合计')
-          .fontSize(T.font(18, this.careMode))
-          .fontWeight(FontWeight.Bold)
-        Blank()
-        Text(`¥${this.totalPrice}`)
-          .fontSize(T.font(24, this.careMode))
-          .fontWeight(FontWeight.Bold)
-      }
-      .width('100%')
-      .padding({ top: 16, bottom: 24, left: 16, right: 16 })
-
-    }
-    .width('100%')
-    .backgroundColor(Color.White)
-    .borderRadius({ topLeft: 16, topRight: 16 })
+        Text('金额明细').fontSize(this.careMode ? 25 : 20).fontWeight(FontWeight.Bold).fontColor(T.text).layoutWeight(1)
+        Button('×', { type: ButtonType.Normal }).width(44).height(44).fontSize(26).padding(0)
+          .fontColor(T.muted).backgroundColor(T.background).borderRadius(22)
+          .accessibilityText('关闭金额明细').onClick(() => this.controller.close())
+      }.width('100%')
+      this.amountRow('商品原价合计', this.productTotal)
+      if (this.productDiscount > 0) this.amountRow('商品优惠', this.productDiscount, true)
+      if (this.couponDiscount > 0) this.amountRow('已选优惠券', this.couponDiscount, true)
+      Divider().color(T.border)
+      Row({ space: 12 }) {
+        Text('应付合计').fontSize(this.careMode ? 22 : 18).fontWeight(FontWeight.Bold).fontColor(T.text).layoutWeight(1)
+        Text('¥' + this.totalPrice.toFixed(2)).fontSize(this.careMode ? 28 : 24).fontWeight(FontWeight.Bold).fontColor(T.accent)
+      }.width('100%').padding({ top: 12, bottom: 8 })
+    }.width('100%').padding({ left: 20, right: 20, top: 12, bottom: this.getUIContext().px2vp(this.bottomInset) + 18 })
+      .backgroundColor(T.white).borderRadius({ topLeft: 22, topRight: 22 })
   }
 }

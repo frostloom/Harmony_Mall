@@ -36,10 +36,13 @@ const { productTags, productSubtitle, needsProductOptions, hasValidProductOption
 const query = (overrides = {}) => queryProducts(catalogue, { keyword: '', category: 0, sort: '', channel: 0, ...overrides });
 const ids = (products) => products.map((item) => item.id);
 const price = (item) => Number(item.price.replace('¥', ''));
-const { ExperienceSettings, parseExperience, initialExperiencePage, initialExperienceStep, initialLaunchPage } =
+const { ExperienceSettings, parseExperience, initialExperiencePage, initialExperienceStep, initialLaunchPage,
+  sameExperiencePreferences, mergeExperienceDraft } =
   require(path.join(models, 'ExperienceSettings.ets'));
 const { mallPromotions, promotionById, promotionProduct, SplashCountdown } =
   require(path.join(models, 'PromotionModel.ets'));
+const { checkoutTotals, couponDiscountFor, quantityFromDraft, cartOptionLabel } =
+  require(path.join(models, 'CheckoutSummary.ets'));
 const { filterProfileOrders, normalizeOrderFilter, profileCount } =
   require(path.join(models, 'ProfileDashboardModel.ets'));
 
@@ -157,6 +160,7 @@ test('pending splash activity opens once after entry, routes correctly and does 
   });
   const { openPromotion, openPendingPromotion } = mod.exports;
   const first = openPendingPromotion();
+  await openPromotion('coupons');
   assert.equal(appState.get('pendingPromotionId'), '');
   assert.equal(await openPendingPromotion(), true);
   assert.equal(calls.length, 1, 'another page-show cannot consume the same pending click');
@@ -530,6 +534,67 @@ test('quick add requires actual options for multi-variant products and supports 
   assert.equal(hasValidProductOptions(phone, phone.colors[0], phone.capacities[0]), true);
 });
 
+test('checkout totals keep decimal cents exact and discount breakdown balances', () => {
+  const totals = checkoutTotals([
+    { name: 'A', price: '¥49.90', originalPrice: '¥59.90', quantity: 3 },
+    { name: 'B', price: '￥1,299.99', originalPrice: '¥1000', quantity: 2 }
+  ], 80.5);
+  assert.deepEqual(totals, { productTotal: 2779.68, productDiscount: 30,
+    subtotal: 2749.68, couponDiscount: 80.5, payable: 2669.18 });
+  assert.equal(checkoutTotals([{ name: 'A', price: '¥0.1', quantity: 3 }]).subtotal, 0.3);
+  assert.equal(checkoutTotals([{ name: 'A', price: '¥10', quantity: 1 }], 200).couponDiscount, 10);
+  assert.equal(checkoutTotals([{ name: 'A', price: '¥10', quantity: 1 }], -3).payable, 10);
+  assert.equal(checkoutTotals([{ name: 'A', price: '¥10', quantity: NaN }]).subtotal, 0);
+});
+
+test('coupon eligibility uses category subtotal, expiry day and actual discount', () => {
+  const phone = { id: 'product_001', name: '手机', price: '¥500', quantity: 2, categoryId: 1 };
+  const apple = { id: 'orange_apple', name: '苹果', price: '¥50', quantity: 2, categoryId: 5 };
+  const offer = { amount: 200, minSpend: 1000, productCategory: '数码产品', expiryDate: '2026-12-09', isUsed: false };
+  const noon = new Date('2026-12-09T12:00:00').getTime();
+  assert.equal(couponDiscountFor(offer, [phone, apple], noon), 200);
+  assert.equal(couponDiscountFor({ ...offer, minSpend: 1050 }, [phone, apple], noon), 0);
+  assert.equal(couponDiscountFor(offer, [apple], noon), 0);
+  assert.equal(couponDiscountFor({ ...offer, productCategory: '1' }, [phone], noon), 200);
+  assert.equal(couponDiscountFor(offer, [{ ...phone, id: '001', categoryId: undefined }], noon), 200);
+  assert.equal(couponDiscountFor(offer, [phone], new Date('2026-12-10T00:00:00').getTime()), 0);
+  assert.equal(couponDiscountFor({ ...offer, expiryDate: 'bad' }, [phone], noon), 0);
+  assert.equal(couponDiscountFor({ ...offer, isUsed: true }, [phone], noon), 0);
+  assert.equal(couponDiscountFor({ ...offer, minSpend: 0, productCategory: 'ALL' }, [apple], noon), 100);
+});
+
+test('quantity drafts preserve blank edits and clamp committed values without ambiguous specs', () => {
+  assert.equal(quantityFromDraft('', 12), 12);
+  assert.equal(quantityFromDraft('24', 12), 24);
+  assert.equal(quantityFromDraft('0', 12), 1);
+  assert.equal(quantityFromDraft('999', 12), 99);
+  assert.equal(quantityFromDraft('1.5', 12), 12);
+  assert.equal(quantityFromDraft('120', 120), 120, 'focusing an inherited quantity must not silently reduce it');
+  assert.equal(cartOptionLabel('默认', '6个装'), '6个装');
+  assert.equal(cartOptionLabel('', ''), '默认规格');
+  assert.equal(cartOptionLabel('白红', '40'), '白红 · 40');
+});
+
+test('settings preview merges saved preferences with unsaved draft fields', () => {
+  const before = parseExperience('{"completed":true,"interests":[5,8]}');
+  const draft = parseExperience(JSON.stringify(before));
+  draft.showLaunchPromotion = false;
+  const latest = parseExperience(JSON.stringify(before));
+  latest.careMode = true;
+  latest.interests = [2];
+  const merged = mergeExperienceDraft(before, draft, latest);
+  assert.equal(merged.showLaunchPromotion, false);
+  assert.equal(merged.careMode, true);
+  assert.deepEqual(merged.interests, [2]);
+  assert.equal(merged.completed, true);
+  assert.equal(sameExperiencePreferences(merged, latest), false);
+  const reordered = parseExperience(JSON.stringify(before));
+  reordered.interests.reverse();
+  assert.equal(sameExperiencePreferences(before, reordered), true);
+  draft.interests = [9];
+  assert.deepEqual(mergeExperienceDraft(before, draft, latest).interests, [9]);
+});
+
 test('actual cart persists quick additions, merges matching specs and rolls back a failed save', async () => {
   const stored = new Map();
   const appState = new Map();
@@ -554,6 +619,7 @@ test('actual cart persists quick additions, merges matching specs and rolls back
       if (name.endsWith('/ServerConfig')) return { SERVER_ENABLED: false };
       if (name.endsWith('/ApiService')) return { CartApi: {} };
       if (name.endsWith('/ApiModels')) return { CartItemInfo: class {} };
+      if (name.endsWith('/CheckoutSummary')) return require(path.join(models, 'CheckoutSummary.ets'));
       throw new Error('Unexpected CartManager dependency: ' + name);
     },
     AppStorage: { get: (key) => appState.get(key), setOrCreate: (key, value) => appState.set(key, value) },
@@ -584,4 +650,203 @@ test('actual cart persists quick additions, merges matching specs and rolls back
   assert.equal(await CartManager.addToCart(apple, 1.5, '默认', '6个装'), false);
   await CartManager.loadUserCart('coursework_test');
   assert.equal(JSON.stringify(CartManager.getCartItems()), snapshot);
+});
+
+test('cart edits commit atomically, reject overlap, recover failed flush and isolate sign-out', async () => {
+  const stored = new Map();
+  const cache = new Map();
+  const appState = new Map();
+  let failFlush = false;
+  let release;
+  let pending = Promise.resolve();
+  const prefs = {
+    get: async (key, fallback) => cache.get(key) ?? stored.get(key) ?? fallback,
+    put: async (key, value) => { cache.set(key, value); },
+    flush: async () => {
+      await pending;
+      if (failFlush) throw new Error('injected flush failure');
+      for (const [key, value] of cache) stored.set(key, value);
+    }
+  };
+  const mod = { exports: {} };
+  const source = fs.readFileSync(path.join(root, 'entry/src/main/ets/common/utils/CartManager.ets'), 'utf8');
+  vm.runInNewContext(ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 }
+  }).outputText, {
+    module: mod, exports: mod.exports,
+    require(name) {
+      if (name === '@kit.ArkData') return { preferences: { getPreferences: async () => prefs } };
+      if (name.endsWith('/ServerConfig')) return { SERVER_ENABLED: false };
+      if (name.endsWith('/ApiService')) return { CartApi: {} };
+      if (name.endsWith('/ApiModels')) return { CartItemInfo: class {} };
+      if (name.endsWith('/CheckoutSummary')) return require(path.join(models, 'CheckoutSummary.ets'));
+      throw new Error('Unexpected cart dependency: ' + name);
+    },
+    AppStorage: { get: key => appState.get(key), setOrCreate: (key, value) => appState.set(key, value) },
+    console: { info() {}, log() {}, warn() {}, error() {} }
+  });
+  const { CartManager } = mod.exports;
+  await CartManager.init({});
+  await CartManager.loadUserCart('a');
+  const apple = catalogue.find(item => item.id === 'orange_apple');
+  const shoe = catalogue.find(item => item.id === 'orange_sneaker');
+  await CartManager.addToCart(apple, 1, '默认', '6个装');
+  await CartManager.addToCart(shoe, 1, '白红', '40');
+  const [first, second] = CartManager.getCartItems().map(item => item.cartId);
+  const original = JSON.stringify(CartManager.getCartItems());
+  failFlush = true;
+  for (const edit of [() => CartManager.updateQuantity(first, 7), () => CartManager.toggleSelection(first),
+    () => CartManager.removeSelectedItems([first, second]), () => CartManager.setAllSelection(false)]) {
+    assert.equal(await edit(), false);
+    assert.equal(JSON.stringify(CartManager.getCartItems()), original);
+    assert.equal(JSON.stringify(appState.get('shopping_cart_list')), original);
+    assert.equal(cache.get('cart_a'), stored.get('cart_a'));
+  }
+  await CartManager.loadUserCart('a');
+  assert.equal(JSON.stringify(CartManager.getCartItems()), original);
+  failFlush = false;
+  for (const value of [0, -1, 1.5, NaN, 100]) assert.equal(await CartManager.updateQuantity(first, value), false);
+  pending = new Promise(resolve => { release = resolve; });
+  const edit = CartManager.updateQuantity(first, 9);
+  assert.equal(appState.get('cartSaving'), true);
+  assert.equal(await CartManager.removeFromCart(second), false);
+  assert.equal(CartManager.getCartItems()[0].quantity, 1);
+  release();
+  assert.equal(await edit, true);
+  assert.equal(CartManager.getCartItems()[0].quantity, 9);
+  assert.equal(appState.get('cartSaving'), false);
+  pending = Promise.resolve();
+  assert.equal(await CartManager.removeSelectedItems([first, second]), true);
+  assert.equal(CartManager.getCartItems().length, 0);
+  assert.equal(stored.get('cart_a'), '[]');
+  await CartManager.addToCart(apple, 1, '默认', '6个装');
+  const id = CartManager.getCartItems()[0].cartId;
+  pending = new Promise(resolve => { release = resolve; });
+  const delayed = CartManager.updateQuantity(id, 2);
+  CartManager.clearSession();
+  release();
+  await delayed;
+  assert.equal(CartManager.getCurrentUsername(), '');
+  assert.equal(CartManager.getCartItems().length, 0);
+  assert.equal(appState.get('shopping_cart_list').length, 0);
+});
+
+test('orders publish only after durable save and failed cancellation preserves the placed order', async () => {
+  let disk = '[]';
+  let cache = disk;
+  let failFlush = true;
+  const appState = new Map();
+  const prefs = { get: async () => cache, put: async (_key, value) => { cache = value; },
+    flush: async () => { if (failFlush) throw new Error('disk full'); disk = cache; } };
+  const mod = { exports: {} };
+  const source = fs.readFileSync(path.join(root, 'entry/src/main/ets/common/utils/OrderManager.ets'), 'utf8');
+  vm.runInNewContext(ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 }
+  }).outputText, {
+    module: mod, exports: mod.exports,
+    require(name) {
+      if (name === '@kit.ArkData') return { preferences: { getPreferences: async () => prefs } };
+      if (name.endsWith('/ServerConfig')) return { SERVER_ENABLED: false };
+      if (name.endsWith('/ApiService')) return { OrderApi: {} };
+      if (name.endsWith('/ApiModels')) return {};
+      if (name.endsWith('/CheckoutSummary')) return require(path.join(models, 'CheckoutSummary.ets'));
+      throw new Error('Unexpected order dependency: ' + name);
+    },
+    AppStorage: { get: key => appState.get(key), setOrCreate: (key, value) => appState.set(key, value) },
+    console: { info() {}, log() {}, warn() {}, error() {} }
+  });
+  const { OrderManager } = mod.exports;
+  await OrderManager.init({});
+  await OrderManager.loadUserOrders('a');
+  const params = { items: [{ name: 'A', price: '¥49.90', quantity: 3 }], baseTotal: 999,
+    couponUsed: true, couponAmount: 20, paymentMethod: 'wechat' };
+  assert.equal(await OrderManager.createOrder(params), null);
+  assert.equal(OrderManager.getOrders().length, 0);
+  assert.equal(appState.get('orders_list').length, 0);
+  assert.equal(cache, disk);
+  failFlush = false;
+  const order = await OrderManager.createOrder(params);
+  assert.equal(order.baseTotal, 149.7);
+  assert.equal(order.finalTotal, 129.7);
+  failFlush = true;
+  assert.equal(await OrderManager.cancelOrder(order.orderId), false);
+  assert.equal(OrderManager.getOrders()[0].isCancelled, false);
+  assert.equal(cache, disk);
+  failFlush = false;
+  assert.equal(await OrderManager.cancelOrder(order.orderId), true);
+  assert.equal(JSON.parse(disk)[0].isCancelled, true);
+  OrderManager.clearSession();
+  assert.equal(OrderManager.getOrders().length, 0);
+  assert.equal(appState.get('orders_list').length, 0);
+});
+
+test('checkout restores coupon on failed order and retries navigation without paying twice', async () => {
+  // Exercise actual page controller methods; native ArkUI layout is checked by assembleHap.
+  const file = fs.readFileSync(path.join(root, 'entry/src/main/ets/pages/PaymentPage.ets'), 'utf8');
+  const controller = file.slice(0, file.indexOf('  @Builder'))
+    .replace(/^\s*@(Entry|Component)\s*$/gm, '')
+    .replace(/@(State|StorageProp|StorageLink)(\([^\n]*?\))?\s*/g, '')
+    .replace('struct PaymentPage', 'export class PaymentPage') + '\n}';
+  const mod = { exports: {} };
+  const coupon = { id: 7, amount: 20, minSpend: 0, productCategory: '', expiryDate: '', isUsed: false };
+  const params = { items: [{ name: 'A', price: '¥50', quantity: 2 }], baseTotal: 999,
+    fromCart: true, cartIds: [1], appliedDiscount: 20 };
+  let creates = 0;
+  let uses = 0;
+  let restores = 0;
+  let navigations = 0;
+  let removals = 0;
+  let failOrder = true;
+  let failRouter = true;
+  let release;
+  let pending = Promise.resolve();
+  vm.runInNewContext(ts.transpileModule(controller, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 }
+  }).outputText, {
+    module: mod, exports: mod.exports,
+    require(name) {
+      if (name === '@ohos.router') return { default: { getParams: () => params, replaceUrl: async () => {
+        navigations++; if (failRouter) throw new Error('injected navigation failure');
+      } } };
+      if (name === '@ohos.promptAction') return { default: { showToast() {} } };
+      if (name.endsWith('/ProductResources')) return { getCatalogueImage() {} };
+      if (name.endsWith('/CartManager')) return { CartManager: { removeSelectedItems: async () => { removals++; return true; } } };
+      if (name.endsWith('/OrderManager')) return { OrderManager: { createOrder: async () => {
+        creates++; await pending; return failOrder ? null : { orderId: 1 };
+      } } };
+      if (name.endsWith('/CouponManager')) return {
+        findBestCoupon: async () => coupon,
+        useCoupon: async () => { uses++; return true; },
+        restoreCoupon: async () => { restores++; return true; }
+      };
+      if (name.endsWith('/CheckoutSummary')) return require(path.join(models, 'CheckoutSummary.ets'));
+      throw new Error('Unexpected payment dependency: ' + name);
+    },
+    console: { info() {}, log() {}, warn() {}, error() {} }
+  });
+  const page = new mod.exports.PaymentPage();
+  await page.aboutToAppear();
+  assert.equal(page.baseTotal, 100, 'recomputes total from actual items');
+  assert.equal(page.getFinalTotal(), 80);
+  await page.handleSimulatedPayment();
+  assert.equal(restores, 1);
+  assert.equal(page.orderCreated, false);
+  assert.equal(removals, 0);
+  failOrder = false;
+  pending = new Promise(resolve => { release = resolve; });
+  const paying = page.handleSimulatedPayment();
+  await page.handleSimulatedPayment();
+  assert.equal(page.onBackPress(), true);
+  release();
+  await paying;
+  assert.equal(page.orderCreated, true);
+  assert.equal(removals, 1);
+  assert.equal(navigations, 1);
+  assert.equal(creates, 2);
+  failRouter = false;
+  await page.handleSimulatedPayment();
+  assert.equal(navigations, 2);
+  assert.equal(creates, 2, 'view-orders retry cannot create another order');
+  assert.equal(uses, 2, 'coupon is not consumed again on navigation retry');
+  assert.equal(page.isProcessing, false);
 });

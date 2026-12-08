@@ -44,3 +44,25 @@ export function initialExperienceStep(settings: ExperienceSettings, reviewing: b
 export function initialLaunchPage(settings: ExperienceSettings, loggedIn: boolean): string {
   return settings.showLaunchPromotion ? 'pages/SplashPage' : initialExperiencePage(settings, loggedIn);
 }
+
+function sameInterests(left: number[], right: number[]): boolean {
+  return left.length === right.length && left.every(id => right.includes(id));
+}
+
+export function sameExperiencePreferences(left: ExperienceSettings, right: ExperienceSettings): boolean {
+  return left.careMode === right.careMode && left.personalized === right.personalized &&
+    left.showWelcomeOnLaunch === right.showWelcomeOnLaunch && left.showLaunchPromotion === right.showLaunchPromotion &&
+    sameInterests(left.interests, right.interests);
+}
+
+/** Preserve unsaved fields when a welcome preview saves other preferences. */
+export function mergeExperienceDraft(before: ExperienceSettings, draft: ExperienceSettings,
+  latest: ExperienceSettings): ExperienceSettings {
+  const result = normalizeExperience(latest);
+  if (draft.careMode !== before.careMode) result.careMode = draft.careMode;
+  if (draft.personalized !== before.personalized) result.personalized = draft.personalized;
+  if (draft.showWelcomeOnLaunch !== before.showWelcomeOnLaunch) result.showWelcomeOnLaunch = draft.showWelcomeOnLaunch;
+  if (draft.showLaunchPromotion !== before.showLaunchPromotion) result.showLaunchPromotion = draft.showLaunchPromotion;
+  if (!sameInterests(draft.interests, before.interests)) result.interests = draft.interests.slice();
+  return result;
+}

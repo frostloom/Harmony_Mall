@@ -48,12 +48,14 @@ export struct HomeView {
       Row({ space: 7 }) {
         Image($r('app.media.haowu_brand_mark')).width(27).height(27).objectFit(ImageFit.Contain)
         Text('好物商城').fontSize(this.careMode ? 24 : 21).fontWeight(FontWeight.Bold).fontColor(T.text)
-          .layoutWeight(1).maxLines(1)
+          .layoutWeight(1).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
         if (!this.careMode) {
           Button('购物帮助', { type: ButtonType.Normal }).height(44).fontSize(13)
+            .padding({ left: 8, right: 8 })
             .fontColor(T.muted).backgroundColor(Color.Transparent).borderRadius(12).onClick(() => this.dialogController.open())
         }
         Button(this.careMode ? '大字版 · 设置' : '偏好', { type: ButtonType.Normal })
+          .padding({ left: 8, right: 8 })
           .height(44).fontSize(this.careMode ? 17 : 13).fontColor(T.text).backgroundColor(Color.Transparent).borderRadius(12)
           .accessibilityText('浏览偏好设置').onClick(() => router.pushUrl({ url: 'pages/ExperienceSettingsPage' }))
       }.width('100%').height(this.careMode ? 48 : 44)
@@ -110,23 +112,25 @@ export struct HomeView {
   @Builder
   private recommendationHeader() {
     Column({ space: 4 }) {
-      Row() {
+      Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center, justifyContent: FlexAlign.SpaceBetween }) {
         Text(this.channelIndex === 0 ? '为你发现' : ['为你发现', '品质好物', '新鲜上架', '好价精选'][this.channelIndex])
           .fontSize(this.careMode ? 25 : 20).fontWeight(FontWeight.Bold).fontColor(T.text)
-        Blank()
-        if (this.channelIndex !== 3 && this.sortOrder !== 'asc' && this.sortOrder !== 'desc') {
-          Button('换一批', { type: ButtonType.Normal }).fontSize(this.careMode ? 17 : 12).fontColor(T.muted)
+        Row() {
+          if (this.channelIndex !== 3 && this.sortOrder !== 'asc' && this.sortOrder !== 'desc') {
+            Button('换一批', { type: ButtonType.Normal }).fontSize(this.careMode ? 17 : 12).fontColor(T.muted)
+              .height(44).padding({ left: 8, right: 8 }).backgroundColor(Color.Transparent).borderRadius(12)
+              .accessibilityText('刷新推荐，换一批商品').onClick(() => this.refreshRequest += 1)
+          }
+          Button('全部好物 ›', { type: ButtonType.Normal }).fontSize(this.careMode ? 17 : 12).fontColor(T.muted)
             .height(44).padding({ left: 8, right: 8 }).backgroundColor(Color.Transparent).borderRadius(12)
-            .accessibilityText('刷新推荐，换一批商品').onClick(() => this.refreshRequest += 1)
+            .onClick(() => AppStorage.setOrCreate('switchToTab', 1))
         }
-        Button('全部好物 ›', { type: ButtonType.Normal }).fontSize(this.careMode ? 17 : 12).fontColor(T.muted)
-          .height(44).padding({ left: 8, right: 8 }).backgroundColor(Color.Transparent).borderRadius(12)
-          .onClick(() => AppStorage.setOrCreate('switchToTab', 1))
       }.width('100%')
       if (this.channelIndex === 0) {
         Row({ space: 8 }) {
           ForEach(['推荐', '上新', '价格优先'], (label: string, index: number) => {
             Button(label, { type: ButtonType.Normal }).height(this.careMode ? 48 : 36).layoutWeight(1)
+              .padding({ left: 6, right: 6 })
               .fontSize(this.careMode ? 18 : 12).fontWeight(this.recommendationIndex === index ? FontWeight.Medium : FontWeight.Normal)
               .fontColor(this.recommendationIndex === index ? T.accent : T.muted)
               .backgroundColor(this.recommendationIndex === index ? T.accentSoft : T.white).borderRadius(10)

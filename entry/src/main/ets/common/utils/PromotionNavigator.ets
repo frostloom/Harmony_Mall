@@ -1,9 +1,15 @@
 import router from '@ohos.router';
 import { promotionById } from '../../viewmodel/PromotionModel';
 
+let openingPromotion: boolean = false;
+
 export async function openPromotion(id: string): Promise<void> {
-  const promotion = promotionById(id);
-  await router.pushUrl({ url: promotion.page, params: { keyword: '', sort: promotion.sort } });
+  if (openingPromotion) return;
+  openingPromotion = true;
+  try {
+    const promotion = promotionById(id);
+    await router.pushUrl({ url: promotion.page, params: { keyword: '', sort: promotion.sort } });
+  } finally { openingPromotion = false; }
 }
 
 /** A splash click waits until welcome/login has completed and the main page exists. */

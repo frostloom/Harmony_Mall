@@ -2,9 +2,11 @@ import { preferences } from '@kit.ArkData';
 import { SERVER_ENABLED } from '../constants/ServerConfig';
 import { OrderApi } from '../network/ApiService';
 import { CreateOrderRequest, OrderItemInfo } from '../network/ApiModels';
+import { CheckoutItem, checkoutTotals } from '../../viewmodel/CheckoutSummary';
 
-export interface IOrderItem {
+export interface IOrderItem extends CheckoutItem {
   id?: string;
+  categoryId?: number;
   name: string;
   price: string;
   quantity: number;
@@ -51,6 +53,8 @@ export interface ICreateOrderParams {
 let orderPreferences: preferences.Preferences | null = null;
 let currentOrderUsername: string = '';
 let cachedOrderList: IOrder[] = [];
+let orderSaveInProgress: boolean = false;
+let orderSession: number = 0;
 
 export class OrderManager {
   private static readonly PREFERENCE_NAME = 'order_preferences';
@@ -71,8 +75,11 @@ export class OrderManager {
    * Load orders for specific user
    */
   static async loadUserOrders(username: string): Promise<void> {
+    const session = ++orderSession;
+    currentOrderUsername = username;
     if (!orderPreferences || !username) {
       cachedOrderList = [];
+      AppStorage.setOrCreate('orders_list', []);
       return;
     }
     
@@ -84,6 +91,7 @@ export class OrderManager {
       if (SERVER_ENABLED) {
         try {
           const response = await OrderApi.getOrders('', 1, 50);
+          if (session !== orderSession) return;
           if (response.code === 200 && response.data && response.data.list.length > 0) {
             cachedOrderList = [];
             const serverOrders = response.data.list;
@@ -126,55 +134,71 @@ export class OrderManager {
       }
       
       const ordersJson = await orderPreferences.get(key, '[]') as string;
+      if (session !== orderSession) return;
       cachedOrderList = JSON.parse(ordersJson);
       // 同步到 AppStorage 供 UI 响应式更新
       AppStorage.setOrCreate('orders_list', cachedOrderList);
       console.info(`OrderManager: Loaded ${cachedOrderList.length} orders for user ${username}`);
     } catch (err) {
       console.error('OrderManager: Failed to load orders', err);
+      if (session !== orderSession) return;
       cachedOrderList = [];
+      AppStorage.setOrCreate('orders_list', []);
     }
   }
 
   /**
    * Save orders to persistent storage
    */
-  private static async saveOrders(): Promise<void> {
-    if (!orderPreferences || !currentOrderUsername) return;
+  private static async saveOrders(next: IOrder[]): Promise<boolean> {
+    if (orderSaveInProgress || !orderPreferences || !currentOrderUsername) return false;
+    orderSaveInProgress = true;
+    const session = orderSession;
+    const previous = JSON.stringify(cachedOrderList);
     
     const key = `orders_${currentOrderUsername}`;
     try {
-      await orderPreferences.put(key, JSON.stringify(cachedOrderList));
+      await orderPreferences.put(key, JSON.stringify(next));
       await orderPreferences.flush();
-      // 同步到 AppStorage 供 UI 响应式更新
-      AppStorage.setOrCreate('orders_list', [...cachedOrderList]);
+      if (session === orderSession) {
+        cachedOrderList = next;
+        AppStorage.setOrCreate('orders_list', next.slice());
+      }
+      return true;
     } catch (err) {
+      try { await orderPreferences.put(key, previous); } catch (_) {}
       console.error('OrderManager: Failed to save orders', err);
-    }
+      return false;
+    } finally { orderSaveInProgress = false; }
   }
 
   static getOrders(): IOrder[] {
     return cachedOrderList;
   }
 
-  static async addOrder(order: IOrder): Promise<void> {
-    // prepend newest order
-    cachedOrderList = [order, ...cachedOrderList];
-    AppStorage.setOrCreate('orders_list', cachedOrderList);
-    await OrderManager.saveOrders();
+  static async addOrder(order: IOrder): Promise<boolean> {
+    return OrderManager.saveOrders([order, ...cachedOrderList]);
+  }
+
+  static clearSession(): void {
+    orderSession += 1;
+    currentOrderUsername = '';
+    cachedOrderList = [];
+    AppStorage.setOrCreate('orders_list', []);
   }
 
   static async createOrder(params: ICreateOrderParams): Promise<IOrder | null> {
-    const finalTotal = Math.max(
-      0,
-      params.baseTotal - (params.couponUsed ? params.couponAmount : 0)
-    );
+    if (!params.items?.length || !orderPreferences || !currentOrderUsername || orderSaveInProgress) return null;
+    const totals = checkoutTotals(params.items, params.couponUsed ? params.couponAmount : 0);
+    const finalTotal = totals.payable;
+    let id = Date.now();
+    while (cachedOrderList.some(item => item.orderId === id)) id += 1;
     const order: IOrder = {
-      orderId: Date.now(),
+      orderId: id,
       items: params.items || [],
-      baseTotal: params.baseTotal || 0,
+      baseTotal: totals.subtotal,
       couponUsed: params.couponUsed,
-      couponAmount: params.couponUsed ? params.couponAmount : 0,
+      couponAmount: totals.couponDiscount,
       usedCouponId: params.usedCouponId,
       finalTotal,
       paymentMethod: params.paymentMethod,
@@ -206,9 +230,9 @@ export class OrderManager {
           request.items.push(orderItem);
         }
         // 设置金额字段（服务器必需）
-        request.totalAmount = params.baseTotal;
+        request.totalAmount = totals.subtotal;
         request.paymentAmount = finalTotal;
-        request.discountAmount = params.couponUsed ? params.couponAmount : 0;
+        request.discountAmount = totals.couponDiscount;
         request.couponId = params.usedCouponId || 0;
         
         const response = await OrderApi.createOrder(request);
@@ -229,12 +253,12 @@ export class OrderManager {
       }
     }
     
-    await OrderManager.addOrder(order);
-    return order;
+    return await OrderManager.addOrder(order) ? order : null;
   }
 
   // 取消订单
   static async cancelOrder(orderId: number): Promise<boolean> {
+    if (orderSaveInProgress) return false;
     const idx = cachedOrderList.findIndex(o => o.orderId === orderId);
     if (idx === -1) return false;
     
@@ -252,11 +276,9 @@ export class OrderManager {
       }
     }
     
-    cachedOrderList[idx].isCancelled = true;
-    cachedOrderList = [...cachedOrderList]; // 创建新数组触发更新
-    AppStorage.setOrCreate('orders_list', cachedOrderList);
-    await OrderManager.saveOrders();
-    return true;
+    const next: IOrder[] = JSON.parse(JSON.stringify(cachedOrderList)) as IOrder[];
+    next[idx].isCancelled = true;
+    return OrderManager.saveOrders(next);
   }
 
   /**

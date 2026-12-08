@@ -31,7 +31,7 @@ export default struct HomePromotionBlock {
         Column() {
           Row() {
             Text('推广').fontSize(9).fontColor('#AA7C44').layoutWeight(1)
-            Button('×', { type: ButtonType.Normal }).width(30).height(30).padding(0).fontSize(19)
+            Button('×', { type: ButtonType.Normal }).width(44).height(44).padding(0).fontSize(21)
               .fontColor('#92704A').backgroundColor(Color.Transparent).borderRadius(10)
               .accessibilityText('关闭领券推广').onClick(() => {
                 this.cornerShown = false;
@@ -43,7 +43,7 @@ export default struct HomePromotionBlock {
               Image($r('app.media.orange_ic_coupon')).width(30).height(26).objectFit(ImageFit.Contain)
               Text('领券中心').fontSize(13).fontWeight(FontWeight.Bold).fontColor('#8A4F1F')
             }.width('100%').height('100%').justifyContent(FlexAlign.Center).alignItems(HorizontalAlign.Center)
-          }.width('100%').height(68).padding(0).backgroundColor(Color.Transparent).borderRadius(12)
+          }.width('100%').height(62).padding(0).backgroundColor(Color.Transparent).borderRadius(12)
             .accessibilityText('打开领券中心').onClick(() => this.open('coupons'))
         }.width(84).height(106).backgroundColor('#FFF0BF').borderRadius(16)
           .border({ width: 0.5, color: '#F2D995' })

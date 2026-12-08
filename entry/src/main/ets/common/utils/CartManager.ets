@@ -1,13 +1,13 @@
 
-import CartItem from '../../viewmodel/CartItem';
-import ProductItem, { IProductItem } from '../../viewmodel/ProductItem';
+import { IProductItem } from '../../viewmodel/ProductItem';
 import { preferences } from '@kit.ArkData';
 import { SERVER_ENABLED } from '../constants/ServerConfig';
 import { CartApi } from '../network/ApiService';
 import { CartItemInfo } from '../network/ApiModels';
+import { CheckoutItem, checkoutTotals } from '../../viewmodel/CheckoutSummary';
 
 // CartItem 数据接口（用于持久化存储的普通对象）
-export interface ICartItemData {
+export interface ICartItemData extends CheckoutItem {
   cartId: number;
   quantity: number;
   selectedColor: string;
@@ -32,6 +32,8 @@ export interface ICartItemData {
 let cartPreferences: preferences.Preferences | null = null;
 let currentCartUsername: string = '';
 let cachedCartList: ICartItemData[] = [];
+let cartSaveInProgress: boolean = false;
+let cartSession: number = 0;
 
 /**
  * Manages Shopping Cart state using Preferences (账号绑定持久化存储).
@@ -55,8 +57,11 @@ export class CartManager {
    * Load cart data for specific user
    */
   static async loadUserCart(username: string): Promise<void> {
+    const session = ++cartSession;
+    currentCartUsername = username;
     if (!cartPreferences || !username) {
       cachedCartList = [];
+      AppStorage.setOrCreate('shopping_cart_list', []);
       return;
     }
     
@@ -96,52 +101,66 @@ export class CartManager {
         }
       }
       
+      if (session !== cartSession) return;
       cachedCartList = validList;
       // 同步到 AppStorage 供 UI 响应式更新
       AppStorage.setOrCreate('shopping_cart_list', cachedCartList);
       console.info(`CartManager: Loaded ${cachedCartList.length} items for user ${username}`);
     } catch (err) {
       console.error('CartManager: Failed to load cart', err);
+      if (session !== cartSession) return;
       cachedCartList = [];
+      AppStorage.setOrCreate('shopping_cart_list', []);
     }
   }
 
   /**
    * Save cart data to persistent storage
    */
-  private static async saveCart(): Promise<boolean> {
-    if (!cartPreferences || !currentCartUsername) return false;
-    
-    // 强制服务器模式：必须服务器确认后才保存本地
-    if (SERVER_ENABLED) {
-      const syncResult = await CartManager.syncToServer();
-      if (!syncResult) {
-        console.error('CartManager: Server sync failed, not saving locally');
-        return false;
-      }
-    }
-    
-    const key = `cart_${currentCartUsername}`;
+  private static async commitCart(next: ICartItemData[]): Promise<boolean> {
+    if (cartSaveInProgress || !cartPreferences || !currentCartUsername) return false;
+    cartSaveInProgress = true;
+    AppStorage.setOrCreate('cartSaving', true);
+    const session = cartSession;
+    const username = currentCartUsername;
+    const previous = JSON.stringify(cachedCartList);
     try {
-      await cartPreferences.put(key, JSON.stringify(cachedCartList));
+      if (SERVER_ENABLED && !await CartManager.syncToServer(next)) return false;
+      if (session !== cartSession) return false;
+      await cartPreferences.put('cart_' + username, JSON.stringify(next));
       await cartPreferences.flush();
-      // 同步到 AppStorage 供 UI 响应式更新
-      AppStorage.setOrCreate('shopping_cart_list', [...cachedCartList]);
+      if (session === cartSession) {
+        cachedCartList = next;
+        AppStorage.setOrCreate('shopping_cart_list', next.slice());
+      }
       return true;
     } catch (err) {
+      // Preferences has a memory cache too: restore it when flush fails.
+      try { await cartPreferences.put('cart_' + username, previous); } catch (_) {}
       console.error('CartManager: Failed to save cart', err);
       return false;
+    } finally {
+      cartSaveInProgress = false;
+      AppStorage.setOrCreate('cartSaving', false);
     }
+  }
+
+  static clearSession(): void {
+    cartSession += 1;
+    currentCartUsername = '';
+    cachedCartList = [];
+    AppStorage.setOrCreate('shopping_cart_list', []);
+    AppStorage.setOrCreate('cartQuantityEditingId', 0);
   }
 
   /**
    * 同步购物车到服务器（返回是否成功）
    */
-  private static async syncToServer(): Promise<boolean> {
+  private static async syncToServer(cartList: ICartItemData[]): Promise<boolean> {
     try {
       const items: CartItemInfo[] = [];
-      for (let i = 0; i < cachedCartList.length; i++) {
-        const item = cachedCartList[i];
+      for (let i = 0; i < cartList.length; i++) {
+        const item = cartList[i];
         const cartItem = new CartItemInfo();
         // 从 item.id 中提取数字（如 "product_003" -> 3）
         let productIdNum = 0;
@@ -230,6 +249,7 @@ export class CartManager {
    * Initialize and validate cart data (同步方法，用于兼容旧代码)
    */
   static initialize(): void {
+    if (cartSaveInProgress) return;
     // 从 AppStorage 初始化缓存（兼容旧代码）
     const cartList = AppStorage.get<ICartItemData[]>('shopping_cart_list') || [];
     cachedCartList = cartList;
@@ -239,11 +259,8 @@ export class CartManager {
   /**
    * Clear all cart data for current user
    */
-  static async clearCart(): Promise<void> {
-    cachedCartList = [];
-    AppStorage.setOrCreate('shopping_cart_list', []);
-    await CartManager.saveCart();
-    console.log('CartManager: cart cleared');
+  static async clearCart(): Promise<boolean> {
+    return CartManager.commitCart([]);
   }
 
   /**
@@ -252,7 +269,7 @@ export class CartManager {
    * 支持 ProductItem 类和 IProductItem 接口（普通对象）
    */
   static async addToCart(product: IProductItem, quantity: number, color: string, capacity: string): Promise<boolean> {
-    if (!cartPreferences || !currentCartUsername || !Number.isInteger(quantity) || quantity < 1) return false;
+    if (cartSaveInProgress || !cartPreferences || !currentCartUsername || !Number.isInteger(quantity) || quantity < 1 || quantity > 99) return false;
     console.log(`CartManager.addToCart: product.name=${product.name}, product.price=${product.price}, quantity=${quantity}`);
     
     // Check for duplicate (same id, color, capacity)
@@ -269,6 +286,8 @@ export class CartManager {
     // 创建新数组以触发响应式更新
     let newCartList: ICartItemData[] = [];
     
+    if (existingIndex >= 0 && cachedCartList[existingIndex].quantity + quantity > 99) return false;
+
     if (existingIndex >= 0) {
       // 有重复项，更新数量
       for (let i = 0; i < cachedCartList.length; i++) {
@@ -304,7 +323,7 @@ export class CartManager {
       }
       // 生成唯一的整数 cartId
       let newCartId = new Date().getTime() * 1000 + Math.floor(Math.random() * 1000);
-      console.log(`CartManager.addToCart: generating new cartId=${newCartId}`);
+      while (cachedCartList.some(item => item.cartId === newCartId)) newCartId += 1;
       
       // 处理 image_url，将 Resource 转为 string
       let imageUrlStr = '';
@@ -338,14 +357,7 @@ export class CartManager {
       newCartList.push(newItem);
     }
 
-    const previousCartList = cachedCartList;
-    cachedCartList = newCartList;
-    const saved = await CartManager.saveCart();
-    if (!saved && cachedCartList === newCartList) {
-      cachedCartList = previousCartList;
-      AppStorage.setOrCreate('shopping_cart_list', [...cachedCartList]);
-    }
-    return saved;
+    return CartManager.commitCart(newCartList);
   }
 
   /**
@@ -358,199 +370,60 @@ export class CartManager {
   /**
    * Remove item by cartId.
    */
-  static async removeFromCart(cartId: number): Promise<void> {
-    console.log(`CartManager.removeFromCart: trying to remove cartId=${cartId}`);
-    console.log(`CartManager.removeFromCart: current cart has ${cachedCartList.length} items`);
-    
-    let newCartList: ICartItemData[] = [];
-    for (let i = 0; i < cachedCartList.length; i++) {
-      if (cachedCartList[i].cartId !== cartId) {
-        newCartList.push(cachedCartList[i]);
-      } else {
-        console.log(`CartManager.removeFromCart: found and removing item at index ${i}`);
-      }
-    }
-    console.log(`CartManager.removeFromCart: new cart has ${newCartList.length} items`);
-    
-    cachedCartList = newCartList;
-    AppStorage.setOrCreate('shopping_cart_list', cachedCartList);
-    await CartManager.saveCart();
+  static async removeFromCart(cartId: number): Promise<boolean> {
+    return CartManager.removeSelectedItems([cartId]);
   }
 
-  /**
-   * Update item quantity.
-   */
-  static async updateQuantity(cartId: number, newQuantity: number): Promise<void> {
-    let newCartList: ICartItemData[] = [];
-    for (let i = 0; i < cachedCartList.length; i++) {
-      if (cachedCartList[i].cartId === cartId) {
-        let newItem: ICartItemData = {
-          cartId: cachedCartList[i].cartId,
-          quantity: newQuantity,
-          selectedColor: cachedCartList[i].selectedColor,
-          selectedCapacity: cachedCartList[i].selectedCapacity,
-          isSelected: cachedCartList[i].isSelected,
-          id: cachedCartList[i].id,
-          image_url: cachedCartList[i].image_url,
-          name: cachedCartList[i].name,
-          discount: cachedCartList[i].discount,
-          price: cachedCartList[i].price,
-          promotion: cachedCartList[i].promotion,
-          bonus_points: cachedCartList[i].bonus_points,
-          categoryId: cachedCartList[i].categoryId,
-          description: cachedCartList[i].description,
-          colors: cachedCartList[i].colors,
-          capacities: cachedCartList[i].capacities,
-          originalPrice: cachedCartList[i].originalPrice
-        };
-        newCartList.push(newItem);
-      } else {
-        newCartList.push(cachedCartList[i]);
-      }
-    }
-    
-    cachedCartList = newCartList;
-    AppStorage.setOrCreate('shopping_cart_list', cachedCartList);
-    await CartManager.saveCart();
+  private static copyItem(item: ICartItemData): ICartItemData {
+    return { cartId: item.cartId, quantity: item.quantity, selectedColor: item.selectedColor,
+      selectedCapacity: item.selectedCapacity, isSelected: item.isSelected, id: item.id,
+      image_url: item.image_url, name: item.name, discount: item.discount, price: item.price,
+      promotion: item.promotion, bonus_points: item.bonus_points, categoryId: item.categoryId,
+      description: item.description, colors: item.colors, capacities: item.capacities, originalPrice: item.originalPrice };
   }
 
-  /**
-   * Toggle selection status.
-   */
-  static async toggleSelection(cartId: number): Promise<void> {
-    let newCartList: ICartItemData[] = [];
-    for (let i = 0; i < cachedCartList.length; i++) {
-      if (cachedCartList[i].cartId === cartId) {
-        let newItem: ICartItemData = {
-          cartId: cachedCartList[i].cartId,
-          quantity: cachedCartList[i].quantity,
-          selectedColor: cachedCartList[i].selectedColor,
-          selectedCapacity: cachedCartList[i].selectedCapacity,
-          isSelected: !cachedCartList[i].isSelected,
-          id: cachedCartList[i].id,
-          image_url: cachedCartList[i].image_url,
-          name: cachedCartList[i].name,
-          discount: cachedCartList[i].discount,
-          price: cachedCartList[i].price,
-          promotion: cachedCartList[i].promotion,
-          bonus_points: cachedCartList[i].bonus_points,
-          categoryId: cachedCartList[i].categoryId,
-          description: cachedCartList[i].description,
-          colors: cachedCartList[i].colors,
-          capacities: cachedCartList[i].capacities,
-          originalPrice: cachedCartList[i].originalPrice
-        };
-        newCartList.push(newItem);
-      } else {
-        newCartList.push(cachedCartList[i]);
-      }
-    }
-    
-    cachedCartList = newCartList;
-    AppStorage.setOrCreate('shopping_cart_list', cachedCartList);
-    await CartManager.saveCart();
+  static async updateQuantity(cartId: number, quantity: number): Promise<boolean> {
+    const current = cachedCartList.find(item => item.cartId === cartId);
+    if (!current || !Number.isInteger(quantity) || quantity < 1 || quantity > Math.max(99, current.quantity)) return false;
+    if (quantity === current.quantity) return true;
+    return CartManager.commitCart(cachedCartList.map((item: ICartItemData): ICartItemData => {
+      const next = CartManager.copyItem(item);
+      if (item.cartId === cartId) next.quantity = quantity;
+      return next;
+    }));
   }
 
-  /**
-   * Set selection status directly (not toggle).
-   */
-  static async setSelection(cartId: number, isSelected: boolean): Promise<void> {
-    let newCartList: ICartItemData[] = [];
-    let changed = false;
-    
-    for (let i = 0; i < cachedCartList.length; i++) {
-      if (cachedCartList[i].cartId === cartId) {
-        if (cachedCartList[i].isSelected !== isSelected) {
-          changed = true;
-          let newItem: ICartItemData = {
-            cartId: cachedCartList[i].cartId,
-            quantity: cachedCartList[i].quantity,
-            selectedColor: cachedCartList[i].selectedColor,
-            selectedCapacity: cachedCartList[i].selectedCapacity,
-            isSelected: isSelected,
-            id: cachedCartList[i].id,
-            image_url: cachedCartList[i].image_url,
-            name: cachedCartList[i].name,
-            discount: cachedCartList[i].discount,
-            price: cachedCartList[i].price,
-            promotion: cachedCartList[i].promotion,
-            bonus_points: cachedCartList[i].bonus_points,
-            categoryId: cachedCartList[i].categoryId,
-            description: cachedCartList[i].description,
-            colors: cachedCartList[i].colors,
-            capacities: cachedCartList[i].capacities,
-            originalPrice: cachedCartList[i].originalPrice
-          };
-          newCartList.push(newItem);
-        } else {
-          newCartList.push(cachedCartList[i]);
-        }
-      } else {
-        newCartList.push(cachedCartList[i]);
-      }
-    }
-    
-    if (changed) {
-      cachedCartList = newCartList;
-      AppStorage.setOrCreate('shopping_cart_list', cachedCartList);
-      await CartManager.saveCart();
-    }
+  static async toggleSelection(cartId: number): Promise<boolean> {
+    const current = cachedCartList.find(item => item.cartId === cartId);
+    return current ? CartManager.setSelection(cartId, !current.isSelected) : false;
   }
 
-  /**
-   * Select/Deselect All.
-   */
-  static async setAllSelection(isSelected: boolean): Promise<void> {
-    let newCartList: ICartItemData[] = [];
-    for (let i = 0; i < cachedCartList.length; i++) {
-      let newItem: ICartItemData = {
-        cartId: cachedCartList[i].cartId,
-        quantity: cachedCartList[i].quantity,
-        selectedColor: cachedCartList[i].selectedColor,
-        selectedCapacity: cachedCartList[i].selectedCapacity,
-        isSelected: isSelected,
-        id: cachedCartList[i].id,
-        image_url: cachedCartList[i].image_url,
-        name: cachedCartList[i].name,
-        discount: cachedCartList[i].discount,
-        price: cachedCartList[i].price,
-        promotion: cachedCartList[i].promotion,
-        bonus_points: cachedCartList[i].bonus_points,
-        categoryId: cachedCartList[i].categoryId,
-        description: cachedCartList[i].description,
-        colors: cachedCartList[i].colors,
-        capacities: cachedCartList[i].capacities,
-        originalPrice: cachedCartList[i].originalPrice
-      };
-      newCartList.push(newItem);
-    }
-    
-    cachedCartList = newCartList;
-    AppStorage.setOrCreate('shopping_cart_list', cachedCartList);
-    await CartManager.saveCart();
+  static async setSelection(cartId: number, selected: boolean): Promise<boolean> {
+    const current = cachedCartList.find(item => item.cartId === cartId);
+    if (!current) return false;
+    if (current.isSelected === selected) return true;
+    return CartManager.commitCart(cachedCartList.map((item: ICartItemData): ICartItemData => {
+      const next = CartManager.copyItem(item);
+      if (item.cartId === cartId) next.isSelected = selected;
+      return next;
+    }));
+  }
+
+  static async setAllSelection(selected: boolean): Promise<boolean> {
+    return CartManager.commitCart(cachedCartList.map((item: ICartItemData): ICartItemData => {
+      const next = CartManager.copyItem(item);
+      next.isSelected = selected;
+      return next;
+    }));
   }
 
   /**
    * Calculate total price of SELECTED items.
    */
   static getTotalPrice(): number {
-    let total = 0;
-    for (let i = 0; i < cachedCartList.length; i++) {
-      let item = cachedCartList[i];
-      if (item.isSelected) {
-        let priceStr = item.price || '';
-        let priceNum = parseFloat(priceStr.replace('¥', '').replace(',', ''));
-        let qty = item.quantity || 0;
-        console.log(`CartManager: item ${i}, price=${priceStr}, priceNum=${priceNum}, qty=${qty}, isSelected=${item.isSelected}`);
-        if (!isNaN(priceNum)) {
-          total += priceNum * qty;
-        }
-      }
-    }
-    console.log(`CartManager: getTotalPrice = ${total}`);
-    return total;
+    return checkoutTotals(cachedCartList.filter(item => item.isSelected)).subtotal;
   }
-  
+
   /**
    * Get total count of SELECTED items.
    */
@@ -569,16 +442,8 @@ export class CartManager {
   /**
    * Remove selected items from cart (after checkout)
    */
-  static async removeSelectedItems(cartIds: number[]): Promise<void> {
-    let newCartList: ICartItemData[] = [];
-    for (let i = 0; i < cachedCartList.length; i++) {
-      if (!cartIds.includes(cachedCartList[i].cartId)) {
-        newCartList.push(cachedCartList[i]);
-      }
-    }
-    cachedCartList = newCartList;
-    AppStorage.setOrCreate('shopping_cart_list', cachedCartList);
-    await CartManager.saveCart();
+  static async removeSelectedItems(cartIds: number[]): Promise<boolean> {
+    return CartManager.commitCart(cachedCartList.filter(item => !cartIds.includes(item.cartId)));
   }
 
   /**

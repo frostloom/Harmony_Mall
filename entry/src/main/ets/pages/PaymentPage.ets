@@ -5,7 +5,8 @@ import promptAction from '@ohos.promptAction';
 import { CommonConstants as Const } from '../common/constants/CommonConstants';
 import { CartManager } from '../common/utils/CartManager';
 import { IOrderItem, IPaymentPageParams, OrderManager, PaymentChannel } from '../common/utils/OrderManager';
-import { findBestCoupon, useCoupon, ICoupon } from '../common/utils/CouponManager';
+import { findBestCoupon, useCoupon, restoreCoupon, ICoupon } from '../common/utils/CouponManager';
+import { checkoutTotals, couponDiscountFor } from '../viewmodel/CheckoutSummary';
 
 // 产品ID到图片资源的映射
 function getProductImage(productId: string | undefined): Resource {
@@ -25,6 +26,9 @@ struct PaymentPage {
   @State selectedCoupon: ICoupon | null = null; // 选中的优惠券
   @State cartIds: number[] = [];
   @State isProcessing: boolean = false; // 防止重复点击
+  @State loading: boolean = true;
+  @State orderCreated: boolean = false;
+  @StorageProp('bottomRectHeight') bottomInset: number = 0;
   @StorageLink('topRectHeight') topRectHeight: number = 0;
 
   private getSafeTop(): number {
@@ -32,27 +36,38 @@ struct PaymentPage {
   }
 
   async aboutToAppear() {
-    const params = router.getParams() as IPaymentPageParams;
-    if (params) {
-      this.items = params.items || [];
-      this.baseTotal = Number(params.baseTotal) || 0;
+    try {
+      const params = router.getParams() as IPaymentPageParams;
+      if (params) {
+        this.items = params.items || [];
+        this.baseTotal = checkoutTotals(this.items).subtotal;
 
-      const method: PaymentChannel = params.paymentMethod === 'alipay' ? 'alipay' : 'wechat';
-      this.paymentMethod = method;
-      this.fromCart = params.fromCart === true;
-      this.cartIds = params.cartIds || [];
+        const method: PaymentChannel = params.paymentMethod === 'alipay' ? 'alipay' : 'wechat';
+        this.paymentMethod = method;
+        this.fromCart = params.fromCart === true;
+        this.cartIds = params.cartIds || [];
 
-      // 查找最佳可用优惠券
-      const bestCoupon = await findBestCoupon(this.baseTotal);
-      if (bestCoupon) {
-        this.selectedCoupon = bestCoupon;
-        this.couponAmount = bestCoupon.amount;
-        this.useCoupon = true; // 默认使用优惠券
-      } else {
-        this.couponAmount = 0;
-        this.useCoupon = false;
+        // 查找最佳可用优惠券
+        const bestCoupon = await findBestCoupon(this.items);
+        if (bestCoupon) {
+          this.selectedCoupon = bestCoupon;
+          this.couponAmount = couponDiscountFor(bestCoupon, this.items);
+          this.useCoupon = this.fromCart ? (params.appliedDiscount || 0) > 0 : true;
+        } else {
+          this.couponAmount = 0;
+          this.useCoupon = false;
+        }
       }
-    }
+    } catch (_) {
+      promptAction.showToast({ message: '优惠券暂未加载，可返回后重试' });
+    } finally { this.loading = false; }
+  }
+
+  onBackPress(): boolean { return this.isProcessing; }
+
+  private async openOrders(): Promise<void> {
+    try { await router.replaceUrl({ url: 'pages/OrderListPage' }); }
+    catch (_) { promptAction.showToast({ message: '订单已生成，请点击“查看订单”重试' }); }
   }
 
   private formatPrice(value: number): string {
@@ -60,15 +75,18 @@ struct PaymentPage {
   }
 
   private getFinalTotal(): number {
-    const discount = this.useCoupon ? this.couponAmount : 0;
-    const finalVal = this.baseTotal - discount;
-    return finalVal > 0 ? finalVal : 0;
+    return checkoutTotals(this.items, this.useCoupon ? this.couponAmount : 0).payable;
   }
 
   private async handleSimulatedPayment() {
     // 防止重复点击
-    if (this.isProcessing) {
+    if (this.isProcessing || this.loading) {
       console.info('PaymentPage: Payment already in progress, ignoring click');
+      return;
+    }
+    if (this.orderCreated) {
+      this.isProcessing = true;
+      try { await this.openOrders(); } finally { this.isProcessing = false; }
       return;
     }
     
@@ -80,15 +98,15 @@ struct PaymentPage {
     // 开始处理，锁定按钮
     this.isProcessing = true;
     
+    let usedCouponId: number | undefined = undefined;
     try {
       // 如果使用了优惠券，标记优惠券为已使用
-      let usedCouponId: number | undefined = undefined;
       if (this.useCoupon && this.selectedCoupon) {
         console.info('PaymentPage: Using coupon id=' + this.selectedCoupon.id);
         const couponUsed = await useCoupon(this.selectedCoupon.id);
         console.info('PaymentPage: Coupon use result=' + couponUsed);
         if (!couponUsed) {
-          promptAction.showToast({ message: '❌ 优惠券使用失败，请检查网络连接' });
+          promptAction.showToast({ message: '优惠券使用失败，请重试' });
           this.isProcessing = false;
           return;
         }
@@ -99,29 +117,35 @@ struct PaymentPage {
         items: this.items,
         baseTotal: this.baseTotal,
         couponUsed: this.useCoupon && this.couponAmount > 0,
-        couponAmount: this.couponAmount,
+        couponAmount: this.useCoupon ? this.couponAmount : 0,
         usedCouponId: usedCouponId,
         paymentMethod: this.paymentMethod
       });
 
       if (!order) {
-        promptAction.showToast({ message: '❌ 订单创建失败，请检查网络连接' });
-        this.isProcessing = false;
-        return;
+        throw new Error('Order was not saved');
       }
+      this.orderCreated = true;
 
       // 如果来自购物车，支付成功后移除已选中商品
+      let cartUpdated = true;
       if (this.fromCart && this.cartIds.length > 0) {
-        await CartManager.removeSelectedItems(this.cartIds);
+        const removed = await CartManager.removeSelectedItems(this.cartIds);
+        cartUpdated = removed;
       }
 
-      promptAction.showToast({ message: '模拟支付完成，已生成订单' });
-      router.replaceUrl({ url: 'pages/OrderListPage' });
+      promptAction.showToast({ message: cartUpdated ? '模拟支付完成，已生成订单' : '订单已生成，购物车未更新，请手动移除已购商品' });
+      await this.openOrders();
     } catch (err) {
       console.error('PaymentPage: Payment error', err);
-      promptAction.showToast({ message: '❌ 支付过程出错，请重试' });
-      this.isProcessing = false;
-    }
+      let restored = true;
+      if (!this.orderCreated && usedCouponId !== undefined) {
+        try { restored = await restoreCoupon(usedCouponId); } catch (_) { restored = false; }
+        if (!restored) { this.useCoupon = false; this.selectedCoupon = null; this.couponAmount = 0; }
+      }
+      promptAction.showToast({ message: this.orderCreated ? '订单已生成，可点击查看订单' :
+        (restored ? '订单未保存，请重试' : '订单未保存，优惠券未恢复，请到领券中心检查') });
+    } finally { this.isProcessing = false; }
   }
 
   @Builder
@@ -190,7 +214,7 @@ struct PaymentPage {
             .width(40)
             .height(this.careMode ? 48 : 40)
             .textAlign(TextAlign.Center)
-            .onClick(() => router.back())
+            .enabled(!this.isProcessing).onClick(() => router.back())
             .margin({ left: 8 })
 
           Text('模拟支付')
@@ -222,7 +246,7 @@ struct PaymentPage {
             this.SummaryRow('商品金额', this.formatPrice(this.baseTotal))
 
             Row() {
-              Row() {
+              Column({ space: 4 }) {
                 Text('使用优惠券')
                   .fontSize(T.font(15, this.careMode))
                   .fontColor(T.text)
@@ -237,7 +261,7 @@ struct PaymentPage {
                     .fontColor('#AAAAAA')
                     .margin({ left: 8 })
                 }
-              }
+              }.layoutWeight(1).alignItems(HorizontalAlign.Start)
               Blank()
               // 自定义选择框
               Stack() {
@@ -252,6 +276,8 @@ struct PaymentPage {
               .borderRadius(11)
               .backgroundColor(this.useCoupon && this.couponAmount > 0 ? T.accent : Color.Transparent)
               .border({ width: 2, color: this.useCoupon && this.couponAmount > 0 ? T.accent : '#CCCCCC' })
+              .responseRegion({ x: -11, y: -11, width: 44, height: 44 })
+              .accessibilityText(this.useCoupon ? '取消使用优惠券' : '使用优惠券')
               .onClick(() => {
                 if (this.couponAmount <= 0) {
                   promptAction.showToast({ message: '暂无可用优惠券' });
@@ -381,21 +407,22 @@ struct PaymentPage {
       }
       .layoutWeight(1)
       .width('100%')
+      .enabled(!this.loading && !this.isProcessing && !this.orderCreated)
 
       // 模拟支付按钮固定在页面底部
       Column() {
-        Button(this.isProcessing ? '处理中...' : '确认模拟支付')
+        Button(this.isProcessing ? '处理中…' : (this.loading ? '正在核算…' : (this.orderCreated ? '查看订单' : '确认模拟支付')))
           .width('100%')
           .height(this.careMode ? 56 : 48)
           .fontSize(T.font(16, this.careMode))
           .fontColor(Color.White)
           .backgroundColor(this.isProcessing ? '#CCCCCC' : T.accent)
           .borderRadius(24)
-          .enabled(!this.isProcessing)
+          .enabled(!this.isProcessing && !this.loading && this.items.length > 0)
           .onClick(() => this.handleSimulatedPayment())
       }
       .width('100%')
-      .padding({ left: 16, right: 16, top: 12, bottom: 16 })
+      .padding({ left: 16, right: 16, top: 12, bottom: this.getUIContext().px2vp(this.bottomInset) + 16 })
       .backgroundColor(Color.White)
       .shadow({ radius: 8, color: '#10000000', offsetY: -2 })
     }

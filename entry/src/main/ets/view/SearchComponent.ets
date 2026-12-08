@@ -7,18 +7,25 @@ export default struct SearchComponent {
   @Prop showBackButton: boolean = false;
   @StorageProp('careMode') careMode: boolean = false;
   @State input: string = '';
+  @State opening: boolean = false;
 
   aboutToAppear(): void { this.syncKeyword(); }
   syncKeyword(): void { this.input = this.searchKeyword; }
 
-  private onSearch(): void {
+  private async onSearch(): Promise<void> {
+    if (this.opening) return;
     this.searchKeyword = this.input.trim();
     this.input = this.searchKeyword;
     this.getUIContext().getFocusController().clearFocus();
     if (!this.isResultPage) {
-      this.getUIContext().getRouter().pushUrl({
-        url: 'pages/SearchResultPage', params: { keyword: this.searchKeyword }
-      });
+      this.opening = true;
+      try {
+        await this.getUIContext().getRouter().pushUrl({
+          url: 'pages/SearchResultPage', params: { keyword: this.searchKeyword }
+        });
+      } catch (_) {
+        this.getUIContext().getPromptAction().showToast({ message: '搜索暂未打开，请重试' });
+      } finally { this.opening = false; }
     }
   }
 
@@ -38,7 +45,7 @@ export default struct SearchComponent {
           .onSubmit(() => this.onSearch())
         Button('搜索').fontSize(this.careMode ? 19 : 14).fontWeight(FontWeight.Medium)
           .fontColor(T.white).backgroundColor(T.accent).width(this.careMode ? 74 : 62).height(this.careMode ? 46 : 38)
-          .borderRadius(20).onClick(() => this.onSearch())
+          .padding(0).borderRadius(20).enabled(!this.opening).onClick(() => this.onSearch())
       }
       .layoutWeight(1).height(this.careMode ? 56 : 48).padding({ right: 4 })
       .backgroundColor(T.white).border({ width: 1.5, color: T.accent, radius: 28 })

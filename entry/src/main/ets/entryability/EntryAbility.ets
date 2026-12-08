@@ -75,8 +75,8 @@ export async function loadUserData(username: string): Promise<void> {
  */
 export function clearUserData(): void {
   AppStorage.setOrCreate('currentUsername', '');
-  AppStorage.setOrCreate('shopping_cart_list', []);
-  AppStorage.setOrCreate('orders_list', []);
+  CartManager.clearSession();
+  OrderManager.clearSession();
   setCurrentCouponUser('');
   FavoritesManager.clearCache();
 }
