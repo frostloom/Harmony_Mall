@@ -1,4 +1,3 @@
-import { Theme as T } from '../common/constants/Theme';
 
 import router from '@ohos.router';
 import { CommonConstants as Const } from '../common/constants/CommonConstants';
@@ -159,7 +158,7 @@ export struct MessagePage {
           .onChange((value: boolean) => {
             this.toggleSelectConversation(conversation.conversationId);
           })
-          .selectedColor(T.accent)
+          .selectedColor('#4AA3FF')
           .margin({ right: 12 })
       }
 
@@ -202,12 +201,12 @@ export struct MessagePage {
           Text(conversation.otherNickname || conversation.otherUsername)
             .fontSize(16)
             .fontWeight(FontWeight.Medium)
-            .fontColor(T.text)
+            .fontColor('#333333')
             .layoutWeight(1)
 
           Text(this.formatTime(conversation.lastMessageTime))
             .fontSize(12)
-            .fontColor(T.subtle)
+            .fontColor('#999999')
         }
         .width('100%')
         .margin({ bottom: 6 })
@@ -215,7 +214,7 @@ export struct MessagePage {
         Row() {
           Text(conversation.lastMessage)
             .fontSize(14)
-            .fontColor(T.muted)
+            .fontColor('#666666')
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .layoutWeight(1)
@@ -224,7 +223,7 @@ export struct MessagePage {
             Text(conversation.unreadCount > 99 ? '99+' : conversation.unreadCount.toString())
               .fontSize(12)
               .fontColor(Color.White)
-              .backgroundColor(T.accent)
+              .backgroundColor('#FF6B9D')
               .borderRadius(10)
               .padding({ left: 6, right: 6, top: 2, bottom: 2 })
               .constraintSize({ minWidth: 20 })
@@ -269,7 +268,7 @@ export struct MessagePage {
           if (this.isEditMode) {
             Text('取消')
               .fontSize(16)
-              .fontColor(T.text)
+              .fontColor('#5A3E5E')
               .onClick(() => {
                 this.isEditMode = false;
                 this.selectedConversations = new Set();
@@ -279,7 +278,7 @@ export struct MessagePage {
             Text('消息')
               .fontSize(20)
               .fontWeight(FontWeight.Bold)
-              .fontColor(T.text)
+              .fontColor('#5A3E5E')
               .padding({ left: 16 })
           }
 
@@ -288,7 +287,7 @@ export struct MessagePage {
           if (this.isEditMode) {
             Text('全选')
               .fontSize(16)
-              .fontColor(T.text)
+              .fontColor('#5A3E5E')
               .onClick(() => {
                 this.selectAll();
               })
@@ -304,8 +303,8 @@ export struct MessagePage {
       .linearGradient({
         angle: 135,
         colors: [
-          [T.background, 0],
-          [T.background, 1]
+          ['#FFE5F1', 0],
+          ['#FFF6E6', 1]
         ]
       })
       .borderRadius({ bottomLeft: 24, bottomRight: 24 })
@@ -344,12 +343,12 @@ export struct MessagePage {
             .width(80)
             .height(80)
             .opacity(0.18)
-            .fillColor(T.accent)
+            .fillColor('#FF6B9D')
             .margin({ bottom: 16 })
 
           Text('暂无消息')
             .fontSize(16)
-            .fontColor(T.subtle)
+            .fontColor('#888888')
             .margin({ bottom: 8 })
 
           Text('去找找好友聊聊天吧~')
@@ -369,8 +368,8 @@ export struct MessagePage {
           }, (conversation: IConversation) => `${conversation.conversationId}_${conversation.unreadCount}_${conversation.lastMessageTime}`)
         }
         .layoutWeight(1)
-        .backgroundColor(T.background)
-        .divider({ strokeWidth: 1, color: T.border })
+        .backgroundColor('#F5F5F5')
+        .divider({ strokeWidth: 1, color: '#F0F0F0' })
       }
 
       // Delete button in edit mode
@@ -378,7 +377,7 @@ export struct MessagePage {
         Button('删除')
           .width('90%')
           .height(50)
-          .backgroundColor(this.selectedConversations.size > 0 ? T.accent : T.border)
+          .backgroundColor(this.selectedConversations.size > 0 ? '#FF6B9D' : '#CCCCCC')
           .enabled(this.selectedConversations.size > 0)
           .fontSize(16)
           .fontColor(Color.White)
@@ -390,7 +389,7 @@ export struct MessagePage {
     }
     .width(Const.FULL_WIDTH)
     .height(Const.FULL_HEIGHT)
-    .backgroundColor(T.background)
+    .backgroundColor('#F7F8FA')
   }
 }
 

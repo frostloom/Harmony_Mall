@@ -47,7 +47,7 @@ struct MainPage {
       TabContent() { HomeView() }
         .tabBar(this.TabBuilder(0, '首页', $r('app.media.ic_tab_home')))
       TabContent() { CategoryPage() }
-        .tabBar(this.TabBuilder(1, '分类', $r('app.media.orange_ic_kids')))
+        .tabBar(this.TabBuilder(1, '分类', $r('app.media.orange_ic_categories')))
       TabContent() { CartView({ showBackButton: false }) }
         .tabBar(this.TabBuilder(2, '购物车', $r('app.media.ic_tab_cart')))
       TabContent() { ProfileView() }

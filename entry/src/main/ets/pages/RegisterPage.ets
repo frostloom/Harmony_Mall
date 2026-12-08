@@ -1,4 +1,3 @@
-import { Theme as T } from '../common/constants/Theme';
 /*
  * Copyright (c) 2023 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -48,7 +47,7 @@ struct RegisterPage {
           Text('←')
             .fontSize(24)
             .fontWeight(FontWeight.Bold)
-            .fontColor(T.text)
+            .fontColor('#5A3E5E')
             .width(40)
             .height(40)
             .textAlign(TextAlign.Center)
@@ -60,7 +59,7 @@ struct RegisterPage {
           Text($r('app.string.register_title'))
             .fontSize(20)
             .fontWeight(FontWeight.Bold)
-            .fontColor(T.text)
+            .fontColor('#5A3E5E')
             .margin({ left: 8 })
 
           Blank()
@@ -74,8 +73,8 @@ struct RegisterPage {
       .linearGradient({
         angle: 135,
         colors: [
-          [T.background, 0],
-          [T.background, 1]
+          ['#FFE5F1', 0],
+          ['#FFF6E6', 1]
         ]
       })
       .borderRadius({ bottomLeft: 24, bottomRight: 24 })
@@ -87,7 +86,7 @@ struct RegisterPage {
           Column() {
             Text($r('app.string.username_label'))
               .fontSize(14)
-              .fontColor(T.text)
+              .fontColor('#333333')
               .fontWeight(FontWeight.Medium)
               .alignSelf(ItemAlign.Start)
               .margin({ bottom: 8 })
@@ -110,7 +109,7 @@ struct RegisterPage {
           Column() {
             Text($r('app.string.password_label'))
               .fontSize(14)
-              .fontColor(T.text)
+              .fontColor('#333333')
               .fontWeight(FontWeight.Medium)
               .alignSelf(ItemAlign.Start)
               .margin({ bottom: 8 })
@@ -129,7 +128,7 @@ struct RegisterPage {
 
             Text('密码长度至少6位')
               .fontSize(12)
-              .fontColor(T.subtle)
+              .fontColor('#999999')
               .alignSelf(ItemAlign.Start)
               .margin({ top: 4 })
           }
@@ -140,7 +139,7 @@ struct RegisterPage {
           Column() {
             Text($r('app.string.confirm_password_label'))
               .fontSize(14)
-              .fontColor(T.text)
+              .fontColor('#333333')
               .fontWeight(FontWeight.Medium)
               .alignSelf(ItemAlign.Start)
               .margin({ bottom: 8 })
@@ -164,7 +163,7 @@ struct RegisterPage {
           Column() {
             Text($r('app.string.email_label'))
               .fontSize(14)
-              .fontColor(T.muted)
+              .fontColor('#666666')
               .alignSelf(ItemAlign.Start)
               .margin({ bottom: 8 })
 
@@ -187,7 +186,7 @@ struct RegisterPage {
           Column() {
             Text($r('app.string.phone_label'))
               .fontSize(14)
-              .fontColor(T.muted)
+              .fontColor('#666666')
               .alignSelf(ItemAlign.Start)
               .margin({ bottom: 8 })
 

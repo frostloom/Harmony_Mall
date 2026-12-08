@@ -1,4 +1,3 @@
-import { Theme as T } from '../common/constants/Theme';
 /**
  * Chat page for one-on-one conversation.
  */
@@ -227,7 +226,7 @@ export struct ChatPage {
           .fontSize(15)
           .fontColor(this.isMine(message) ? Color.White : '#444444')
           .padding({ left: 14, right: 14, top: 10, bottom: 10 })
-          .backgroundColor(this.isMine(message) ? T.accent : T.accentSoft)
+          .backgroundColor(this.isMine(message) ? '#4AA3FF' : '#FFE7F1')
           .borderRadius(14)
           .shadow({ color: 'rgba(0,0,0,0.04)', radius: 8, offsetY: 4 })
 
@@ -282,7 +281,7 @@ export struct ChatPage {
         }
         .layoutWeight(1)
         .scrollBar(BarState.Auto)
-        .backgroundColor(T.background)
+        .backgroundColor('#F7F8FA')
         .align(Alignment.Top)
         .onAreaChange(() => {
           // 键盘弹出/收起时自动滚动到底部
@@ -296,7 +295,7 @@ export struct ChatPage {
           TextInput({ placeholder: '说点什么...', text: this.inputMessage })
             .layoutWeight(1)
             .height(40)
-            .backgroundColor(T.background)
+            .backgroundColor('#F6F6F6')
             .borderRadius(20)
             .padding({ left: 16, right: 16 })
             .onChange((value: string) => {
@@ -315,7 +314,7 @@ export struct ChatPage {
           Button('发送')
             .fontSize(14)
             .height(40)
-            .backgroundColor(T.accent)
+            .backgroundColor('#FF6B9D')
             .fontColor(Color.White)
             .margin({ left: 12 })
             .onClick(() => {
@@ -337,7 +336,7 @@ export struct ChatPage {
           Text('←')
             .fontSize(26)
             .fontWeight(FontWeight.Bold)
-            .fontColor(T.text)
+            .fontColor('#5A3E5E')
             .width(40)
             .height(40)
             .textAlign(TextAlign.Center)
@@ -374,7 +373,7 @@ export struct ChatPage {
             Text(this.otherNickname || this.otherUsername)
               .fontSize(20)
               .fontWeight(FontWeight.Bold)
-              .fontColor(T.text)
+              .fontColor('#5A3E5E')
           }
           .layoutWeight(1)
         }
@@ -387,8 +386,8 @@ export struct ChatPage {
       .linearGradient({
         angle: 135,
         colors: [
-          [T.background, 0],
-          [T.background, 1]
+          ['#FFE5F1', 0],
+          ['#FFF6E6', 1]
         ]
       })
       .borderRadius({ bottomLeft: 24, bottomRight: 24 })
@@ -397,7 +396,7 @@ export struct ChatPage {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(T.background)
+    .backgroundColor('#F7F8FA')
   }
 }
 

@@ -1,5 +1,4 @@
 import { getCatalogueImage } from '../common/utils/ProductResources';
-import { Theme as T } from '../common/constants/Theme';
 import router from '@ohos.router';
 import promptAction from '@ohos.promptAction';
 import { CommonConstants as Const } from '../common/constants/CommonConstants';
@@ -93,7 +92,7 @@ struct OrderListPage {
           Text('←')
             .fontSize(26)
             .fontWeight(FontWeight.Bold)
-            .fontColor(T.text)
+            .fontColor('#5A3E5E')
             .width(40)
             .height(40)
             .textAlign(TextAlign.Center)
@@ -105,7 +104,7 @@ struct OrderListPage {
           Text('我的订单')
             .fontSize(20)
             .fontWeight(FontWeight.Bold)
-            .fontColor(T.text)
+            .fontColor('#5A3E5E')
             .margin({ left: 8 })
         }
         .width(Const.FULL_WIDTH)
@@ -117,8 +116,8 @@ struct OrderListPage {
       .linearGradient({
         angle: 135,
         colors: [
-          [T.background, 0],
-          [T.background, 1]
+          ['#FFE5F1', 0],
+          ['#FFF6E6', 1]
         ]
       })
       .borderRadius({ bottomLeft: 24, bottomRight: 24 })
@@ -129,13 +128,13 @@ struct OrderListPage {
           Image($r('app.media.ic_tab_cart'))
             .width(90)
             .height(90)
-            .fillColor(T.accent)
+            .fillColor('#FF6B9D')
             .opacity(0.2)
             .margin({ bottom: 16 })
 
           Text('暂无订单')
             .fontSize(16)
-            .fontColor(T.subtle)
+            .fontColor('#888888')
             .margin({ bottom: 8 })
 
           Text('快去挑选心仪的商品吧～')
@@ -158,11 +157,11 @@ struct OrderListPage {
                   Blank()
                   Text(this.paymentLabel(order.paymentMethod))
                     .fontSize(13)
-                    .fontColor(T.subtle)
+                    .fontColor('#888888')
                 }
                 Text(this.formatTime(order.createdAt))
                   .fontSize(12)
-                  .fontColor(T.subtle)
+                  .fontColor('#999999')
 
                 // 商品列表（带图片和详情）
                 Column({ space: 10 }) {
@@ -173,7 +172,7 @@ struct OrderListPage {
                         .width(70)
                         .height(70)
                         .objectFit(ImageFit.Contain)
-                        .backgroundColor(T.background)
+                        .backgroundColor('#F6F6F6')
                         .borderRadius(8)
 
                       // 商品信息
@@ -181,7 +180,7 @@ struct OrderListPage {
                         Text(item.name)
                           .fontSize(14)
                           .fontWeight(FontWeight.Medium)
-                          .fontColor(T.text)
+                          .fontColor('#333333')
                           .maxLines(2)
                           .textOverflow({ overflow: TextOverflow.Ellipsis })
 
@@ -190,8 +189,8 @@ struct OrderListPage {
                           if (item.selectedColor && item.selectedColor !== '默认') {
                             Text(item.selectedColor)
                               .fontSize(11)
-                              .fontColor(T.subtle)
-                              .backgroundColor(T.background)
+                              .fontColor('#888888')
+                              .backgroundColor('#F5F5F5')
                               .padding({ left: 6, right: 6, top: 2, bottom: 2 })
                               .borderRadius(4)
                               .margin({ right: 6 })
@@ -199,8 +198,8 @@ struct OrderListPage {
                           if (item.selectedCapacity && item.selectedCapacity !== '默认') {
                             Text(item.selectedCapacity)
                               .fontSize(11)
-                              .fontColor(T.subtle)
-                              .backgroundColor(T.background)
+                              .fontColor('#888888')
+                              .backgroundColor('#F5F5F5')
                               .padding({ left: 6, right: 6, top: 2, bottom: 2 })
                               .borderRadius(4)
                           }
@@ -212,10 +211,10 @@ struct OrderListPage {
                           Text(item.price || '')
                             .fontSize(14)
                             .fontWeight(FontWeight.Medium)
-                            .fontColor(T.accent)
+                            .fontColor('#FF6B9D')
                           Text(`x${item.quantity}`)
                             .fontSize(13)
-                            .fontColor(T.subtle)
+                            .fontColor('#888888')
                             .margin({ left: 10 })
                         }
                         .width('100%')
@@ -235,20 +234,20 @@ struct OrderListPage {
                   if (order.couponUsed && order.couponAmount > 0) {
                     Text(`已用券减¥${order.couponAmount.toFixed(2)}`)
                       .fontSize(12)
-                      .fontColor(T.accent)
+                      .fontColor('#4AA3FF')
                       .padding({ right: 10 })
                   }
                   if (order.isCancelled) {
                     Text('已取消')
                       .fontSize(12)
-                      .fontColor(T.subtle)
+                      .fontColor('#999999')
                       .padding({ right: 10 })
                   }
                   Blank()
                   Text(`实付：¥${order.finalTotal.toFixed(2)}`)
                     .fontSize(16)
                     .fontWeight(FontWeight.Bold)
-                    .fontColor(order.isCancelled ? T.subtle : T.accent)
+                    .fontColor(order.isCancelled ? '#999999' : '#FF6B9D')
                     .decoration(order.isCancelled ? { type: TextDecorationType.LineThrough } : undefined)
                 }
 
@@ -259,8 +258,8 @@ struct OrderListPage {
                       .fontSize(13)
                       .height(34)
                       .padding({ left: 12, right: 12 })
-                      .backgroundColor(T.accentSoft)
-                      .fontColor(T.accent)
+                      .backgroundColor('#FFEFF5')
+                      .fontColor('#FF6B9D')
                       .borderRadius(16)
                       .onClick(async () => {
                         // 取消订单
@@ -296,7 +295,7 @@ struct OrderListPage {
                     .fontSize(13)
                     .height(34)
                     .padding({ left: 12, right: 12 })
-                    .backgroundColor(T.accent)
+                    .backgroundColor('#FF6B9D')
                     .fontColor(Color.White)
                     .borderRadius(16)
                     .onClick(() => {
@@ -324,6 +323,6 @@ struct OrderListPage {
     }
     .width(Const.FULL_WIDTH)
     .height(Const.FULL_HEIGHT)
-    .backgroundColor(T.background)
+    .backgroundColor('#F7F8FA')
   }
 }

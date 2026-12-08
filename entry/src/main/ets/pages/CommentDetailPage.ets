@@ -1,4 +1,3 @@
-import { Theme as T } from '../common/constants/Theme';
 /*
  * Copyright (c) 2023 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -180,7 +179,7 @@ struct CommentDetailPage {
           Text('←')
             .fontSize(24)
             .fontWeight(FontWeight.Bold)
-            .fontColor(T.text)
+            .fontColor('#5A3E5E')
             .width(40)
             .height(40)
             .textAlign(TextAlign.Center)
@@ -192,7 +191,7 @@ struct CommentDetailPage {
           Text('评论详情')
             .fontSize(20)
             .fontWeight(FontWeight.Bold)
-            .fontColor(T.text)
+            .fontColor('#5A3E5E')
             .margin({ left: 8 })
 
           Blank()
@@ -206,8 +205,8 @@ struct CommentDetailPage {
       .linearGradient({
         angle: 135,
         colors: [
-          [T.background, 0],
-          [T.background, 1]
+          ['#FFE5F1', 0],
+          ['#FFF6E6', 1]
         ]
       })
       .borderRadius({ bottomLeft: 24, bottomRight: 24 })
@@ -236,18 +235,18 @@ struct CommentDetailPage {
                   Text(this.comment.nickname || this.comment.username)
                     .fontSize(15)
                     .fontWeight(FontWeight.Medium)
-                    .fontColor(T.text)
+                    .fontColor('#333333')
                   Blank()
                   Text(this.formatTimestamp(this.comment.timestamp))
                     .fontSize(12)
-                    .fontColor(T.subtle)
+                    .fontColor('#999999')
                 }
                 .width('100%')
                 .margin({ bottom: 8 })
 
                 Text(this.comment.content)
                   .fontSize(15)
-                  .fontColor(T.text)
+                  .fontColor('#333333')
                   .lineHeight(22)
                   .width('100%')
                   .margin({ bottom: 12 })
@@ -259,30 +258,30 @@ struct CommentDetailPage {
                       .fontSize(14)
                     Text(this.comment.likes > 0 ? `${this.comment.likes}` : '赞')
                       .fontSize(13)
-                      .fontColor(this.comment.userVote === 'like' ? T.accent : T.subtle)
+                      .fontColor(this.comment.userVote === 'like' ? '#FF6B00' : '#999999')
                   }
                   .padding({ left: 8, right: 8, top: 4, bottom: 4 })
                   .borderRadius(12)
-                  .backgroundColor(this.comment.userVote === 'like' ? T.accentSoft : T.accentSoft)
+                  .backgroundColor(this.comment.userVote === 'like' ? '#FFD9E8' : '#FFE7F1')
 
                   Row({ space: 4 }) {
                     Text(this.comment.userVote === 'dislike' ? '👎' : '👎🏻')
                       .fontSize(14)
                     Text(this.comment.dislikes > 0 ? `${this.comment.dislikes}` : '踩')
                       .fontSize(13)
-                      .fontColor(this.comment.userVote === 'dislike' ? T.accent : T.subtle)
+                      .fontColor(this.comment.userVote === 'dislike' ? '#FF6B00' : '#999999')
                   }
                   .padding({ left: 8, right: 8, top: 4, bottom: 4 })
                   .borderRadius(12)
-                  .backgroundColor(this.comment.userVote === 'dislike' ? T.border : T.background)
+                  .backgroundColor(this.comment.userVote === 'dislike' ? '#E8E8E8' : '#F6F6F6')
                   .margin({ left: 8 })
 
                   Text('回复')
                     .fontSize(13)
-                    .fontColor(T.accent)
+                    .fontColor('#FF6F92')
                     .padding({ left: 8, right: 8, top: 4, bottom: 4 })
                     .borderRadius(12)
-                    .backgroundColor(T.accentSoft)
+                    .backgroundColor('#FFE7F1')
                     .margin({ left: 8 })
                     .onClick(() => {
                       if (this.comment) {
@@ -304,11 +303,11 @@ struct CommentDetailPage {
               Text(`全部回复 (${this.comment.replies?.length || 0})`)
                 .fontSize(15)
                 .fontWeight(FontWeight.Medium)
-                .fontColor(T.text)
+                .fontColor('#333333')
             }
             .width('100%')
             .padding({ left: 16, right: 16, top: 12, bottom: 12 })
-            .backgroundColor(T.background)
+            .backgroundColor('#F5F5F5')
 
             // 回复列表
             if (this.comment.replies && this.comment.replies.length > 0) {
@@ -332,15 +331,15 @@ struct CommentDetailPage {
                       Text(reply.nickname || reply.username)
                         .fontSize(14)
                         .fontWeight(FontWeight.Medium)
-                        .fontColor(T.text)
+                        .fontColor('#333333')
                       if (reply.replyToUsername) {
                         Text(' 回复 ')
                           .fontSize(13)
-                          .fontColor(T.subtle)
+                          .fontColor('#999999')
                         Text(reply.replyToNickname || reply.replyToUsername)
                           .fontSize(14)
                           .fontWeight(FontWeight.Medium)
-                          .fontColor(T.text)
+                          .fontColor('#333333')
                           .onClick(() => {
                             if (reply.replyToUsername && reply.replyToUsername !== this.currentUsername) {
                               router.pushUrl({
@@ -353,14 +352,14 @@ struct CommentDetailPage {
                       Blank()
                       Text(this.formatTimestamp(reply.timestamp))
                         .fontSize(12)
-                        .fontColor(T.subtle)
+                        .fontColor('#999999')
                     }
                     .width('100%')
                     .margin({ bottom: 6 })
 
                     Text(reply.content)
                       .fontSize(14)
-                      .fontColor(T.text)
+                      .fontColor('#333333')
                       .lineHeight(20)
                       .width('100%')
                       .margin({ bottom: 10 })
@@ -372,11 +371,11 @@ struct CommentDetailPage {
                           .fontSize(13)
                         Text(reply.likes > 0 ? `${reply.likes}` : '赞')
                           .fontSize(12)
-                          .fontColor(reply.userVote === 'like' ? T.accent : T.subtle)
+                          .fontColor(reply.userVote === 'like' ? '#FF6B00' : '#999999')
                       }
                       .padding({ left: 6, right: 6, top: 3, bottom: 3 })
                       .borderRadius(10)
-                      .backgroundColor(reply.userVote === 'like' ? T.accentSoft : T.accentSoft)
+                      .backgroundColor(reply.userVote === 'like' ? '#FFD9E8' : '#FFE7F1')
                       .onClick(() => {
                         this.handleLikeReply(reply.id);
                       })
@@ -386,11 +385,11 @@ struct CommentDetailPage {
                           .fontSize(13)
                         Text(reply.dislikes > 0 ? `${reply.dislikes}` : '踩')
                           .fontSize(12)
-                          .fontColor(reply.userVote === 'dislike' ? T.accent : T.subtle)
+                          .fontColor(reply.userVote === 'dislike' ? '#FF6B00' : '#999999')
                       }
                       .padding({ left: 6, right: 6, top: 3, bottom: 3 })
                       .borderRadius(10)
-                      .backgroundColor(reply.userVote === 'dislike' ? T.border : T.background)
+                      .backgroundColor(reply.userVote === 'dislike' ? '#E8E8E8' : '#F6F6F6')
                       .margin({ left: 6 })
                       .onClick(() => {
                         this.handleDislikeReply(reply.id);
@@ -398,10 +397,10 @@ struct CommentDetailPage {
 
                       Text('回复')
                         .fontSize(12)
-                        .fontColor(T.accent)
+                        .fontColor('#FF6F92')
                         .padding({ left: 6, right: 6, top: 3, bottom: 3 })
                         .borderRadius(10)
-                        .backgroundColor(T.accentSoft)
+                        .backgroundColor('#FFE7F1')
                         .margin({ left: 6 })
                         .onClick(() => {
                           this.replyingToUsername = reply.username;
@@ -429,13 +428,13 @@ struct CommentDetailPage {
                 .padding(16)
                 .backgroundColor('#FFFFFF')
                 .alignItems(VerticalAlign.Top)
-                .border({ width: { bottom: 0.5 }, color: T.border })
+                .border({ width: { bottom: 0.5 }, color: '#F0F0F0' })
               }, (reply: IReply) => reply.id + '_' + this.refreshCounter)
             } else {
               Column() {
                 Text('暂无回复')
                   .fontSize(14)
-                  .fontColor(T.subtle)
+                  .fontColor('#999999')
               }
               .width('100%')
               .padding(40)
@@ -453,11 +452,11 @@ struct CommentDetailPage {
           Row() {
             Text(`回复 ${this.replyingToUsername}`)
               .fontSize(13)
-              .fontColor(T.muted)
+              .fontColor('#666666')
             Blank()
             Text('取消')
               .fontSize(13)
-              .fontColor(T.accent)
+              .fontColor('#FF6B00')
               .onClick(() => {
                 this.replyingToUsername = '';
               })
@@ -480,7 +479,7 @@ struct CommentDetailPage {
           })
             .layoutWeight(1)
             .height(40)
-            .backgroundColor(T.background)
+            .backgroundColor('#F5F5F5')
             .borderRadius(20)
             .padding({ left: 16, right: 16 })
             .enableKeyboardOnFocus(false)
@@ -491,7 +490,7 @@ struct CommentDetailPage {
           Button('发送')
             .fontSize(14)
             .height(40)
-            .backgroundColor(T.accent)
+            .backgroundColor('#FF6B00')
             .margin({ left: 8 })
             .onClick(() => {
               this.handleSendReply();
@@ -502,10 +501,10 @@ struct CommentDetailPage {
       }
       .width('100%')
       .backgroundColor('#FFFFFF')
-      .border({ width: { top: 0.5 }, color: T.border })
+      .border({ width: { top: 0.5 }, color: '#E8E8E8' })
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(T.background)
+    .backgroundColor('#F5F5F5')
   }
 }

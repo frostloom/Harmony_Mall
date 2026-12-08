@@ -1,5 +1,4 @@
 import { getCatalogueImage } from '../common/utils/ProductResources';
-import { Theme as T } from '../common/constants/Theme';
 
 import router from '@ohos.router';
 import { CommonConstants as Const } from '../common/constants/CommonConstants';
@@ -40,8 +39,8 @@ struct CartItemView {
       .width(20)
       .height(20)
       .borderRadius(10)
-      .backgroundColor(this.getItem()?.isSelected ? T.accent : Color.Transparent)
-      .border({ width: 1.5, color: this.getItem()?.isSelected ? T.accent : T.border })
+      .backgroundColor(this.getItem()?.isSelected ? '#4AA3FF' : Color.Transparent)
+      .border({ width: 1.5, color: this.getItem()?.isSelected ? '#4AA3FF' : '#CCCCCC' })
       .onClick(() => {
         CartManager.toggleSelection(this.cartId);
         this.onRefresh();
@@ -53,7 +52,7 @@ struct CartItemView {
         .width(80)
         .height(80)
         .objectFit(ImageFit.Contain)
-        .backgroundColor(T.background)
+        .backgroundColor('#F5F5F5')
         .borderRadius(8)
 
       // Info
@@ -72,7 +71,7 @@ struct CartItemView {
         Row() {
           Text(this.getItem()?.price || '')
             .fontSize(16)
-            .fontColor(T.accent)
+            .fontColor('#FF6B9D')
             .fontWeight(FontWeight.Bold)
 
           Blank()
@@ -84,7 +83,7 @@ struct CartItemView {
               .width(24)
               .height(24)
               .textAlign(TextAlign.Center)
-              .backgroundColor(T.background)
+              .backgroundColor('#F6F6F6')
               .borderRadius(6)
               .onClick(() => {
                 const item = this.getItem();
@@ -100,7 +99,7 @@ struct CartItemView {
               .width(40)
               .height(24)
               .textAlign(TextAlign.Center)
-              .backgroundColor(T.hero)
+              .backgroundColor('#FFF4E0')
               .borderRadius(4)
               .padding(0)
               .margin({ left: 2, right: 2 })
@@ -117,7 +116,7 @@ struct CartItemView {
               .width(24)
               .height(24)
               .textAlign(TextAlign.Center)
-              .backgroundColor(T.background)
+              .backgroundColor('#F6F6F6')
               .borderRadius(6)
               .onClick(() => {
                 const item = this.getItem();
@@ -218,8 +217,7 @@ export struct CartView {
        let originalPrice = price;
 
        if (item.originalPrice) {
-          const opStr = item.originalPrice.replace(/[^0-9]/g, '');
-          originalPrice = parseInt(opStr) || price;
+          originalPrice = this.parsePrice(item.originalPrice) || price;
        }
        
        rawTotal += originalPrice * item.quantity;
@@ -447,7 +445,7 @@ export struct CartView {
             Text('←')
               .fontSize(26)
               .fontWeight(FontWeight.Bold)
-              .fontColor(T.text)
+              .fontColor('#5A3E5E')
               .width(40)
               .height(40)
               .textAlign(TextAlign.Center)
@@ -459,14 +457,14 @@ export struct CartView {
           Text('购物车')
             .fontSize(20)
             .fontWeight(FontWeight.Bold)
-            .fontColor(T.text)
+            .fontColor('#5A3E5E')
             .margin({ left: this.showBackButton ? 8 : 16 })
           
         Blank()
         
         Text(this.isEditMode ? '完成' : '编辑')
           .fontSize(16)
-          .fontColor(T.text)
+          .fontColor('#5A3E5E')
           .onClick(() => {
             this.isEditMode = !this.isEditMode;
           })
@@ -484,8 +482,8 @@ export struct CartView {
       .linearGradient({
         angle: 135,
         colors: [
-          [T.background, 0],
-          [T.background, 1]
+          ['#FFE5F1', 0],
+          ['#FFF6E6', 1]
         ]
       })
       .borderRadius({ bottomLeft: 24, bottomRight: 24 })
@@ -509,7 +507,7 @@ export struct CartView {
         .width('100%')
         .layoutWeight(1)
         .padding({ left: 16, right: 16, top: 16 })
-        .backgroundColor(T.background)
+        .backgroundColor('#F7F8FA')
       } else {
         Column() {
            Image($r('app.media.ic_ai_assistant')) // Use AI icon as placeholder or empty cart icon if available
@@ -536,7 +534,7 @@ export struct CartView {
         .width('100%')
         .layoutWeight(1)
         .justifyContent(FlexAlign.Center)
-        .backgroundColor(T.background)
+        .backgroundColor('#F1F3F5')
       }
 
       // Coupon hint bar above bottom bar
@@ -546,11 +544,11 @@ export struct CartView {
             Text(`可用优惠券 ${this.usableCouponCount} 张`)
               .fontSize(14)
               .fontWeight(FontWeight.Medium)
-              .fontColor(T.text)
+              .fontColor('#5A3E5E')
             if (this.bestCouponAmount > 0) {
               Text(`最高立减 ¥${this.bestCouponAmount}`)
                 .fontSize(12)
-                .fontColor(T.accent)
+                .fontColor('#FF6B9D')
                 .margin({ top: 2 })
             }
           }
@@ -561,7 +559,7 @@ export struct CartView {
           Button(this.bestCouponAmount > 0 ? '一键使用' : '暂无可用')
             .height(32)
             .padding({ left: 12, right: 12 })
-            .backgroundColor(this.bestCouponAmount > 0 ? T.accent : '#E0E0E0')
+            .backgroundColor(this.bestCouponAmount > 0 ? '#FF6B9D' : '#E0E0E0')
             .fontColor(Color.White)
             .borderRadius(16)
             .onClick(() => {
@@ -571,8 +569,8 @@ export struct CartView {
         .width('100%')
         .height(52)
         .padding({ left: 12, right: 12 })
-        .backgroundColor(T.background)
-        .border({ width: 0.5, color: T.background })
+        .backgroundColor('#FFF7FB')
+        .border({ width: 0.5, color: '#FFE5F1' })
       }
 
       // Bottom Bar
@@ -590,8 +588,8 @@ export struct CartView {
            .width(18)
            .height(18)
            .borderRadius(9)
-           .backgroundColor(this.isAllSelected ? T.accent : Color.Transparent)
-           .border({ width: 1.5, color: this.isAllSelected ? T.accent : T.border })
+           .backgroundColor(this.isAllSelected ? '#4AA3FF' : Color.Transparent)
+           .border({ width: 1.5, color: this.isAllSelected ? '#4AA3FF' : '#CCCCCC' })
            
            Text('全选')
              .fontSize(14)
@@ -619,7 +617,7 @@ export struct CartView {
                .fontSize(14)
              Text(`¥${this.getPayableTotal().toFixed(2)}`)
                .fontSize(18)
-               .fontColor(T.accent)
+               .fontColor('#FF6B9D')
                .fontWeight(FontWeight.Bold)
                .margin({ left: 4 })
              Text('▼')
@@ -637,7 +635,7 @@ export struct CartView {
           }
              
           Button(`结算(${this.selectedCount})`)
-            .backgroundColor(T.accent)
+            .backgroundColor('#FF6B9D')
             .width(100)
             .height(40)
             .fontSize(16)
@@ -648,9 +646,9 @@ export struct CartView {
            // 编辑模式 - 删除按钮
            Text(`删除(${this.selectedCount})`)
             .fontSize(14)
-            .fontColor(this.selectedCount > 0 ? T.accent : T.border)
+            .fontColor(this.selectedCount > 0 ? '#FF6B9D' : '#CCCCCC')
             .padding({ left: 20, right: 20, top: 10, bottom: 10 })
-            .backgroundColor(this.selectedCount > 0 ? T.accentSoft : T.background)
+            .backgroundColor(this.selectedCount > 0 ? '#FFE7F1' : '#F5F5F5')
             .borderRadius(20)
             .onClick(() => {
                if (this.selectedCount === 0) {
@@ -665,12 +663,12 @@ export struct CartView {
                  alignment: DialogAlignment.Center,
                  primaryButton: {
                    value: '取消',
-                   fontColor: T.muted,
+                   fontColor: '#666666',
                    action: () => {}
                  },
                  secondaryButton: {
                    value: '删除',
-                   fontColor: T.accent,
+                   fontColor: '#FF6B9D',
                    action: () => {
                      // 获取当前选中的商品ID列表
                      const selectedCartIds: number[] = [];
@@ -709,7 +707,7 @@ export struct CartView {
       .fontColor(Color.White)
       .width(70)
       .height('100%')
-      .backgroundColor(T.accent)
+      .backgroundColor('#FF6B9D')
       .textAlign(TextAlign.Center)
       .onClick(() => {
         const cartId = item.cartId;
@@ -721,12 +719,12 @@ export struct CartView {
           alignment: DialogAlignment.Center,
           primaryButton: {
             value: '取消',
-            fontColor: T.muted,
+            fontColor: '#666666',
             action: () => {}
           },
           secondaryButton: {
             value: '删除',
-            fontColor: T.accent,
+            fontColor: '#FF6B9D',
             action: () => {
               CartManager.removeFromCart(cartId);
               this.refreshTotal();

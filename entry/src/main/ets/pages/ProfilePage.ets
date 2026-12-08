@@ -1,4 +1,3 @@
-import { Theme as T } from '../common/constants/Theme';
 /*
  * Copyright (c) 2023 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -192,7 +191,7 @@ export struct ProfileView {
             .height(48)
             .margin({ top: 28, bottom: 36 })
             .alignSelf(ItemAlign.Center)
-            .backgroundColor(T.accent)
+            .backgroundColor('#FF6B9D')
             .fontColor(Color.White)
             .fontWeight(FontWeight.Bold)
             .fontSize(16)
@@ -232,7 +231,7 @@ export struct ProfileView {
     }
     .width(Const.FULL_WIDTH)
     .height(Const.FULL_HEIGHT)
-    .backgroundColor(T.background)
+    .backgroundColor('#F7F8FA')
   }
 
   /**
@@ -245,7 +244,7 @@ export struct ProfileView {
       buttons: [
         {
           text: '取消',
-          color: T.subtle
+          color: '#999999'
         },
         {
           text: '确定',
@@ -275,10 +274,10 @@ export struct ProfileView {
   @Builder
   HeaderArea() {
     Stack({ alignContent: Alignment.TopStart }) {
-      Row()
+      Image($r('app.media.ic_app_background'))
         .width(Const.FULL_WIDTH)
         .height(160)
-        .backgroundColor(T.hero)
+        .objectFit(ImageFit.Cover)
         .borderRadius({ bottomLeft: 28, bottomRight: 28 })
 
       // soft bubbles for playful vibe
@@ -294,13 +293,13 @@ export struct ProfileView {
           Text('我的')
             .fontSize(20)
             .fontWeight(FontWeight.Bold)
-            .fontColor(T.text)
+            .fontColor('#222222')
           Blank()
           Button('个人主页')
             .height(32)
             .padding({ left: 12, right: 12 })
             .backgroundColor('rgba(255,255,255,0.9)')
-            .fontColor(T.text)
+            .fontColor('#222222')
             .fontSize(13)
             .borderRadius(12)
             .shadow({ color: 'rgba(0,0,0,0.08)', radius: 8, offsetY: 4 })
@@ -337,15 +336,15 @@ export struct ProfileView {
             Text(this.nickname !== '未设置' ? this.nickname : this.currentUsername)
               .fontSize(22)
               .fontWeight(FontWeight.Bold)
-              .fontColor(T.text)
+              .fontColor('#222222')
             if (this.nickname !== '未设置' && this.nickname !== this.currentUsername) {
               Text(`@${this.currentUsername}`)
                 .fontSize(13)
-                .fontColor(T.muted)
+                .fontColor('#666666')
                 .margin({ top: 4 })
             }
             Row() {
-              this.TagPill(`LV${this.memberLevel}`, T.accentSoft, T.accent)
+              this.TagPill(`LV${this.memberLevel}`, '#FFE7F1', '#FF5A99')
               this.TagPill(`积分 ${this.points}`, '#D8F6FF', '#38B0E8')
             }
             .margin({ top: 10 })
@@ -386,15 +385,15 @@ export struct ProfileView {
         Text(`${this.favoriteCount}`)
           .fontSize(19)
           .fontWeight(FontWeight.Bold)
-          .fontColor(T.text)
+          .fontColor('#333333')
         Text('收藏')
           .fontSize(12)
-          .fontColor(T.muted)
+          .fontColor('#777777')
           .margin({ top: 4 })
       }
       .width('23%')
       .padding({ top: 14, bottom: 14 })
-      .backgroundColor(T.background)
+      .backgroundColor('#FFF3F8')
       .borderRadius(14)
       .shadow({ color: 'rgba(0,0,0,0.05)', radius: 12, offsetY: 6 })
       .justifyContent(FlexAlign.Center)
@@ -405,10 +404,10 @@ export struct ProfileView {
         Text(`${this.followCount}`)
           .fontSize(19)
           .fontWeight(FontWeight.Bold)
-          .fontColor(T.text)
+          .fontColor('#333333')
         Text('关注')
           .fontSize(12)
-          .fontColor(T.muted)
+          .fontColor('#777777')
           .margin({ top: 4 })
       }
       .width('23%')
@@ -424,15 +423,15 @@ export struct ProfileView {
         Text(`${this.historyCount}`)
           .fontSize(19)
           .fontWeight(FontWeight.Bold)
-          .fontColor(T.text)
+          .fontColor('#333333')
         Text('足迹')
           .fontSize(12)
-          .fontColor(T.muted)
+          .fontColor('#777777')
           .margin({ top: 4 })
       }
       .width('23%')
       .padding({ top: 14, bottom: 14 })
-      .backgroundColor(T.hero)
+      .backgroundColor('#FFF6E5')
       .borderRadius(14)
       .shadow({ color: 'rgba(0,0,0,0.05)', radius: 12, offsetY: 6 })
       .justifyContent(FlexAlign.Center)
@@ -443,10 +442,10 @@ export struct ProfileView {
         Text(`${this.couponCount}`)
           .fontSize(19)
           .fontWeight(FontWeight.Bold)
-          .fontColor(T.text)
+          .fontColor('#333333')
         Text('优惠券')
           .fontSize(12)
-          .fontColor(T.muted)
+          .fontColor('#777777')
           .margin({ top: 4 })
       }
       .width('23%')
@@ -469,10 +468,10 @@ export struct ProfileView {
       Text(value)
         .fontSize(19)
         .fontWeight(FontWeight.Bold)
-        .fontColor(T.text)
+        .fontColor('#333333')
       Text(label)
         .fontSize(12)
-        .fontColor(T.muted)
+        .fontColor('#777777')
         .margin({ top: 4 })
     }
     .width('23%')
@@ -488,9 +487,9 @@ export struct ProfileView {
   @Builder
   ActionRow() {
     Row() {
-      this.ActionChip('⭐ 收藏夹', T.accentSoft, () => this.handleViewFavorites())
+      this.ActionChip('⭐ 收藏夹', '#FFE7F1', () => this.handleViewFavorites())
       this.ActionChip('👀 关注', '#EAF7FF', () => router.pushUrl({ url: 'pages/FollowListPage' }))
-      this.ActionChip('👣 足迹', T.hero, () => this.handleViewHistory())
+      this.ActionChip('👣 足迹', '#FFF6E5', () => this.handleViewHistory())
       this.ActionChip('🎟️ 优惠券', '#EAFBF0', () => router.pushUrl({ url: 'pages/CouponListPage' }))
     }
     .width(Const.FULL_WIDTH)
@@ -503,7 +502,7 @@ export struct ProfileView {
     Text(label)
       .fontSize(13)
       .fontWeight(FontWeight.Medium)
-      .fontColor(T.text)
+      .fontColor('#222222')
       .padding({ left: 12, right: 12, top: 10, bottom: 10 })
       .backgroundColor(bgColor)
       .borderRadius(12)
@@ -526,7 +525,7 @@ export struct ProfileView {
         Text('个人资料')
           .fontSize(16)
           .fontWeight(FontWeight.Bold)
-          .fontColor(T.text)
+          .fontColor('#333333')
       }
       .padding({ left: 16, right: 16, top: 14, bottom: 10 })
 
@@ -550,7 +549,7 @@ export struct ProfileView {
         Text('联系方式')
           .fontSize(16)
           .fontWeight(FontWeight.Bold)
-          .fontColor(T.text)
+          .fontColor('#333333')
       }
       .padding({ left: 16, right: 16, top: 14, bottom: 10 })
 
@@ -571,7 +570,7 @@ export struct ProfileView {
         Text('账号安全')
           .fontSize(16)
           .fontWeight(FontWeight.Bold)
-          .fontColor(T.text)
+          .fontColor('#333333')
       }
       .padding({ left: 16, right: 16, top: 14, bottom: 10 })
 
@@ -592,7 +591,7 @@ export struct ProfileView {
         Text('我的服务')
           .fontSize(16)
           .fontWeight(FontWeight.Bold)
-          .fontColor(T.text)
+          .fontColor('#333333')
       }
       .padding({ left: 16, right: 16, top: 14, bottom: 10 })
 
@@ -615,13 +614,13 @@ export struct ProfileView {
     Row() {
       Text(label)
         .fontSize(15)
-        .fontColor(T.text)
+        .fontColor('#333333')
         .fontWeight(FontWeight.Medium)
       Blank()
       Row() {
         Text(value)
           .fontSize(15)
-          .fontColor(value === '未设置' ? '#BBBBBB' : T.text)
+          .fontColor(value === '未设置' ? '#BBBBBB' : '#333333')
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .layoutWeight(1)
@@ -631,7 +630,7 @@ export struct ProfileView {
           .height(16)
           .margin({ left: 8 })
           .rotate({ angle: 180 })
-          .fillColor(T.border)
+          .fillColor('#CCCCCC')
       }
       .layoutWeight(1)
       .justifyContent(FlexAlign.End)
@@ -639,10 +638,10 @@ export struct ProfileView {
     .width(Const.FULL_WIDTH)
     .padding({ left: 16, right: 16, top: 14, bottom: 14 })
     .onClick(onClick)
-    .border({ width: { bottom: 0.5 }, color: T.border })
+    .border({ width: { bottom: 0.5 }, color: '#F1F1F1' })
     .stateStyles({
       pressed: {
-        .backgroundColor(T.background)
+        .backgroundColor('#FAFAFA')
       },
       normal: {
         .backgroundColor(Color.White)
@@ -655,19 +654,19 @@ export struct ProfileView {
     Row() {
       Text(label)
         .fontSize(15)
-        .fontColor(T.text)
+        .fontColor('#333333')
         .fontWeight(FontWeight.Medium)
       Blank()
       Text(value)
         .fontSize(15)
-        .fontColor(T.muted)
+        .fontColor('#666666')
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
     }
     .width(Const.FULL_WIDTH)
     .padding({ left: 16, right: 16, top: 14, bottom: 14 })
     .backgroundColor(Color.White)
-    .border({ width: { bottom: 0.5 }, color: T.border })
+    .border({ width: { bottom: 0.5 }, color: '#F1F1F1' })
     .onClick(() => {
       promptAction.showToast({ message: '用户名是您的唯一标识，注册后不可修改' });
     })
@@ -678,22 +677,22 @@ export struct ProfileView {
     Row() {
       Text(label)
         .fontSize(15)
-        .fontColor(T.text)
+        .fontColor('#333333')
         .fontWeight(FontWeight.Medium)
       Blank()
       Image($r('app.media.ic_more'))
         .width(16)
         .height(16)
         .rotate({ angle: 180 })
-        .fillColor(T.border)
+        .fillColor('#CCCCCC')
     }
     .width(Const.FULL_WIDTH)
     .padding({ left: 16, right: 16, top: 14, bottom: 14 })
     .onClick(onClick)
-    .border({ width: { bottom: 0.5 }, color: T.border })
+    .border({ width: { bottom: 0.5 }, color: '#F1F1F1' })
     .stateStyles({
       pressed: {
-        .backgroundColor(T.background)
+        .backgroundColor('#FAFAFA')
       },
       normal: {
         .backgroundColor(Color.White)
@@ -854,7 +853,7 @@ export struct ProfileView {
           .width('100%')
           .height(48)
           .fontSize(16)
-          .backgroundColor(T.background)
+          .backgroundColor('#F5F5F5')
           .borderRadius(8)
           .padding({ left: 16, right: 16 })
           .margin({ bottom: 20 })
@@ -865,8 +864,8 @@ export struct ProfileView {
         Row() {
           Button('取消')
             .fontSize(16)
-            .fontColor(T.muted)
-            .backgroundColor(T.border)
+            .fontColor('#666666')
+            .backgroundColor('#F0F0F0')
             .layoutWeight(1)
             .onClick(() => {
               this.showEmailDialog = false;
@@ -913,7 +912,7 @@ export struct ProfileView {
           .width('100%')
           .height(48)
           .fontSize(16)
-          .backgroundColor(T.background)
+          .backgroundColor('#F5F5F5')
           .borderRadius(8)
           .padding({ left: 16, right: 16 })
           .margin({ bottom: 20 })
@@ -925,8 +924,8 @@ export struct ProfileView {
         Row() {
           Button('取消')
             .fontSize(16)
-            .fontColor(T.muted)
-            .backgroundColor(T.border)
+            .fontColor('#666666')
+            .backgroundColor('#F0F0F0')
             .layoutWeight(1)
             .onClick(() => {
               this.showPhoneDialog = false;
@@ -971,14 +970,14 @@ export struct ProfileView {
 
         Text('请输入头像图片URL')
           .fontSize(14)
-          .fontColor(T.muted)
+          .fontColor('#666666')
           .margin({ bottom: 12 })
 
         TextInput({ placeholder: '例如：https://example.com/avatar.jpg', text: this.userAvatar })
           .width('100%')
           .height(48)
           .fontSize(14)
-          .backgroundColor(T.background)
+          .backgroundColor('#F5F5F5')
           .borderRadius(8)
           .padding({ left: 16, right: 16 })
           .margin({ bottom: 20 })
@@ -989,8 +988,8 @@ export struct ProfileView {
         Row() {
           Button('取消')
             .fontSize(16)
-            .fontColor(T.muted)
-            .backgroundColor(T.border)
+            .fontColor('#666666')
+            .backgroundColor('#F0F0F0')
             .layoutWeight(1)
             .onClick(() => {
               this.showAvatarDialog = false;
@@ -1042,7 +1041,7 @@ export struct ProfileView {
           .width('100%')
           .height(48)
           .fontSize(16)
-          .backgroundColor(T.background)
+          .backgroundColor('#F5F5F5')
           .borderRadius(8)
           .padding({ left: 16, right: 16 })
           .margin({ bottom: 20 })
@@ -1053,8 +1052,8 @@ export struct ProfileView {
         Row() {
           Button('取消')
             .fontSize(16)
-            .fontColor(T.muted)
-            .backgroundColor(T.border)
+            .fontColor('#666666')
+            .backgroundColor('#F0F0F0')
             .layoutWeight(1)
             .onClick(() => {
               this.showNicknameDialog = false;
@@ -1102,8 +1101,8 @@ export struct ProfileView {
             .width('100%')
             .height(48)
             .fontSize(16)
-            .fontColor(T.text)
-            .backgroundColor(T.background)
+            .fontColor('#333333')
+            .backgroundColor('#F5F5F5')
             .margin({ bottom: 12 })
             .onClick(() => {
               this.confirmChangeGender('男');
@@ -1113,8 +1112,8 @@ export struct ProfileView {
             .width('100%')
             .height(48)
             .fontSize(16)
-            .fontColor(T.text)
-            .backgroundColor(T.background)
+            .fontColor('#333333')
+            .backgroundColor('#F5F5F5')
             .margin({ bottom: 12 })
             .onClick(() => {
               this.confirmChangeGender('女');
@@ -1124,8 +1123,8 @@ export struct ProfileView {
             .width('100%')
             .height(48)
             .fontSize(16)
-            .fontColor(T.text)
-            .backgroundColor(T.background)
+            .fontColor('#333333')
+            .backgroundColor('#F5F5F5')
             .margin({ bottom: 20 })
             .onClick(() => {
               this.confirmChangeGender('保密');
@@ -1136,8 +1135,8 @@ export struct ProfileView {
         Button('取消')
           .width('100%')
           .fontSize(16)
-          .fontColor(T.muted)
-          .backgroundColor(T.border)
+          .fontColor('#666666')
+          .backgroundColor('#F0F0F0')
           .onClick(() => {
             this.showGenderDialog = false;
           })
@@ -1169,7 +1168,7 @@ export struct ProfileView {
           .width('100%')
           .height(48)
           .fontSize(16)
-          .backgroundColor(T.background)
+          .backgroundColor('#F5F5F5')
           .borderRadius(8)
           .padding({ left: 16, right: 16 })
           .margin({ bottom: 20 })
@@ -1180,8 +1179,8 @@ export struct ProfileView {
         Row() {
           Button('取消')
             .fontSize(16)
-            .fontColor(T.muted)
-            .backgroundColor(T.border)
+            .fontColor('#666666')
+            .backgroundColor('#F0F0F0')
             .layoutWeight(1)
             .onClick(() => {
               this.showBirthdayDialog = false;
@@ -1228,7 +1227,7 @@ export struct ProfileView {
           .width('100%')
           .height(48)
           .fontSize(16)
-          .backgroundColor(T.background)
+          .backgroundColor('#F5F5F5')
           .borderRadius(8)
           .padding({ left: 16, right: 16 })
           .margin({ bottom: 20 })
@@ -1239,8 +1238,8 @@ export struct ProfileView {
         Row() {
           Button('取消')
             .fontSize(16)
-            .fontColor(T.muted)
-            .backgroundColor(T.border)
+            .fontColor('#666666')
+            .backgroundColor('#F0F0F0')
             .layoutWeight(1)
             .onClick(() => {
               this.showLocationDialog = false;

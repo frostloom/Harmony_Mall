@@ -1,4 +1,3 @@
-import { Theme as T } from '../common/constants/Theme';
 /*
  * Copyright (c) 2023 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -82,7 +81,7 @@ export default struct PriceDetailDialog {
       .width('100%')
       .padding({ top: 4, bottom: 16, left: 16, right: 16 })
 
-      Divider().color(T.background).margin({ left: 16, right: 16 })
+      Divider().color('#F5F5F5').margin({ left: 16, right: 16 })
       
       // Footer
       Row() {

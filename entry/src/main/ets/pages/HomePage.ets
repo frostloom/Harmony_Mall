@@ -60,7 +60,7 @@ export struct HomeView {
           channelIndex: this.channelIndex,
           scroller: this.waterFlowScroller,
           showHeader: true,
-          headerContent: this.homeHeader
+          headerContent: (): void => { this.homeHeader(); }
         }).width('100%').layoutWeight(1)
       }.width('100%').height('100%').backgroundColor(T.background)
       AIFloatingButton({
@@ -80,7 +80,7 @@ export struct HomeView {
     Column({ space: 11 }) {
       Row({ space: 8 }) {
         Text('橙白').fontSize(26).fontWeight(FontWeight.Bold).fontColor(T.text).letterSpacing(-1)
-        Text('满299免运费').fontSize(11).fontColor(T.muted)
+        Text('日常好物，慢慢挑').fontSize(11).fontColor(T.muted)
         Blank()
         Stack() {
           SymbolGlyph($r('sys.symbol.bag')).fontSize(24).fontColor([T.text])
