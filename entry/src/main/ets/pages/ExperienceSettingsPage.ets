@@ -64,7 +64,7 @@ struct ExperienceSettingsPage {
           Row({ space: 12 }) {
             Column({ space: 6 }) {
               Text('按兴趣推荐').fontSize(this.careMode ? 21 : 17).fontWeight(FontWeight.Medium).fontColor(T.text)
-              Text('仅调整首页推荐顺序').fontSize(this.careMode ? 17 : 13).fontColor(T.muted)
+              Text('优先展示喜欢的品类').fontSize(this.careMode ? 17 : 13).fontColor(T.muted)
             }.layoutWeight(1).alignItems(HorizontalAlign.Start)
             Toggle({ type: ToggleType.Switch, isOn: this.personalized }).selectedColor(T.accent).accessibilityText('按兴趣推荐')
               .onChange((value: boolean) => this.personalized = value)

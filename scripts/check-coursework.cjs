@@ -27,7 +27,7 @@ global.$r = (name) => ({ resourceName: name });
 const root = path.resolve(__dirname, '..');
 const models = path.join(root, 'entry/src/main/ets/viewmodel');
 const { waterFlowData: catalogue } = require(path.join(models, 'HomeViewModel.ets'));
-const { ProductFeed, queryProducts } = require(path.join(models, 'ProductFeed.ets'));
+const { ProductFeed, queryProducts, refreshRecommendationOrder } = require(path.join(models, 'ProductFeed.ets'));
 const { WaterFlowDataSource } = require(path.join(models, 'WaterFlowDataSource.ets'));
 const { getCatalogueImage } = require(path.join(root, 'entry/src/main/ets/common/utils/ProductResources.ets'));
 const { categoryNames, marketCategories } = require(path.join(models, 'CategoryItem.ets'));
@@ -101,6 +101,63 @@ test('interest ranking keeps all products, respects explicit price order and lea
   assert.deepEqual(ids(query({ preferredCategories: [5], sort: 'asc' })), ids(query({ sort: 'asc' })));
   assert.deepEqual(ids(query({ preferredCategories: [], category: 2 })), ids(query({ category: 2 })));
   assert.deepEqual(ids(catalogue), before);
+});
+
+test('recommendation refresh changes the visible batch repeatedly without losing or duplicating products', () => {
+  const original = ids(catalogue);
+  let displayed = query();
+  for (const random of [() => 0, () => 0.5, () => 0.999999, () => 0.999999]) {
+    const previous = ids(displayed);
+    const recommendationIds = refreshRecommendationOrder(displayed, [], random);
+    displayed = query({ recommendationIds });
+    assert.notEqual(displayed[0].id, previous[0]);
+    assert.ok(ids(displayed.slice(0, 8)).some(id => !previous.slice(0, 8).includes(id)));
+    assert.deepEqual(ids(displayed).slice().sort(), original.slice().sort());
+    assert.equal(new Set(ids(displayed)).size, original.length);
+    assert.deepEqual(ids(query({ recommendationIds })), ids(displayed), 'layout rebuild keeps the chosen batch');
+  }
+  assert.deepEqual(ids(catalogue), original);
+});
+
+test('refreshed recommendations honor interests, filters and explicit price sorting', () => {
+  const preferredCategories = [5, 8];
+  const current = query({ preferredCategories });
+  const recommendationIds = refreshRecommendationOrder(current, preferredCategories, () => 0.999999);
+  const refreshed = query({ preferredCategories, recommendationIds });
+  const preferredCount = current.filter(item => preferredCategories.includes(item.categoryId)).length;
+  assert.ok(refreshed.slice(0, preferredCount).every(item => preferredCategories.includes(item.categoryId)));
+  assert.ok(refreshed.slice(preferredCount).every(item => !preferredCategories.includes(item.categoryId)));
+  assert.notDeepEqual(ids(refreshed.slice(0, 8)), ids(current.slice(0, 8)));
+  for (const filters of [{ category: 1 }, { keyword: 'huawei' }, { channel: 1 }, { channel: 2 }, { sort: 'new' }]) {
+    const filtered = query(filters);
+    const order = refreshRecommendationOrder(filtered, [], () => 0.999999);
+    const next = query({ ...filters, recommendationIds: order });
+    assert.deepEqual(ids(next).slice().sort(), ids(filtered).slice().sort());
+    if (filtered.length > 1) assert.notEqual(next[0].id, filtered[0].id);
+  }
+  for (const filters of [{ sort: 'asc' }, { sort: 'desc' }, { channel: 3 }]) {
+    assert.deepEqual(ids(query({ ...filters, preferredCategories, recommendationIds })), ids(query(filters)));
+  }
+});
+
+test('refresh handles empty and single-item feeds and pagination restarts with the new order', () => {
+  assert.deepEqual(refreshRecommendationOrder([], [], () => 0), []);
+  assert.deepEqual(refreshRecommendationOrder(catalogue.slice(0, 1), [], () => 0), ids(catalogue.slice(0, 1)));
+  const pair = catalogue.slice(0, 2);
+  assert.deepEqual(refreshRecommendationOrder(pair, [], () => 0.999999), ids(pair).reverse());
+  const feed = new ProductFeed();
+  feed.reset(catalogue);
+  feed.nextPage();
+  const recommendationIds = refreshRecommendationOrder(catalogue, [], () => 0.5);
+  const refreshed = query({ recommendationIds });
+  const items = feed.reset(refreshed);
+  assert.equal(items.length, 8);
+  assert.equal(feed.loadedCount(), 8);
+  assert.deepEqual(ids(items), ids(refreshed.slice(0, 8)));
+  while (feed.hasMore()) items.push(...feed.nextPage());
+  assert.deepEqual(ids(items), ids(refreshed));
+  assert.equal(new Set(ids(items)).size, catalogue.length);
+  assert.deepEqual(feed.nextPage(), []);
 });
 
 test('experience drafts and completion survive restart; failed flush keeps last published settings', async () => {

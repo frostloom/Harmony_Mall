@@ -1,5 +1,5 @@
 import ProductItem from '../viewmodel/ProductItem';
-import { ProductFeed, queryProducts } from '../viewmodel/ProductFeed';
+import { ProductFeed, queryProducts, refreshRecommendationOrder } from '../viewmodel/ProductFeed';
 import { WaterFlowDataSource } from '../viewmodel/WaterFlowDataSource';
 import { waterFlowData } from '../viewmodel/HomeViewModel';
 import FlowItemComponent from './FlowItemComponent';
@@ -19,12 +19,14 @@ export default struct WaterFlowComponent {
   @StorageProp('careMode') @Watch('onLayoutUpdated') careMode: boolean = false;
   @StorageProp('experienceRevision') @Watch('onSearchUpdated') experienceRevision: number = 0;
   @Prop personalize: boolean = false;
+  @Prop @Watch('onRecommendationRequested') refreshRequest: number = 0;
   onRefreshAction: () => void = () => {};
   @BuilderParam headerContent: () => void = EmptyListHeader;
   scroller: Scroller = new Scroller();
   private datasource: WaterFlowDataSource = new WaterFlowDataSource();
   @State private sections: WaterFlowSections = new WaterFlowSections();
   private feed: ProductFeed = new ProductFeed();
+  private recommendationIds: string[] = [];
   private generation: number = 0;
   private refreshTimer: number = -1;
   private loadTimer: number = -1;
@@ -33,7 +35,6 @@ export default struct WaterFlowComponent {
   @State private isLoadingMore: boolean = false;
   @State private hasMore: boolean = false;
   @State private resultCount: number = 0;
-  @State private refreshLabel: string = '下拉刷新好物';
 
   aboutToAppear(): void { this.resetData(); }
 
@@ -63,6 +64,20 @@ export default struct WaterFlowComponent {
     this.scroller.scrollToIndex(0, false, ScrollAlign.START);
   }
 
+  onRecommendationRequested(): void { this.refreshData(); }
+
+  private preferredCategories(): number[] {
+    return this.personalize && this.channelIndex === 0 && this.sortOrder === '' &&
+      AppStorage.get<boolean>('personalizedRecommendations') ? (AppStorage.get<number[]>('preferredCategories') || []) : [];
+  }
+
+  private currentProducts(): ProductItem[] {
+    return queryProducts(waterFlowData, {
+      keyword: this.searchKeyword, category: this.titleIndex, sort: this.sortOrder, channel: this.channelIndex,
+      preferredCategories: this.preferredCategories(), recommendationIds: this.recommendationIds
+    });
+  }
+
   private updateSections(): void {
     const groups: SectionOptions[] = [];
     if (this.showHeader) groups.push({ itemsCount: 1, crossCount: 1 });
@@ -76,11 +91,7 @@ export default struct WaterFlowComponent {
 
   private resetData(): void {
     this.cancelPending();
-    const products = queryProducts(waterFlowData, {
-      keyword: this.searchKeyword, category: this.titleIndex, sort: this.sortOrder, channel: this.channelIndex,
-      preferredCategories: this.personalize && AppStorage.get<boolean>('personalizedRecommendations') ?
-        (AppStorage.get<number[]>('preferredCategories') || []) : []
-    });
+    const products = this.currentProducts();
     this.datasource.setDataArray(this.feed.reset(products));
     this.resultCount = this.feed.totalCount();
     this.hasMore = this.feed.hasMore();
@@ -98,8 +109,10 @@ export default struct WaterFlowComponent {
     const refreshGeneration = ++this.generation;
     this.refreshTimer = setTimeout(() => {
       if (refreshGeneration !== this.generation) return;
+      if (this.sortOrder !== 'asc' && this.sortOrder !== 'desc' && this.channelIndex !== 3) {
+        this.recommendationIds = refreshRecommendationOrder(this.currentProducts(), this.preferredCategories());
+      }
       this.resetData();
-      this.refreshLabel = '已更新，继续发现好物';
     }, 500);
   }
 
@@ -123,7 +136,7 @@ export default struct WaterFlowComponent {
   }
 
   build() {
-    Refresh({ refreshing: $$this.isRefreshing, promptText: this.refreshLabel }) {
+    Refresh({ refreshing: $$this.isRefreshing, promptText: '下拉刷新' }) {
       if (this.compactList || this.careMode) {
         List({ scroller: this.scroller, space: 8 }) {
           if (this.showHeader) {

@@ -110,12 +110,6 @@ struct OnboardingPage {
             .rotate({ angle: 7 }).margin({ top: 45 })
         }.width('100%').justifyContent(FlexAlign.Center)
       }.width('100%').height(280).accessibilityText('通勤背包和便携音箱，发现日常好物')
-      Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Center }) {
-        ForEach(['精选好物', '按喜好发现', '大字更轻松'], (label: string) => {
-          Text(label).fontSize(this.careMode ? 16 : 12).fontColor(T.heroText).padding({ left: 9, right: 9, top: 8, bottom: 8 })
-            .backgroundColor(T.header).borderRadius(20).margin(4)
-        }, (label: string) => label)
-      }.width('100%').margin({ top: 18, bottom: 12 })
     }.width('100%')
   }
 

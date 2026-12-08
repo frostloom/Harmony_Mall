@@ -33,9 +33,7 @@ export struct CategoryPage {
       Row() {
         Text('发现好物').fontSize(this.careMode ? 28 : 24).fontWeight(FontWeight.Bold).fontColor(T.text)
         Blank()
-        if (this.careMode) {
-          Text('大字单列').fontSize(16).fontColor(T.muted)
-        } else {
+        if (!this.careMode) {
           Button({ type: ButtonType.Normal }) {
             Row({ space: 6 }) {
               Image(this.compactList ? $r('app.media.orange_ic_categories') : $r('app.media.orange_ic_list')).width(19).height(19)

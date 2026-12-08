@@ -32,6 +32,7 @@ export struct ProfileView {
   @State keyword: string = '';
   @State category: number = 0;
   @State recommendation: number = 0;
+  @State refreshRequest: number = 0;
   private loadGeneration: number = 0;
   private scroller: Scroller = new Scroller();
   private helpDialog: CustomDialogController = new CustomDialogController({
@@ -84,15 +85,16 @@ export struct ProfileView {
     Button({ type: ButtonType.Normal }) {
       Column({ space: 4 }) {
         Stack({ alignContent: Alignment.TopEnd }) {
-          Image(icon).width(23).height(23).objectFit(ImageFit.Contain)
+          Image(icon).width(23).height(23).objectFit(ImageFit.Contain).align(Alignment.Center)
           if (count > 0) {
             Text(profileCount(count)).fontSize(10).fontColor(T.white).height(15).constraintSize({ minWidth: 15 })
-              .padding({ left: 3, right: 3 }).backgroundColor(T.accent).borderRadius(8).translate({ x: 8, y: -4 })
+              .padding({ left: 3, right: 3 }).textAlign(TextAlign.Center).backgroundColor(T.accent).borderRadius(8)
+              .align(Alignment.TopEnd)
           }
-        }.width(30).height(26)
-        Text(label).fontSize(this.careMode ? 16 : 10).fontColor(T.text)
-      }.width('100%').height(this.careMode ? 66 : 54).justifyContent(FlexAlign.Center)
-    }.width(this.careMode ? 64 : 50).padding(0).backgroundColor(Color.Transparent).borderRadius(12)
+        }.width(36).height(30)
+        Text(label).fontSize(this.careMode ? 16 : 10).fontColor(T.text).maxLines(1).textAlign(TextAlign.Center)
+      }.width('100%').height('100%').justifyContent(FlexAlign.Center)
+    }.width(this.careMode ? 68 : 52).height(this.careMode ? 68 : 56).padding(0).backgroundColor(Color.Transparent).borderRadius(12)
       .accessibilityText(label + (count > 0 ? '，' + count + '条未读' : '')).onClick(action)
   }
 
@@ -100,8 +102,8 @@ export struct ProfileView {
   private profileToolbar() {
     Row({ space: 4 }) {
       Image($r('app.media.orange_brand_mark')).width(this.careMode ? 30 : 27).height(this.careMode ? 30 : 27)
-      Text('我的橙白').fontSize(this.careMode ? 22 : 18).fontWeight(FontWeight.Bold).fontColor(T.text)
-      Blank()
+      Text(this.careMode ? '我的' : '我的橙白').fontSize(this.careMode ? 22 : 18).fontWeight(FontWeight.Bold).fontColor(T.text)
+        .layoutWeight(1).maxLines(1)
       this.toolbarAction('购物帮助', $r('app.media.orange_ui_headset'), (): void => { this.helpDialog.open(); })
       this.toolbarAction('消息', $r('app.media.orange_ui_message'), () => this.openPage('pages/MessagePage'), this.unreadCount)
       this.toolbarAction('设置', $r('app.media.orange_ui_settings'), () => this.openPage('pages/ExperienceSettingsPage'))
@@ -115,8 +117,8 @@ export struct ProfileView {
       Column({ space: 7 }) {
         Text(this.count(value)).fontSize(this.careMode ? 27 : 24).fontWeight(FontWeight.Bold).fontColor(T.text)
         Text(label).fontSize(this.careMode ? 18 : 12).fontColor(T.muted)
-      }.height(this.careMode ? 88 : 74).width('100%').justifyContent(FlexAlign.Center)
-    }.layoutWeight(1).padding(0).backgroundColor(Color.Transparent).borderRadius(12)
+      }.height('100%').width('100%').justifyContent(FlexAlign.Center)
+    }.layoutWeight(1).height(this.careMode ? 88 : 74).padding(0).backgroundColor(Color.Transparent).borderRadius(12)
       .accessibilityText(label + '，' + this.count(value)).onClick(action)
   }
 
@@ -137,8 +139,8 @@ export struct ProfileView {
             }.width('100%')
           }.layoutWeight(1).alignItems(HorizontalAlign.Start)
           Text('›').fontSize(26).fontColor(T.subtle)
-        }.width('100%')
-      }.width('100%').backgroundColor(Color.Transparent).padding(0).borderRadius(12)
+        }.width('100%').height('100%').alignItems(VerticalAlign.Center)
+      }.width('100%').height(this.careMode ? 104 : 84).backgroundColor(Color.Transparent).padding(0).borderRadius(12)
         .accessibilityText('编辑账户资料，' + this.nickname).onClick(() => this.openPage('pages/AccountSettingsPage'))
       Row() {
         this.metric(this.couponCount, '优惠券', () => this.openPage('pages/CouponListPage'))
@@ -146,19 +148,6 @@ export struct ProfileView {
         this.metric(this.footprintCount, '足迹', () => this.openPage('pages/FootprintPage'))
         this.metric(this.followCount, '关注', () => this.openPage('pages/FollowListPage'))
       }.width('100%')
-      Button({ type: ButtonType.Normal }) {
-        Row({ space: 9 }) {
-          Text('Aa').fontSize(this.careMode ? 24 : 19).fontWeight(FontWeight.Bold).fontColor(T.accent)
-          Column({ space: 3 }) {
-            Text(this.careMode ? '大字关怀，看得更清楚' : '让商城更合你的心意').fontSize(this.careMode ? 19 : 13)
-              .fontWeight(FontWeight.Medium).fontColor(T.heroText)
-            Text(this.careMode ? '更大的文字与操作按钮' : '浏览模式 · 兴趣品类，随时调整')
-              .fontSize(this.careMode ? 16 : 10).fontColor(T.muted)
-          }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-          Text('去设置 ›').fontSize(this.careMode ? 17 : 11).fontColor(T.accent)
-        }.width('100%').padding(12)
-      }.width('100%').padding(0).backgroundColor(T.header).borderRadius(12)
-        .onClick(() => this.openPage('pages/ExperienceSettingsPage'))
     }.width('100%').padding(16).backgroundColor(T.white).borderRadius(20)
   }
 
@@ -168,15 +157,17 @@ export struct ProfileView {
       Column({ space: 8 }) {
         Stack({ alignContent: Alignment.TopEnd }) {
           Image(icon).width(this.careMode ? 32 : 29).height(this.careMode ? 32 : 29)
+            .objectFit(ImageFit.Contain).align(Alignment.Center)
           if (count > 0 && showCount) {
             Text(profileCount(count)).fontSize(10).fontColor(T.accent).height(17).constraintSize({ minWidth: 17 })
               .padding({ left: 3, right: 3 }).backgroundColor(T.white).border({ width: 1, color: T.accent })
-              .borderRadius(9).translate({ x: 8, y: -6 })
+              .borderRadius(9).textAlign(TextAlign.Center).align(Alignment.TopEnd)
           }
-        }.height(35).width(35).alignContent(Alignment.Center)
+        }.height(40).width(44)
         Text(label).fontSize(this.careMode ? 18 : 12).fontColor(T.text).maxLines(1)
-      }.height(this.careMode ? 96 : 82).width('100%').justifyContent(FlexAlign.Center)
-    }.width(this.careMode ? '50%' : '25%').padding(0).backgroundColor(Color.Transparent).borderRadius(12)
+      }.height('100%').width('100%').justifyContent(FlexAlign.Center)
+    }.width(this.careMode ? '50%' : '25%').height(this.careMode ? 96 : 82)
+      .padding(0).backgroundColor(Color.Transparent).borderRadius(12)
       .accessibilityText(label + '，' + count + '笔订单').onClick(() => this.openOrders(filter))
   }
 
@@ -201,24 +192,24 @@ export struct ProfileView {
   @Builder
   private serviceLink(label: string, icon: Resource, action: () => void) {
     Button({ type: ButtonType.Normal }) {
-      Row({ space: 6 }) {
+      Row({ space: 4 }) {
         Image(icon).width(this.careMode ? 23 : 18).height(this.careMode ? 23 : 18)
         Text(label).fontSize(this.careMode ? 17 : 12).fontColor(T.text).maxLines(1)
-      }.width('100%').height(this.careMode ? 50 : 43)
-    }.width('100%').padding(0).backgroundColor(Color.Transparent).borderRadius(10).onClick(action)
+          .layoutWeight(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+      }.width('100%').height('100%').alignItems(VerticalAlign.Center)
+    }.width('100%').height(this.careMode ? 50 : 43).padding(0).backgroundColor(Color.Transparent).borderRadius(10).onClick(action)
   }
 
   @Builder
   private benefitsColumn() {
     Column({ space: 4 }) {
       Text('我的权益').fontSize(this.careMode ? 21 : 15).fontWeight(FontWeight.Bold).fontColor(T.text).width('100%')
-      Text('好券随手用').fontSize(this.careMode ? 16 : 10).fontColor(T.muted).width('100%')
       Button({ type: ButtonType.Normal }) {
         Column({ space: 5 }) {
           Image($r('app.media.orange_ic_coupon')).width(30).height(30)
           Text(this.count(this.couponCount) + ' 张可用券').fontSize(this.careMode ? 19 : 12).fontWeight(FontWeight.Medium).fontColor(T.heroText)
-        }.width('100%').height(this.careMode ? 100 : 86).justifyContent(FlexAlign.Center)
-      }.width('100%').padding(0).backgroundColor(T.header).borderRadius(12).margin({ top: 7, bottom: 4 })
+        }.width('100%').height('100%').justifyContent(FlexAlign.Center)
+      }.width('100%').height(this.careMode ? 100 : 86).padding(0).backgroundColor(T.header).borderRadius(12).margin({ top: 7, bottom: 4 })
         .onClick(() => this.openPage('pages/CouponListPage'))
       this.serviceLink('我的收藏', $r('app.media.orange_heart_outline'), () => this.openPage('pages/FavoritesPage'))
       this.serviceLink('浏览足迹', $r('app.media.orange_ui_history'), () => this.openPage('pages/FootprintPage'))
@@ -229,13 +220,12 @@ export struct ProfileView {
   private shoppingColumn() {
     Column({ space: 4 }) {
       Text('购物服务').fontSize(this.careMode ? 21 : 15).fontWeight(FontWeight.Bold).fontColor(T.text).width('100%')
-      Text('随时找到帮助').fontSize(this.careMode ? 16 : 10).fontColor(T.muted).width('100%')
       Button({ type: ButtonType.Normal }) {
         Column({ space: 5 }) {
           Image($r('app.media.orange_ui_headset')).width(30).height(30)
           Text('购物帮手').fontSize(this.careMode ? 19 : 12).fontWeight(FontWeight.Medium).fontColor(T.text)
-        }.width('100%').height(this.careMode ? 100 : 86).justifyContent(FlexAlign.Center)
-      }.width('100%').padding(0).backgroundColor(T.background).borderRadius(12).margin({ top: 7, bottom: 4 })
+        }.width('100%').height('100%').justifyContent(FlexAlign.Center)
+      }.width('100%').height(this.careMode ? 100 : 86).padding(0).backgroundColor(T.background).borderRadius(12).margin({ top: 7, bottom: 4 })
         .onClick(() => this.helpDialog.open())
       this.serviceLink('我的消息', $r('app.media.orange_ui_message'), () => this.openPage('pages/MessagePage'))
       this.serviceLink('订单记录', $r('app.media.orange_ui_order'), () => this.openOrders('all'))
@@ -246,13 +236,12 @@ export struct ProfileView {
   private preferencesColumn() {
     Column({ space: 4 }) {
       Text('个性设置').fontSize(this.careMode ? 21 : 15).fontWeight(FontWeight.Bold).fontColor(T.text).width('100%')
-      Text('照顾你的习惯').fontSize(this.careMode ? 16 : 10).fontColor(T.muted).width('100%')
       Button({ type: ButtonType.Normal }) {
         Column({ space: 5 }) {
           Text('Aa').fontSize(30).fontWeight(FontWeight.Medium).fontColor(T.accent)
           Text(this.careMode ? '大字关怀' : '标准浏览').fontSize(this.careMode ? 19 : 12).fontWeight(FontWeight.Medium).fontColor(T.heroText)
-        }.width('100%').height(this.careMode ? 100 : 86).justifyContent(FlexAlign.Center)
-      }.width('100%').padding(0).backgroundColor(T.header).borderRadius(12).margin({ top: 7, bottom: 4 })
+        }.width('100%').height('100%').justifyContent(FlexAlign.Center)
+      }.width('100%').height(this.careMode ? 100 : 86).padding(0).backgroundColor(T.header).borderRadius(12).margin({ top: 7, bottom: 4 })
         .onClick(() => this.openPage('pages/ExperienceSettingsPage'))
       this.serviceLink('浏览偏好', $r('app.media.orange_ui_settings'), () => this.openPage('pages/ExperienceSettingsPage'))
       this.serviceLink('账户资料', $r('app.media.orange_ui_account'), () => this.openPage('pages/AccountSettingsPage'))
@@ -275,13 +264,13 @@ export struct ProfileView {
         }.width('100%')
       }.width('100%').padding(16).backgroundColor(T.white).borderRadius(20)
     } else {
-      Row({ space: 10 }) {
+      Row({ space: 8 }) {
         Column() { this.benefitsColumn() }.layoutWeight(1)
         Divider().vertical(true).height(190).color(T.border).strokeWidth(0.5)
         Column() { this.shoppingColumn() }.layoutWeight(1)
         Divider().vertical(true).height(190).color(T.border).strokeWidth(0.5)
         Column() { this.preferencesColumn() }.layoutWeight(1)
-      }.width('100%').padding(14).alignItems(VerticalAlign.Top).backgroundColor(T.white).borderRadius(20)
+      }.width('100%').padding(12).alignItems(VerticalAlign.Top).backgroundColor(T.white).borderRadius(20)
     }
   }
 
@@ -291,19 +280,21 @@ export struct ProfileView {
       this.identityCard()
       this.orderCard()
       this.servicesCard()
-      Row({ space: 20 }) {
+      Row({ space: 10 }) {
         ForEach(['为你推荐', '品质好物'], (label: string, index: number) => {
           Button({ type: ButtonType.Normal }) {
             Column({ space: 7 }) {
-              Text(label).fontSize(this.careMode ? 23 : 18).fontWeight(this.recommendation === index ? FontWeight.Bold : FontWeight.Normal)
-                .fontColor(this.recommendation === index ? T.text : T.muted)
+              Text(label).fontSize(this.careMode ? 21 : 18).fontWeight(this.recommendation === index ? FontWeight.Bold : FontWeight.Normal)
+                .fontColor(this.recommendation === index ? T.text : T.muted).maxLines(1)
               Row().height(3).width(24).borderRadius(2).backgroundColor(this.recommendation === index ? T.accent : Color.Transparent)
-            }.height(this.careMode ? 60 : 52).justifyContent(FlexAlign.Center)
-          }.padding({ left: 0, right: 4 }).backgroundColor(Color.Transparent).borderRadius(8)
+            }.width('100%').height('100%').justifyContent(FlexAlign.Center)
+          }.layoutWeight(1).height(this.careMode ? 60 : 52).padding(0).backgroundColor(Color.Transparent).borderRadius(8)
             .accessibilityText(label + (this.recommendation === index ? '，已选中' : ''))
             .onClick(() => this.recommendation = index)
         }, (label: string) => label)
-        Blank()
+        Button('换一批', { type: ButtonType.Normal }).height(this.careMode ? 52 : 44)
+          .fontSize(this.careMode ? 17 : 12).fontColor(T.muted).backgroundColor(Color.Transparent).borderRadius(10)
+          .padding({ left: 8, right: 8 }).accessibilityText('刷新推荐，换一批商品').onClick(() => this.refreshRequest += 1)
       }.width('100%')
     }.width('100%').padding({ left: 12, right: 12, top: 8, bottom: 4 })
   }
@@ -313,7 +304,7 @@ export struct ProfileView {
       this.profileToolbar()
       WaterFlowComponent({
         searchKeyword: $keyword, titleIndex: $category, channelIndex: this.recommendation,
-        showHeader: true, personalize: true, scroller: this.scroller,
+        showHeader: true, personalize: true, scroller: this.scroller, refreshRequest: this.refreshRequest,
         headerContent: (): void => { this.profileHeader(); },
         onRefreshAction: (): void => { this.reload(); }
       }).layoutWeight(1)

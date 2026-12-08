@@ -11,14 +11,13 @@ import AIChatDialog from '../view/AIChatDialog';
 export struct HomeView {
   @StorageLink('topRectHeight') topRectHeight: number = 0;
   @StorageProp('careMode') careMode: boolean = false;
-  @StorageProp('preferredCategories') preferredCategories: number[] = [];
-  @StorageProp('personalizedRecommendations') personalized: boolean = true;
   @State searchKeyword: string = '';
   @State emptyKeyword: string = '';
   @State titleIndex: number = 0;
   @State @Watch('onChannelChanged') channelIndex: number = 0;
   @State recommendationIndex: number = 0;
   @State sortOrder: string = '';
+  @State refreshRequest: number = 0;
   private waterFlowScroller: Scroller = new Scroller();
   private dialogController: CustomDialogController = new CustomDialogController({
     builder: AIChatDialog(), alignment: DialogAlignment.Center, customStyle: true, autoCancel: true
@@ -72,6 +71,7 @@ export struct HomeView {
       WaterFlowComponent({
         searchKeyword: $emptyKeyword, titleIndex: $titleIndex, sortOrder: this.sortOrder,
         channelIndex: this.channelIndex, scroller: this.waterFlowScroller, showHeader: true, personalize: true,
+        refreshRequest: this.refreshRequest,
         headerContent: (): void => { this.homeHeader(); }
       }).width('100%').layoutWeight(1)
     }.width('100%').height('100%').backgroundColor(T.background)
@@ -116,8 +116,8 @@ export struct HomeView {
             Text('发现品质新选  ›').fontSize(11).fontColor(T.accent).margin({ top: 5 })
           }.layoutWeight(1).alignItems(HorizontalAlign.Start)
           Image($r('app.media.orange_headphones')).width(70).height(96).objectFit(ImageFit.Contain)
-        }.padding({ left: 12, right: 2 }).width('100%').height(112)
-      }.layoutWeight(1.5).padding(0).borderRadius(16).backgroundColor(T.hero)
+        }.padding({ left: 12, right: 2 }).width('100%').height('100%').alignItems(VerticalAlign.Center)
+      }.layoutWeight(1.5).height(112).padding(0).borderRadius(16).backgroundColor(T.hero)
         .accessibilityText('生活焕新，查看新品').onClick(() => this.openResults('new'))
       Button({ type: ButtonType.Normal }) {
         Column({ space: 7 }) {
@@ -133,8 +133,8 @@ export struct HomeView {
               Text('轻松挑').fontSize(13).fontWeight(FontWeight.Bold).fontColor(T.accent)
             }.layoutWeight(1)
           }.width('100%')
-        }.width('100%').height(112).padding(12).justifyContent(FlexAlign.Center)
-      }.layoutWeight(1).padding(0).backgroundColor(T.white).borderRadius(16)
+        }.width('100%').height('100%').padding(12).justifyContent(FlexAlign.Center)
+      }.layoutWeight(1).height(112).padding(0).backgroundColor(T.white).borderRadius(16)
         .accessibilityText('好价精选，按价格从低到高查看').onClick(() => this.openResults('asc'))
     }.width('100%')
   }
@@ -143,16 +143,17 @@ export struct HomeView {
   private recommendationHeader() {
     Column({ space: 4 }) {
       Row() {
-        Column({ space: 3 }) {
-          Text(this.channelIndex === 0 ? '为你发现' : ['为你发现', '品质好物', '新鲜上架', '好价精选'][this.channelIndex])
-            .fontSize(this.careMode ? 25 : 20).fontWeight(FontWeight.Bold).fontColor(T.text)
-          if (this.personalized && this.preferredCategories.length > 0 && this.channelIndex === 0 && this.sortOrder === '') {
-            Text('你喜欢的品类，优先看看').fontSize(this.careMode ? 16 : 11).fontColor(T.muted)
-          }
-        }.alignItems(HorizontalAlign.Start)
+        Text(this.channelIndex === 0 ? '为你发现' : ['为你发现', '品质好物', '新鲜上架', '好价精选'][this.channelIndex])
+          .fontSize(this.careMode ? 25 : 20).fontWeight(FontWeight.Bold).fontColor(T.text)
         Blank()
+        if (this.channelIndex !== 3 && this.sortOrder !== 'asc' && this.sortOrder !== 'desc') {
+          Button('换一批', { type: ButtonType.Normal }).fontSize(this.careMode ? 17 : 12).fontColor(T.muted)
+            .height(44).padding({ left: 8, right: 8 }).backgroundColor(Color.Transparent).borderRadius(12)
+            .accessibilityText('刷新推荐，换一批商品').onClick(() => this.refreshRequest += 1)
+        }
         Button('全部好物 ›', { type: ButtonType.Normal }).fontSize(this.careMode ? 17 : 12).fontColor(T.muted)
-          .height(44).backgroundColor(Color.Transparent).borderRadius(12).onClick(() => AppStorage.setOrCreate('switchToTab', 1))
+          .height(44).padding({ left: 8, right: 8 }).backgroundColor(Color.Transparent).borderRadius(12)
+          .onClick(() => AppStorage.setOrCreate('switchToTab', 1))
       }.width('100%')
       if (this.channelIndex === 0) {
         Row({ space: 8 }) {

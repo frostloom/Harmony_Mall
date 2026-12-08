@@ -82,9 +82,9 @@ struct MainPage {
         if (index === 2 && this.cartList.length > 0) {
           Text(this.cartCount()).fontSize(10).fontColor(T.white).height(16).constraintSize({ minWidth: 16 })
             .padding({ left: 4, right: 4 }).textAlign(TextAlign.Center).backgroundColor(T.accent).borderRadius(8)
-            .translate({ x: 7, y: -3 }).accessibilityText('购物车' + this.cartCount() + '件商品')
+            .align(Alignment.TopEnd).accessibilityText('购物车' + this.cartCount() + '件商品')
         }
-      }.width(38).height(this.careMode ? 32 : 28)
+      }.width(44).height(this.careMode ? 36 : 32)
       Text(name).fontColor(this.currentIndex === index ? T.accent : T.muted)
         .fontSize(this.careMode ? 18 : 11).fontWeight(this.currentIndex === index ? FontWeight.Medium : FontWeight.Normal)
     }.width('100%').height('100%').justifyContent(FlexAlign.Center).backgroundColor(T.white)
