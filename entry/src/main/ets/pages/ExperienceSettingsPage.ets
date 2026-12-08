@@ -80,7 +80,7 @@ struct ExperienceSettingsPage {
   build() {
     Column() {
       Row() {
-        Button('‹', { type: ButtonType.Normal }).width(48).height(48).fontSize(32).fontColor(T.text)
+        Button('‹', { type: ButtonType.Normal }).width(48).height(48).padding(0).fontSize(32).fontColor(T.text)
           .backgroundColor(Color.Transparent).accessibilityText('返回').enabled(!this.saving && !this.opening).onClick(() => this.leave())
         Text('我的浏览偏好').fontSize(this.careMode ? 24 : 20).fontWeight(FontWeight.Bold).fontColor(T.text)
         Blank()

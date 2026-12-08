@@ -137,8 +137,9 @@ export struct ProfileView {
             }.width('100%')
           }.layoutWeight(1).alignItems(HorizontalAlign.Start)
           Text('›').fontSize(26).fontColor(T.subtle)
-        }.width('100%').height('100%').alignItems(VerticalAlign.Center)
-      }.width('100%').height(this.careMode ? 96 : 72).backgroundColor(Color.Transparent).padding(0).borderRadius(12)
+        }.width('100%').padding({ top: 8, bottom: 8 }).alignItems(VerticalAlign.Center)
+      }.width('100%').constraintSize({ minHeight: this.careMode ? 96 : 72 })
+        .backgroundColor(Color.Transparent).padding(0).borderRadius(12)
         .accessibilityText('编辑账户资料，' + this.nickname).onClick(() => this.openPage('pages/AccountSettingsPage'))
       Row() {
         this.metric(this.couponCount, '优惠券', () => this.openPage('pages/CouponListPage'))
@@ -252,8 +253,10 @@ export struct ProfileView {
         }.width('100%').alignItems(VerticalAlign.Top)
         Row({ space: 10 }) {
           Button('浏览偏好', { type: ButtonType.Normal }).layoutWeight(1).height(56).fontSize(20)
+            .padding({ left: 6, right: 6 })
             .fontColor(T.accent).backgroundColor(T.header).borderRadius(12).onClick(() => this.openPage('pages/ExperienceSettingsPage'))
           Button('账户资料', { type: ButtonType.Normal }).layoutWeight(1).height(56).fontSize(20)
+            .padding({ left: 6, right: 6 })
             .fontColor(T.text).backgroundColor(T.background).borderRadius(12).onClick(() => this.openPage('pages/AccountSettingsPage'))
         }.width('100%')
       }.width('100%').padding(16).backgroundColor(T.white).borderRadius(20)
@@ -278,10 +281,12 @@ export struct ProfileView {
           Button({ type: ButtonType.Normal }) {
             Column({ space: 7 }) {
               Text(label).fontSize(this.careMode ? 21 : 18).fontWeight(this.recommendation === index ? FontWeight.Bold : FontWeight.Normal)
-                .fontColor(this.recommendation === index ? T.text : T.muted).maxLines(1).width('100%').textAlign(TextAlign.Center)
+                .fontColor(this.recommendation === index ? T.text : T.muted).maxLines(2).width('100%').textAlign(TextAlign.Center)
+                .lineHeight(this.careMode ? 28 : 24).textOverflow({ overflow: TextOverflow.Ellipsis })
               Row().height(3).width(24).borderRadius(2).backgroundColor(this.recommendation === index ? T.accent : Color.Transparent)
-            }.width('100%').height('100%').justifyContent(FlexAlign.Center).alignItems(HorizontalAlign.Center)
-          }.layoutWeight(1).height(this.careMode ? 60 : 52).padding(0).backgroundColor(Color.Transparent).borderRadius(8)
+            }.width('100%').padding({ top: 10, bottom: 10 }).alignItems(HorizontalAlign.Center)
+          }.layoutWeight(1).constraintSize({ minHeight: this.careMode ? 60 : 52 })
+            .padding(0).backgroundColor(Color.Transparent).borderRadius(8)
             .accessibilityText(label + (this.recommendation === index ? '，已选中' : ''))
             .onClick(() => this.recommendation = index)
         }, (label: string) => label)

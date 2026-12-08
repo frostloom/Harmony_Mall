@@ -53,7 +53,7 @@ struct SearchResultPage {
         this.sortTab('新品', this.sortOrder === 'new', () => this.sortOrder = 'new')
         this.sortTab(this.sortOrder === 'desc' ? '价格 ↓' : '价格 ↑', this.sortOrder === 'asc' || this.sortOrder === 'desc',
           () => this.sortOrder = this.sortOrder === 'asc' ? 'desc' : 'asc')
-        this.sortTab('筛选' + (this.selectedCategoryIndex > 0 ? ' · 1' : ''), this.selectedCategoryIndex > 0,
+        this.sortTab('筛选', this.selectedCategoryIndex > 0,
           (): void => { this.filterDialogController.open(); })
       }.width('100%').backgroundColor(T.white)
       Row({ space: 10 }) {

@@ -21,7 +21,8 @@ export struct CategoryPage {
 
   @Builder
   private sortButton(label: string, value: string) {
-    Button(label, { type: ButtonType.Normal }).height(this.careMode ? 52 : 44).fontSize(this.careMode ? 19 : 13)
+    Button(label, { type: ButtonType.Normal }).layoutWeight(1).height(this.careMode ? 52 : 44)
+      .padding({ left: 6, right: 6 }).fontSize(this.careMode ? 19 : 13)
       .fontColor(this.sortOrder === value ? T.accent : T.muted).backgroundColor(Color.Transparent).borderRadius(10)
       .fontWeight(this.sortOrder === value ? FontWeight.Medium : FontWeight.Normal)
       .accessibilityText(label + (this.sortOrder === value ? '，已选中' : ''))
@@ -38,8 +39,8 @@ export struct CategoryPage {
             Row({ space: 6 }) {
               Image(this.compactList ? $r('app.media.orange_ic_categories') : $r('app.media.orange_ic_list')).width(19).height(19)
               Text(this.compactList ? '双列' : '单列').fontSize(12).fontColor(T.muted)
-            }
-          }.height(44).backgroundColor(T.white).borderRadius(12)
+            }.width('100%').height('100%').justifyContent(FlexAlign.Center).alignItems(VerticalAlign.Center)
+          }.width(76).height(44).padding(0).backgroundColor(T.white).borderRadius(12)
             .accessibilityText(this.compactList ? '切换瀑布流视图' : '切换列表视图')
             .onClick(() => this.compactList = !this.compactList)
         }
@@ -62,13 +63,14 @@ export struct CategoryPage {
         this.sortButton('综合', '')
         this.sortButton('新品', 'new')
         Button(this.sortOrder === 'desc' ? '价格 ↓' : '价格 ↑', { type: ButtonType.Normal })
-          .height(this.careMode ? 52 : 44).fontSize(this.careMode ? 19 : 13)
+          .layoutWeight(1).height(this.careMode ? 52 : 44).padding({ left: 6, right: 6 })
+          .fontSize(this.careMode ? 19 : 13)
           .fontColor(this.sortOrder === 'asc' || this.sortOrder === 'desc' ? T.accent : T.muted)
           .backgroundColor(Color.Transparent).borderRadius(10)
           .accessibilityText(this.sortOrder === 'asc' ? '价格从低到高，再点切换高到低' : '按价格从低到高排序')
           .onClick(() => this.sortOrder = this.sortOrder === 'asc' ? 'desc' : 'asc')
-        Blank()
-        Text(this.resultCount() + '件').fontSize(this.careMode ? 17 : 12).fontColor(T.muted).padding({ right: 6 })
+        Text(this.resultCount() + '件').fontSize(this.careMode ? 17 : 12).fontColor(T.muted)
+          .width(this.careMode ? 54 : 42).textAlign(TextAlign.End).maxLines(1)
       }.width('100%').padding({ left: 6, right: 12 })
       WaterFlowComponent({
         searchKeyword: $searchKeyword, titleIndex: $categoryIndex, scroller: this.listScroller,

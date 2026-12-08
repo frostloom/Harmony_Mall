@@ -195,6 +195,7 @@ struct OnboardingPage {
           .accessibilityText(this.careMode ? '切换标准版' : '切换大字关怀版').onClick(() => this.careMode = !this.careMode)
         if (this.reviewing) {
           Button('关闭').height(44).fontSize(15).fontColor(T.muted).backgroundColor(Color.Transparent).enabled(!this.saving)
+            .padding({ left: 8, right: 8 })
             .onClick(() => router.back())
         } else if (this.step === 0) {
           Button('跳过介绍').height(44).fontSize(14).fontColor(T.muted).backgroundColor(Color.Transparent).enabled(!this.saving)
@@ -222,6 +223,7 @@ struct OnboardingPage {
         Row({ space: 12 }) {
           if (this.step > 0) {
             Button('上一步').width(this.careMode ? 100 : 88).height(52).fontSize(this.careMode ? 19 : 16)
+              .padding({ left: 8, right: 8 })
               .fontColor(T.text).backgroundColor(T.white).border({ width: 1, color: T.border }).enabled(!this.saving)
               .onClick(() => this.move(this.step - 1))
           }

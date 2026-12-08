@@ -55,22 +55,23 @@ export default struct QuickAddDialog {
       Row() {
         Text('选择规格').fontSize(this.careMode ? 25 : 19).fontWeight(FontWeight.Bold).fontColor(T.text)
         Blank()
-        Button('×', { type: ButtonType.Circle }).width(44).height(44).fontSize(26)
+        Button('×', { type: ButtonType.Circle }).width(44).height(44).fontSize(26).padding(0)
           .fontColor(T.muted).backgroundColor(T.background).accessibilityText('关闭规格选择')
           .enabled(!this.saving).onClick(() => this.controller.close())
       }.width('100%')
-      Row({ space: 14 }) {
-        Image(this.item.image_url).width(82).height(82).objectFit(ImageFit.Contain)
-          .padding(6).borderRadius(10).backgroundColor(T.photo)
-        Column({ space: 5 }) {
-          Text(this.item.name).fontSize(this.careMode ? 21 : 15).fontColor(T.text).maxLines(2)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-          Text(this.item.price).fontSize(this.careMode ? 30 : 24).fontWeight(FontWeight.Bold).fontColor(T.accent)
-          Text(this.selectionHint()).fontSize(this.careMode ? 18 : 12).fontColor(T.muted).maxLines(2)
-        }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-      }.width('100%')
       Scroll() {
         Column({ space: 12 }) {
+          Row({ space: 14 }) {
+            Image(this.item.image_url).width(82).height(82).objectFit(ImageFit.Contain)
+              .padding(6).borderRadius(10).backgroundColor(T.photo)
+            Column({ space: 5 }) {
+              Text(this.item.name).fontSize(this.careMode ? 21 : 15).fontColor(T.text).maxLines(2)
+                .width('100%').textOverflow({ overflow: TextOverflow.Ellipsis })
+              Text(this.item.price).fontSize(this.careMode ? 30 : 24).fontWeight(FontWeight.Bold).fontColor(T.accent)
+                .width('100%')
+              Text(this.selectionHint()).fontSize(this.careMode ? 18 : 12).fontColor(T.muted).width('100%')
+            }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+          }.width('100%').alignItems(VerticalAlign.Top).margin({ bottom: 4 })
           if (this.item.colors && this.item.colors.length > 0) {
             Text('颜色').fontSize(this.careMode ? 21 : 14).fontWeight(FontWeight.Medium).fontColor(T.text).width('100%')
             Flex({ wrap: FlexWrap.Wrap }) {
@@ -103,11 +104,11 @@ export default struct QuickAddDialog {
           Row() {
             Text('数量').fontSize(this.careMode ? 21 : 14).fontWeight(FontWeight.Medium).fontColor(T.text)
             Blank()
-            Button('−', { type: ButtonType.Normal }).width(48).height(48).fontSize(24)
+            Button('−', { type: ButtonType.Normal }).width(48).height(48).fontSize(24).padding(0)
               .backgroundColor(T.background).fontColor(T.text).borderRadius(8).accessibilityText('减少数量')
               .enabled(this.quantity > 1 && !this.saving).onClick(() => this.quantity -= 1)
             Text(this.quantity.toString()).fontSize(this.careMode ? 22 : 17).fontColor(T.text).width(48).textAlign(TextAlign.Center)
-            Button('+', { type: ButtonType.Normal }).width(48).height(48).fontSize(24)
+            Button('+', { type: ButtonType.Normal }).width(48).height(48).fontSize(24).padding(0)
               .backgroundColor(T.background).fontColor(T.text).borderRadius(8).accessibilityText('增加数量')
               .enabled(this.quantity < 99 && !this.saving).onClick(() => this.quantity += 1)
           }.width('100%').margin({ top: 4, bottom: 8 })

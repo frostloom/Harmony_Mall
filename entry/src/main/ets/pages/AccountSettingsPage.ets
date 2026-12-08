@@ -159,10 +159,10 @@ export struct AccountSettingsView {
   @Builder
   HeaderArea() {
     Row({ space: 8 }) {
-      Button('‹', { type: ButtonType.Normal }).width(44).height(48).fontSize(32).fontColor(T.text)
+      Button('‹', { type: ButtonType.Normal }).width(44).height(48).padding(0).fontSize(32).fontColor(T.text)
         .backgroundColor(Color.Transparent).accessibilityText('返回个人中心').onClick(() => router.back())
       Text('账户资料').fontSize(T.font(21, this.careMode)).fontWeight(FontWeight.Bold).fontColor(T.text)
-      Blank()
+        .layoutWeight(1).maxLines(1)
       Image($r('app.media.haowu_brand_mark')).width(28).height(28).margin({ right: 16 })
     }.width('100%').padding({ top: this.getSafeTop() + 4 }).backgroundColor(T.header)
   }
@@ -176,7 +176,7 @@ export struct AccountSettingsView {
           .fontWeight(FontWeight.Bold)
           .fontColor(T.text)
       }
-      .padding({ left: 16, right: 16, top: 14, bottom: 10 })
+      .width('100%').padding({ left: 16, right: 16, top: 14, bottom: 10 })
 
       this.ProfileItem('昵称', this.nickname, () => this.handleChangeNickname())
       this.ProfileItemReadOnly('用户名', this.currentUsername)
@@ -186,7 +186,7 @@ export struct AccountSettingsView {
     }
     .width(Const.FULL_WIDTH)
     .backgroundColor(Color.White)
-    .borderRadius(18)
+    .borderRadius(18).clip(true)
     .shadow({ color: T.shadow, radius: 14, offsetY: 8 })
     .margin({ top: 12 })
   }
@@ -200,43 +200,41 @@ export struct AccountSettingsView {
           .fontWeight(FontWeight.Bold)
           .fontColor(T.text)
       }
-      .padding({ left: 16, right: 16, top: 14, bottom: 10 })
+      .width('100%').padding({ left: 16, right: 16, top: 14, bottom: 10 })
 
       this.ProfileItem('邮箱', this.email, () => this.handleChangeEmail())
       this.ProfileItem('手机号', this.phone, () => this.handleChangePhone())
     }
     .width(Const.FULL_WIDTH)
     .backgroundColor(Color.White)
-    .borderRadius(18)
+    .borderRadius(18).clip(true)
     .shadow({ color: T.shadow, radius: 14, offsetY: 8 })
     .margin({ top: 12 })
   }
 
   @Builder
   ProfileItem(label: string, value: string, onClick: () => void) {
-    Row() {
-      Text(label)
-        .fontSize(T.font(15, this.careMode))
-        .fontColor(T.text)
-        .fontWeight(FontWeight.Medium)
-      Blank()
-      Row() {
+    Column({ space: this.careMode ? 6 : 0 }) {
+      if (this.careMode) {
+        Text(label).fontSize(T.font(15, true)).fontColor(T.text).fontWeight(FontWeight.Medium).width('100%')
+      }
+      Row({ space: 12 }) {
+        if (!this.careMode) {
+          Text(label).fontSize(15).fontColor(T.text).fontWeight(FontWeight.Medium)
+        }
         Text(value)
           .fontSize(T.font(15, this.careMode))
-          .fontColor(value === '未设置' ? '#BBBBBB' : T.text)
-          .maxLines(1)
+          .fontColor(value === '未设置' ? T.subtle : T.text)
+          .maxLines(this.careMode ? 2 : 1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .layoutWeight(1)
-          .textAlign(TextAlign.End)
+          .textAlign(this.careMode ? TextAlign.Start : TextAlign.End)
         Image($r('app.media.ic_more'))
           .width(16)
           .height(16)
-          .margin({ left: 8 })
           .rotate({ angle: 180 })
           .fillColor('#CCCCCC')
-      }
-      .layoutWeight(1)
-      .justifyContent(FlexAlign.End)
+      }.width('100%').alignItems(VerticalAlign.Center)
     }
     .width(Const.FULL_WIDTH)
     .padding({ left: 16, right: 16, top: 14, bottom: 14 })
@@ -254,17 +252,18 @@ export struct AccountSettingsView {
 
   @Builder
   ProfileItemReadOnly(label: string, value: string) {
-    Row() {
-      Text(label)
-        .fontSize(T.font(15, this.careMode))
-        .fontColor(T.text)
-        .fontWeight(FontWeight.Medium)
-      Blank()
-      Text(value)
-        .fontSize(T.font(15, this.careMode))
-        .fontColor(T.muted)
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
+    Column({ space: this.careMode ? 6 : 0 }) {
+      if (this.careMode) {
+        Text(label).fontSize(T.font(15, true)).fontColor(T.text).fontWeight(FontWeight.Medium).width('100%')
+      }
+      Row({ space: 12 }) {
+        if (!this.careMode) {
+          Text(label).fontSize(15).fontColor(T.text).fontWeight(FontWeight.Medium)
+        }
+        Text(value).fontSize(T.font(15, this.careMode)).fontColor(T.muted)
+          .layoutWeight(1).maxLines(this.careMode ? 2 : 1).textOverflow({ overflow: TextOverflow.Ellipsis })
+          .textAlign(this.careMode ? TextAlign.Start : TextAlign.End)
+      }.width('100%')
     }
     .width(Const.FULL_WIDTH)
     .padding({ left: 16, right: 16, top: 14, bottom: 14 })
@@ -277,12 +276,12 @@ export struct AccountSettingsView {
 
   @Builder
   RecordItem(label: string, onClick: () => void) {
-    Row() {
+    Row({ space: 12 }) {
       Text(label)
         .fontSize(T.font(15, this.careMode))
         .fontColor(T.text)
         .fontWeight(FontWeight.Medium)
-      Blank()
+        .layoutWeight(1)
       Image($r('app.media.ic_more'))
         .width(16)
         .height(16)
@@ -446,55 +445,61 @@ export struct AccountSettingsView {
   @Builder
   EmailDialog() {
     Column() {
-      Column() {
-        Text('修改邮箱')
-          .fontSize(T.font(18, this.careMode))
-          .fontWeight(FontWeight.Bold)
-          .margin({ bottom: 20 })
+      Scroll() {
+        Column() {
+          Text('修改邮箱')
+            .fontSize(T.font(18, this.careMode))
+            .fontWeight(FontWeight.Bold)
+            .margin({ bottom: 20 })
 
-        TextInput({ placeholder: '请输入邮箱', text: this.newEmail })
+          TextInput({ placeholder: '请输入邮箱', text: this.newEmail })
+            .width('100%')
+            .height(this.careMode ? 56 : 48)
+            .fontSize(T.font(16, this.careMode))
+            .backgroundColor(T.photo)
+            .borderRadius(8)
+            .padding({ left: 16, right: 16 })
+            .margin({ bottom: 20 })
+            .onChange((value: string) => {
+              this.newEmail = value;
+            })
+
+          Row() {
+            Button('取消')
+              .height(this.careMode ? 56 : 48).padding({ left: 8, right: 8 })
+              .fontSize(T.font(16, this.careMode))
+              .fontColor(T.muted)
+              .backgroundColor(T.border)
+              .layoutWeight(1)
+              .onClick(() => {
+                this.showEmailDialog = false;
+                this.newEmail = '';
+              })
+
+            Button('确定')
+              .height(this.careMode ? 56 : 48).padding({ left: 8, right: 8 })
+              .fontSize(T.font(16, this.careMode))
+              .fontColor(Color.White)
+              .backgroundColor($r('app.color.focus_color'))
+              .layoutWeight(1)
+              .margin({ left: 12 })
+              .onClick(() => {
+                this.confirmChangeEmail();
+              })
+          }
           .width('100%')
-          .height(this.careMode ? 56 : 48)
-          .fontSize(T.font(16, this.careMode))
-          .backgroundColor(T.photo)
-          .borderRadius(8)
-          .padding({ left: 16, right: 16 })
-          .margin({ bottom: 20 })
-          .onChange((value: string) => {
-            this.newEmail = value;
-          })
-
-        Row() {
-          Button('取消')
-            .fontSize(T.font(16, this.careMode))
-            .fontColor(T.muted)
-            .backgroundColor(T.border)
-            .layoutWeight(1)
-            .onClick(() => {
-              this.showEmailDialog = false;
-              this.newEmail = '';
-            })
-
-          Button('确定')
-            .fontSize(T.font(16, this.careMode))
-            .fontColor(Color.White)
-            .backgroundColor($r('app.color.focus_color'))
-            .layoutWeight(1)
-            .margin({ left: 12 })
-            .onClick(() => {
-              this.confirmChangeEmail();
-            })
         }
         .width('100%')
-      }
-      .width(this.careMode ? '92%' : '86%')
-      .onClick((): void => {})
-      .padding(24)
-      .backgroundColor(Color.White)
-      .borderRadius(12)
+        .onClick((): void => {})
+        .padding(24)
+        .backgroundColor(Color.White)
+        .borderRadius(12)
+      }.width(this.careMode ? '92%' : '86%').constraintSize({ maxHeight: '100%' })
+        .scrollBar(BarState.Auto).borderRadius(12).clip(true).onClick((): void => {})
     }
     .width('100%')
     .height('100%')
+    .padding({ top: this.getSafeTop() + 16, bottom: this.getUIContext().px2vp(this.bottomInset) + 16 })
     .backgroundColor('rgba(0, 0, 0, 0.5)')
     .justifyContent(FlexAlign.Center)
     .onClick(() => {
@@ -506,56 +511,62 @@ export struct AccountSettingsView {
   @Builder
   PhoneDialog() {
     Column() {
-      Column() {
-        Text('修改手机号')
-          .fontSize(T.font(18, this.careMode))
-          .fontWeight(FontWeight.Bold)
-          .margin({ bottom: 20 })
+      Scroll() {
+        Column() {
+          Text('修改手机号')
+            .fontSize(T.font(18, this.careMode))
+            .fontWeight(FontWeight.Bold)
+            .margin({ bottom: 20 })
 
-        TextInput({ placeholder: '请输入手机号', text: this.newPhone })
+          TextInput({ placeholder: '请输入手机号', text: this.newPhone })
+            .width('100%')
+            .height(this.careMode ? 56 : 48)
+            .fontSize(T.font(16, this.careMode))
+            .backgroundColor(T.photo)
+            .borderRadius(8)
+            .padding({ left: 16, right: 16 })
+            .margin({ bottom: 20 })
+            .type(InputType.PhoneNumber)
+            .onChange((value: string) => {
+              this.newPhone = value;
+            })
+
+          Row() {
+            Button('取消')
+              .height(this.careMode ? 56 : 48).padding({ left: 8, right: 8 })
+              .fontSize(T.font(16, this.careMode))
+              .fontColor(T.muted)
+              .backgroundColor(T.border)
+              .layoutWeight(1)
+              .onClick(() => {
+                this.showPhoneDialog = false;
+                this.newPhone = '';
+              })
+
+            Button('确定')
+              .height(this.careMode ? 56 : 48).padding({ left: 8, right: 8 })
+              .fontSize(T.font(16, this.careMode))
+              .fontColor(Color.White)
+              .backgroundColor($r('app.color.focus_color'))
+              .layoutWeight(1)
+              .margin({ left: 12 })
+              .onClick(() => {
+                this.confirmChangePhone();
+              })
+          }
           .width('100%')
-          .height(this.careMode ? 56 : 48)
-          .fontSize(T.font(16, this.careMode))
-          .backgroundColor(T.photo)
-          .borderRadius(8)
-          .padding({ left: 16, right: 16 })
-          .margin({ bottom: 20 })
-          .type(InputType.PhoneNumber)
-          .onChange((value: string) => {
-            this.newPhone = value;
-          })
-
-        Row() {
-          Button('取消')
-            .fontSize(T.font(16, this.careMode))
-            .fontColor(T.muted)
-            .backgroundColor(T.border)
-            .layoutWeight(1)
-            .onClick(() => {
-              this.showPhoneDialog = false;
-              this.newPhone = '';
-            })
-
-          Button('确定')
-            .fontSize(T.font(16, this.careMode))
-            .fontColor(Color.White)
-            .backgroundColor($r('app.color.focus_color'))
-            .layoutWeight(1)
-            .margin({ left: 12 })
-            .onClick(() => {
-              this.confirmChangePhone();
-            })
         }
         .width('100%')
-      }
-      .width(this.careMode ? '92%' : '86%')
-      .onClick((): void => {})
-      .padding(24)
-      .backgroundColor(Color.White)
-      .borderRadius(12)
+        .onClick((): void => {})
+        .padding(24)
+        .backgroundColor(Color.White)
+        .borderRadius(12)
+      }.width(this.careMode ? '92%' : '86%').constraintSize({ maxHeight: '100%' })
+        .scrollBar(BarState.Auto).borderRadius(12).clip(true).onClick((): void => {})
     }
     .width('100%')
     .height('100%')
+    .padding({ top: this.getSafeTop() + 16, bottom: this.getUIContext().px2vp(this.bottomInset) + 16 })
     .backgroundColor('rgba(0, 0, 0, 0.5)')
     .justifyContent(FlexAlign.Center)
     .onClick(() => {
@@ -567,66 +578,72 @@ export struct AccountSettingsView {
   @Builder
   AvatarDialog() {
     Column() {
-      Column() {
-        Text('选择头像')
-          .fontSize(T.font(18, this.careMode))
-          .fontWeight(FontWeight.Bold)
-          .margin({ bottom: 20 })
+      Scroll() {
+        Column() {
+          Text('选择头像')
+            .fontSize(T.font(18, this.careMode))
+            .fontWeight(FontWeight.Bold)
+            .margin({ bottom: 20 })
 
-        Text('请输入头像图片URL')
-          .fontSize(T.font(14, this.careMode))
-          .fontColor(T.muted)
-          .margin({ bottom: 12 })
-
-        TextInput({ placeholder: '例如：https://example.com/avatar.jpg', text: this.userAvatar })
-          .width('100%')
-          .height(this.careMode ? 56 : 48)
-          .fontSize(T.font(14, this.careMode))
-          .backgroundColor(T.photo)
-          .borderRadius(8)
-          .padding({ left: 16, right: 16 })
-          .margin({ bottom: 20 })
-          .onChange((value: string) => {
-            this.userAvatar = value;
-          })
-
-        Row() {
-          Button('取消')
-            .fontSize(T.font(16, this.careMode))
+          Text('请输入头像图片URL')
+            .fontSize(T.font(14, this.careMode))
             .fontColor(T.muted)
-            .backgroundColor(T.border)
-            .layoutWeight(1)
-            .onClick(() => {
-              this.showAvatarDialog = false;
+            .margin({ bottom: 12 })
+
+          TextInput({ placeholder: '请输入图片地址（URL）', text: this.userAvatar })
+            .width('100%')
+            .height(this.careMode ? 56 : 48)
+            .fontSize(T.font(14, this.careMode))
+            .backgroundColor(T.photo)
+            .borderRadius(8)
+            .padding({ left: 16, right: 16 })
+            .margin({ bottom: 20 })
+            .onChange((value: string) => {
+              this.userAvatar = value;
             })
 
-          Button('确定')
-            .fontSize(T.font(16, this.careMode))
-            .fontColor(Color.White)
-            .backgroundColor($r('app.color.focus_color'))
-            .layoutWeight(1)
-            .margin({ left: 12 })
-            .onClick(async () => {
-              const success = await UserManager.updateUserProfile({ avatar: this.userAvatar });
-              if (success) {
+          Row() {
+            Button('取消')
+              .height(this.careMode ? 56 : 48).padding({ left: 8, right: 8 })
+              .fontSize(T.font(16, this.careMode))
+              .fontColor(T.muted)
+              .backgroundColor(T.border)
+              .layoutWeight(1)
+              .onClick(() => {
                 this.showAvatarDialog = false;
-                await this.loadUserData();
-                promptAction.showToast({ message: '头像修改成功' });
-              } else {
-                promptAction.showToast({ message: '头像修改失败' });
-              }
-            })
+              })
+
+            Button('确定')
+              .height(this.careMode ? 56 : 48).padding({ left: 8, right: 8 })
+              .fontSize(T.font(16, this.careMode))
+              .fontColor(Color.White)
+              .backgroundColor($r('app.color.focus_color'))
+              .layoutWeight(1)
+              .margin({ left: 12 })
+              .onClick(async () => {
+                const success = await UserManager.updateUserProfile({ avatar: this.userAvatar });
+                if (success) {
+                  this.showAvatarDialog = false;
+                  await this.loadUserData();
+                  promptAction.showToast({ message: '头像修改成功' });
+                } else {
+                  promptAction.showToast({ message: '头像修改失败' });
+                }
+              })
+          }
+          .width('100%')
         }
         .width('100%')
-      }
-      .width(this.careMode ? '92%' : '86%')
-      .onClick((): void => {})
-      .padding(24)
-      .backgroundColor(Color.White)
-      .borderRadius(12)
+        .onClick((): void => {})
+        .padding(24)
+        .backgroundColor(Color.White)
+        .borderRadius(12)
+      }.width(this.careMode ? '92%' : '86%').constraintSize({ maxHeight: '100%' })
+        .scrollBar(BarState.Auto).borderRadius(12).clip(true).onClick((): void => {})
     }
     .width('100%')
     .height('100%')
+    .padding({ top: this.getSafeTop() + 16, bottom: this.getUIContext().px2vp(this.bottomInset) + 16 })
     .backgroundColor('rgba(0, 0, 0, 0.5)')
     .justifyContent(FlexAlign.Center)
     .onClick(() => {
@@ -637,55 +654,61 @@ export struct AccountSettingsView {
   @Builder
   NicknameDialog() {
     Column() {
-      Column() {
-        Text('修改昵称')
-          .fontSize(T.font(18, this.careMode))
-          .fontWeight(FontWeight.Bold)
-          .margin({ bottom: 20 })
+      Scroll() {
+        Column() {
+          Text('修改昵称')
+            .fontSize(T.font(18, this.careMode))
+            .fontWeight(FontWeight.Bold)
+            .margin({ bottom: 20 })
 
-        TextInput({ placeholder: '请输入昵称', text: this.newNickname })
+          TextInput({ placeholder: '请输入昵称', text: this.newNickname })
+            .width('100%')
+            .height(this.careMode ? 56 : 48)
+            .fontSize(T.font(16, this.careMode))
+            .backgroundColor(T.photo)
+            .borderRadius(8)
+            .padding({ left: 16, right: 16 })
+            .margin({ bottom: 20 })
+            .onChange((value: string) => {
+              this.newNickname = value;
+            })
+
+          Row() {
+            Button('取消')
+              .height(this.careMode ? 56 : 48).padding({ left: 8, right: 8 })
+              .fontSize(T.font(16, this.careMode))
+              .fontColor(T.muted)
+              .backgroundColor(T.border)
+              .layoutWeight(1)
+              .onClick(() => {
+                this.showNicknameDialog = false;
+                this.newNickname = '';
+              })
+
+            Button('确定')
+              .height(this.careMode ? 56 : 48).padding({ left: 8, right: 8 })
+              .fontSize(T.font(16, this.careMode))
+              .fontColor(Color.White)
+              .backgroundColor($r('app.color.focus_color'))
+              .layoutWeight(1)
+              .margin({ left: 12 })
+              .onClick(() => {
+                this.confirmChangeNickname();
+              })
+          }
           .width('100%')
-          .height(this.careMode ? 56 : 48)
-          .fontSize(T.font(16, this.careMode))
-          .backgroundColor(T.photo)
-          .borderRadius(8)
-          .padding({ left: 16, right: 16 })
-          .margin({ bottom: 20 })
-          .onChange((value: string) => {
-            this.newNickname = value;
-          })
-
-        Row() {
-          Button('取消')
-            .fontSize(T.font(16, this.careMode))
-            .fontColor(T.muted)
-            .backgroundColor(T.border)
-            .layoutWeight(1)
-            .onClick(() => {
-              this.showNicknameDialog = false;
-              this.newNickname = '';
-            })
-
-          Button('确定')
-            .fontSize(T.font(16, this.careMode))
-            .fontColor(Color.White)
-            .backgroundColor($r('app.color.focus_color'))
-            .layoutWeight(1)
-            .margin({ left: 12 })
-            .onClick(() => {
-              this.confirmChangeNickname();
-            })
         }
         .width('100%')
-      }
-      .width(this.careMode ? '92%' : '86%')
-      .onClick((): void => {})
-      .padding(24)
-      .backgroundColor(Color.White)
-      .borderRadius(12)
+        .onClick((): void => {})
+        .padding(24)
+        .backgroundColor(Color.White)
+        .borderRadius(12)
+      }.width(this.careMode ? '92%' : '86%').constraintSize({ maxHeight: '100%' })
+        .scrollBar(BarState.Auto).borderRadius(12).clip(true).onClick((): void => {})
     }
     .width('100%')
     .height('100%')
+    .padding({ top: this.getSafeTop() + 16, bottom: this.getUIContext().px2vp(this.bottomInset) + 16 })
     .backgroundColor('rgba(0, 0, 0, 0.5)')
     .justifyContent(FlexAlign.Center)
     .onClick(() => {
@@ -697,65 +720,70 @@ export struct AccountSettingsView {
   @Builder
   GenderDialog() {
     Column() {
-      Column() {
-        Text('选择性别')
-          .fontSize(T.font(18, this.careMode))
-          .fontWeight(FontWeight.Bold)
-          .margin({ bottom: 20 })
-
+      Scroll() {
         Column() {
-          Button('男')
-            .width('100%')
-            .height(this.careMode ? 56 : 48)
-            .fontSize(T.font(16, this.careMode))
-            .fontColor(T.text)
-            .backgroundColor(T.photo)
-            .margin({ bottom: 12 })
-            .onClick(() => {
-              this.confirmChangeGender('男');
-            })
-
-          Button('女')
-            .width('100%')
-            .height(this.careMode ? 56 : 48)
-            .fontSize(T.font(16, this.careMode))
-            .fontColor(T.text)
-            .backgroundColor(T.photo)
-            .margin({ bottom: 12 })
-            .onClick(() => {
-              this.confirmChangeGender('女');
-            })
-
-          Button('保密')
-            .width('100%')
-            .height(this.careMode ? 56 : 48)
-            .fontSize(T.font(16, this.careMode))
-            .fontColor(T.text)
-            .backgroundColor(T.photo)
+          Text('选择性别')
+            .fontSize(T.font(18, this.careMode))
+            .fontWeight(FontWeight.Bold)
             .margin({ bottom: 20 })
+
+          Column() {
+            Button('男')
+              .width('100%')
+              .height(this.careMode ? 56 : 48)
+              .fontSize(T.font(16, this.careMode))
+              .fontColor(T.text)
+              .backgroundColor(T.photo)
+              .margin({ bottom: 12 })
+              .onClick(() => {
+                this.confirmChangeGender('男');
+              })
+
+            Button('女')
+              .width('100%')
+              .height(this.careMode ? 56 : 48)
+              .fontSize(T.font(16, this.careMode))
+              .fontColor(T.text)
+              .backgroundColor(T.photo)
+              .margin({ bottom: 12 })
+              .onClick(() => {
+                this.confirmChangeGender('女');
+              })
+
+            Button('保密')
+              .width('100%')
+              .height(this.careMode ? 56 : 48)
+              .fontSize(T.font(16, this.careMode))
+              .fontColor(T.text)
+              .backgroundColor(T.photo)
+              .margin({ bottom: 20 })
+              .onClick(() => {
+                this.confirmChangeGender('保密');
+              })
+          }
+          .width('100%')
+
+          Button('取消')
+            .height(this.careMode ? 56 : 48).padding({ left: 8, right: 8 })
+            .width('100%')
+            .fontSize(T.font(16, this.careMode))
+            .fontColor(T.muted)
+            .backgroundColor(T.border)
             .onClick(() => {
-              this.confirmChangeGender('保密');
+              this.showGenderDialog = false;
             })
         }
         .width('100%')
-
-        Button('取消')
-          .width('100%')
-          .fontSize(T.font(16, this.careMode))
-          .fontColor(T.muted)
-          .backgroundColor(T.border)
-          .onClick(() => {
-            this.showGenderDialog = false;
-          })
-      }
-      .width(this.careMode ? '92%' : '86%')
-      .onClick((): void => {})
-      .padding(24)
-      .backgroundColor(Color.White)
-      .borderRadius(12)
+        .onClick((): void => {})
+        .padding(24)
+        .backgroundColor(Color.White)
+        .borderRadius(12)
+      }.width(this.careMode ? '92%' : '86%').constraintSize({ maxHeight: '100%' })
+        .scrollBar(BarState.Auto).borderRadius(12).clip(true).onClick((): void => {})
     }
     .width('100%')
     .height('100%')
+    .padding({ top: this.getSafeTop() + 16, bottom: this.getUIContext().px2vp(this.bottomInset) + 16 })
     .backgroundColor('rgba(0, 0, 0, 0.5)')
     .justifyContent(FlexAlign.Center)
     .onClick(() => {
@@ -766,55 +794,61 @@ export struct AccountSettingsView {
   @Builder
   BirthdayDialog() {
     Column() {
-      Column() {
-        Text('修改生日')
-          .fontSize(T.font(18, this.careMode))
-          .fontWeight(FontWeight.Bold)
-          .margin({ bottom: 20 })
+      Scroll() {
+        Column() {
+          Text('修改生日')
+            .fontSize(T.font(18, this.careMode))
+            .fontWeight(FontWeight.Bold)
+            .margin({ bottom: 20 })
 
-        TextInput({ placeholder: '请输入生日 (例如: 1990-01-01)', text: this.newBirthday })
+          TextInput({ placeholder: '例如：1990-01-01', text: this.newBirthday })
+            .width('100%')
+            .height(this.careMode ? 56 : 48)
+            .fontSize(T.font(16, this.careMode))
+            .backgroundColor(T.photo)
+            .borderRadius(8)
+            .padding({ left: 16, right: 16 })
+            .margin({ bottom: 20 })
+            .onChange((value: string) => {
+              this.newBirthday = value;
+            })
+
+          Row() {
+            Button('取消')
+              .height(this.careMode ? 56 : 48).padding({ left: 8, right: 8 })
+              .fontSize(T.font(16, this.careMode))
+              .fontColor(T.muted)
+              .backgroundColor(T.border)
+              .layoutWeight(1)
+              .onClick(() => {
+                this.showBirthdayDialog = false;
+                this.newBirthday = '';
+              })
+
+            Button('确定')
+              .height(this.careMode ? 56 : 48).padding({ left: 8, right: 8 })
+              .fontSize(T.font(16, this.careMode))
+              .fontColor(Color.White)
+              .backgroundColor($r('app.color.focus_color'))
+              .layoutWeight(1)
+              .margin({ left: 12 })
+              .onClick(() => {
+                this.confirmChangeBirthday();
+              })
+          }
           .width('100%')
-          .height(this.careMode ? 56 : 48)
-          .fontSize(T.font(16, this.careMode))
-          .backgroundColor(T.photo)
-          .borderRadius(8)
-          .padding({ left: 16, right: 16 })
-          .margin({ bottom: 20 })
-          .onChange((value: string) => {
-            this.newBirthday = value;
-          })
-
-        Row() {
-          Button('取消')
-            .fontSize(T.font(16, this.careMode))
-            .fontColor(T.muted)
-            .backgroundColor(T.border)
-            .layoutWeight(1)
-            .onClick(() => {
-              this.showBirthdayDialog = false;
-              this.newBirthday = '';
-            })
-
-          Button('确定')
-            .fontSize(T.font(16, this.careMode))
-            .fontColor(Color.White)
-            .backgroundColor($r('app.color.focus_color'))
-            .layoutWeight(1)
-            .margin({ left: 12 })
-            .onClick(() => {
-              this.confirmChangeBirthday();
-            })
         }
         .width('100%')
-      }
-      .width(this.careMode ? '92%' : '86%')
-      .onClick((): void => {})
-      .padding(24)
-      .backgroundColor(Color.White)
-      .borderRadius(12)
+        .onClick((): void => {})
+        .padding(24)
+        .backgroundColor(Color.White)
+        .borderRadius(12)
+      }.width(this.careMode ? '92%' : '86%').constraintSize({ maxHeight: '100%' })
+        .scrollBar(BarState.Auto).borderRadius(12).clip(true).onClick((): void => {})
     }
     .width('100%')
     .height('100%')
+    .padding({ top: this.getSafeTop() + 16, bottom: this.getUIContext().px2vp(this.bottomInset) + 16 })
     .backgroundColor('rgba(0, 0, 0, 0.5)')
     .justifyContent(FlexAlign.Center)
     .onClick(() => {
@@ -826,55 +860,61 @@ export struct AccountSettingsView {
   @Builder
   LocationDialog() {
     Column() {
-      Column() {
-        Text('修改所在地')
-          .fontSize(T.font(18, this.careMode))
-          .fontWeight(FontWeight.Bold)
-          .margin({ bottom: 20 })
+      Scroll() {
+        Column() {
+          Text('修改所在地')
+            .fontSize(T.font(18, this.careMode))
+            .fontWeight(FontWeight.Bold)
+            .margin({ bottom: 20 })
 
-        TextInput({ placeholder: '请输入所在地', text: this.newLocation })
+          TextInput({ placeholder: '请输入所在地', text: this.newLocation })
+            .width('100%')
+            .height(this.careMode ? 56 : 48)
+            .fontSize(T.font(16, this.careMode))
+            .backgroundColor(T.photo)
+            .borderRadius(8)
+            .padding({ left: 16, right: 16 })
+            .margin({ bottom: 20 })
+            .onChange((value: string) => {
+              this.newLocation = value;
+            })
+
+          Row() {
+            Button('取消')
+              .height(this.careMode ? 56 : 48).padding({ left: 8, right: 8 })
+              .fontSize(T.font(16, this.careMode))
+              .fontColor(T.muted)
+              .backgroundColor(T.border)
+              .layoutWeight(1)
+              .onClick(() => {
+                this.showLocationDialog = false;
+                this.newLocation = '';
+              })
+
+            Button('确定')
+              .height(this.careMode ? 56 : 48).padding({ left: 8, right: 8 })
+              .fontSize(T.font(16, this.careMode))
+              .fontColor(Color.White)
+              .backgroundColor($r('app.color.focus_color'))
+              .layoutWeight(1)
+              .margin({ left: 12 })
+              .onClick(() => {
+                this.confirmChangeLocation();
+              })
+          }
           .width('100%')
-          .height(this.careMode ? 56 : 48)
-          .fontSize(T.font(16, this.careMode))
-          .backgroundColor(T.photo)
-          .borderRadius(8)
-          .padding({ left: 16, right: 16 })
-          .margin({ bottom: 20 })
-          .onChange((value: string) => {
-            this.newLocation = value;
-          })
-
-        Row() {
-          Button('取消')
-            .fontSize(T.font(16, this.careMode))
-            .fontColor(T.muted)
-            .backgroundColor(T.border)
-            .layoutWeight(1)
-            .onClick(() => {
-              this.showLocationDialog = false;
-              this.newLocation = '';
-            })
-
-          Button('确定')
-            .fontSize(T.font(16, this.careMode))
-            .fontColor(Color.White)
-            .backgroundColor($r('app.color.focus_color'))
-            .layoutWeight(1)
-            .margin({ left: 12 })
-            .onClick(() => {
-              this.confirmChangeLocation();
-            })
         }
         .width('100%')
-      }
-      .width(this.careMode ? '92%' : '86%')
-      .onClick((): void => {})
-      .padding(24)
-      .backgroundColor(Color.White)
-      .borderRadius(12)
+        .onClick((): void => {})
+        .padding(24)
+        .backgroundColor(Color.White)
+        .borderRadius(12)
+      }.width(this.careMode ? '92%' : '86%').constraintSize({ maxHeight: '100%' })
+        .scrollBar(BarState.Auto).borderRadius(12).clip(true).onClick((): void => {})
     }
     .width('100%')
     .height('100%')
+    .padding({ top: this.getSafeTop() + 16, bottom: this.getUIContext().px2vp(this.bottomInset) + 16 })
     .backgroundColor('rgba(0, 0, 0, 0.5)')
     .justifyContent(FlexAlign.Center)
     .onClick(() => {

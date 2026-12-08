@@ -6,7 +6,7 @@ import { CommonConstants as Const } from '../common/constants/CommonConstants';
 import { CartManager } from '../common/utils/CartManager';
 import { IOrderItem, IPaymentPageParams, OrderManager, PaymentChannel } from '../common/utils/OrderManager';
 import { findBestCoupon, useCoupon, restoreCoupon, ICoupon } from '../common/utils/CouponManager';
-import { checkoutTotals, couponDiscountFor } from '../viewmodel/CheckoutSummary';
+import { cartOptionLabel, checkoutTotals, couponDiscountFor } from '../viewmodel/CheckoutSummary';
 
 // 产品ID到图片资源的映射
 function getProductImage(productId: string | undefined): Resource {
@@ -151,11 +151,11 @@ struct PaymentPage {
   @Builder
   private PaymentMethodRow(label: string, value: PaymentChannel, desc?: string) {
     Column() {
-      Row() {
+      Row({ space: 12 }) {
         Text(label)
           .fontSize(T.font(16, this.careMode))
           .fontWeight(FontWeight.Medium)
-        Blank()
+          .fontColor(T.text).layoutWeight(1)
         // 单选样式
         Stack() {
           if (this.paymentMethod === value) {
@@ -186,19 +186,20 @@ struct PaymentPage {
   }
 
   @Builder
-  private SummaryRow(label: string, value: string, color?: ResourceColor) {
-    Row() {
-      Text(label)
-        .fontSize(T.font(15, this.careMode))
-        .fontColor(T.text)
-      Blank()
-      Text(value)
-        .fontSize(T.font(16, this.careMode))
-        .fontWeight(FontWeight.Bold)
-        .fontColor(color || T.text)
+  private SummaryRow(label: string, value: string, color?: ResourceColor, emphasized: boolean = false) {
+    if (this.careMode) {
+      Column({ space: 6 }) {
+        Text(label).fontSize(T.font(15, true)).fontColor(T.text).width('100%')
+        Text(value).fontSize(emphasized ? 27 : 22).fontWeight(FontWeight.Bold)
+          .fontColor(color || T.text).width('100%').textAlign(TextAlign.End)
+      }.width('100%').padding({ top: 10, bottom: 10 })
+    } else {
+      Row({ space: 12 }) {
+        Text(label).fontSize(15).fontColor(T.text)
+        Text(value).fontSize(emphasized ? 18 : 16).fontWeight(FontWeight.Bold)
+          .fontColor(color || T.text).layoutWeight(1).textAlign(TextAlign.End)
+      }.width('100%').padding({ top: 10, bottom: 10 }).alignItems(VerticalAlign.Center)
     }
-    .width('100%')
-    .padding({ top: 10, bottom: 10 })
   }
 
   build() {
@@ -207,26 +208,21 @@ struct PaymentPage {
       Column() {
         Blank().height(this.getSafeTop() + 4)
         Row() {
-          Text('←')
-            .fontSize(T.font(26, this.careMode))
-            .fontWeight(FontWeight.Bold)
-            .fontColor(T.text)
-            .width(40)
-            .height(this.careMode ? 48 : 40)
-            .textAlign(TextAlign.Center)
+          Button('‹', { type: ButtonType.Normal })
+            .fontSize(32).fontColor(T.text).width(44).height(48).padding(0)
+            .backgroundColor(Color.Transparent).accessibilityText('返回')
             .enabled(!this.isProcessing).onClick(() => router.back())
-            .margin({ left: 8 })
 
           Text('模拟支付')
             .fontSize(T.font(20, this.careMode))
             .fontWeight(FontWeight.Bold)
             .fontColor(T.text)
-            .margin({ left: 8 })
+            .margin({ left: 8 }).layoutWeight(1).maxLines(1)
         }
         .width('100%')
         .height(this.careMode ? 56 : 48)
         .alignItems(VerticalAlign.Center)
-        .padding({ left: 8, bottom: 12 })
+        .padding({ left: 8, right: 16 })
       }
       .width('100%')
       .linearGradient({
@@ -245,7 +241,7 @@ struct PaymentPage {
           Column() {
             this.SummaryRow('商品金额', this.formatPrice(this.baseTotal))
 
-            Row() {
+            Row({ space: 12 }) {
               Column({ space: 4 }) {
                 Text('使用优惠券')
                   .fontSize(T.font(15, this.careMode))
@@ -254,15 +250,12 @@ struct PaymentPage {
                   Text(`可减¥${this.couponAmount.toFixed(2)}`)
                     .fontSize(T.font(12, this.careMode))
                     .fontColor(T.accent)
-                    .margin({ left: 8 })
                 } else {
                   Text('暂无可用')
                     .fontSize(T.font(12, this.careMode))
                     .fontColor('#AAAAAA')
-                    .margin({ left: 8 })
                 }
               }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-              Blank()
               // 自定义选择框
               Stack() {
                 if (this.useCoupon && this.couponAmount > 0) {
@@ -292,18 +285,7 @@ struct PaymentPage {
             Divider().strokeWidth(0.5).color(T.border).margin({ top: 4, bottom: 4 })
 
             // 应付金额 - 独立显示以便实时更新
-            Row() {
-              Text('应付金额')
-                .fontSize(T.font(15, this.careMode))
-                .fontColor(T.text)
-              Blank()
-              Text(this.formatPrice(this.getFinalTotal()))
-                .fontSize(T.font(18, this.careMode))
-                .fontWeight(FontWeight.Bold)
-                .fontColor(T.accent)
-            }
-            .width('100%')
-            .padding({ top: 10, bottom: 10 })
+            this.SummaryRow('应付金额', this.formatPrice(this.getFinalTotal()), T.accent, true)
           }
           .width('100%')
           .padding({ left: 16, right: 16, top: 16, bottom: 16 })
@@ -347,37 +329,25 @@ struct PaymentPage {
                 .padding({ bottom: 8 })
 
               ForEach(this.items, (item: IOrderItem, index: number) => {
-                Row() {
-                  Image(getProductImage(item.id))
-                    .width(60)
-                    .height(60)
-                    .objectFit(ImageFit.Contain)
-                    .borderRadius(10)
-                    .backgroundColor(T.photo)
-                  Column() {
-                    Text(item.name || `商品${index + 1}`)
-                      .fontSize(T.font(14, this.careMode))
-                      .fontWeight(FontWeight.Medium)
-                      .fontColor(T.text)
-                      .maxLines(1)
-                      .textOverflow({ overflow: TextOverflow.Ellipsis })
-                    Text(`${item.selectedColor || '默认'} | ${item.selectedCapacity || '默认'}`)
-                      .fontSize(T.font(12, this.careMode))
-                      .fontColor(T.muted)
-                      .margin({ top: 4 })
-                    Text(`数量：${item.quantity}`)
-                      .fontSize(T.font(12, this.careMode))
-                      .fontColor(T.muted)
-                      .margin({ top: 2 })
-                  }
-                  .layoutWeight(1)
-                  .alignItems(HorizontalAlign.Start)
-                  .margin({ left: 12 })
-
-                  Text(item.price || '')
-                    .fontSize(T.font(16, this.careMode))
-                    .fontColor(T.accent)
-                    .fontWeight(FontWeight.Bold)
+                Column({ space: 10 }) {
+                  Row({ space: 12 }) {
+                    Image(getProductImage(item.id))
+                      .width(this.careMode ? 68 : 60).height(this.careMode ? 68 : 60)
+                      .objectFit(ImageFit.Contain).borderRadius(10).backgroundColor(T.photo)
+                    Column({ space: 6 }) {
+                      Text(item.name || `商品${index + 1}`)
+                        .fontSize(T.font(14, this.careMode)).fontWeight(FontWeight.Medium).fontColor(T.text)
+                        .width('100%').maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
+                      Text(cartOptionLabel(item.selectedColor || '', item.selectedCapacity || ''))
+                        .fontSize(T.font(12, this.careMode)).fontColor(T.muted).width('100%')
+                    }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+                  }.width('100%').alignItems(VerticalAlign.Top)
+                  Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween, alignItems: ItemAlign.Center }) {
+                    Text('单价 ' + (item.price || ''))
+                      .fontSize(T.font(16, this.careMode)).fontColor(T.accent).fontWeight(FontWeight.Bold)
+                      .margin({ right: 12, bottom: 2 })
+                    Text(`数量：${item.quantity}`).fontSize(T.font(12, this.careMode)).fontColor(T.muted)
+                  }.width('100%')
                 }
                 .width('100%')
                 .padding(12)

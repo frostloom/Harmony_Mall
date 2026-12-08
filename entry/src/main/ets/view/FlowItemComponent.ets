@@ -126,7 +126,7 @@ export default struct FlowItemComponent {
         Text(this.item.originalPrice).fontSize(this.careMode ? 15 : 10).fontColor(T.muted)
           .decoration({ type: TextDecorationType.LineThrough }).maxLines(1)
       }
-    }.width('100%').alignItems(HorizontalAlign.Start).onClick(() => this.onOpen())
+    }.alignItems(HorizontalAlign.Start).onClick(() => this.onOpen())
   }
 
   @Builder
@@ -171,12 +171,12 @@ export default struct FlowItemComponent {
         Column({ space: 8 }) {
           this.priceBlock()
           this.addButton()
-        }.width('100%').margin({ top: 4 })
+        }.width('100%').alignItems(HorizontalAlign.Start).margin({ top: 4 })
       } else {
-        Row({ space: 4 }) {
-          Column() { this.priceBlock() }.layoutWeight(1)
-          this.addButton()
-        }.width('100%').alignItems(VerticalAlign.Center).margin({ top: 1 })
+        Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center }) {
+          Column() { this.priceBlock() }.margin({ right: 4, top: 2, bottom: 2 })
+          Row() { this.addButton() }.width(36).flexGrow(1).justifyContent(FlexAlign.End)
+        }.width('100%').margin({ top: 1 })
       }
     }.width('100%').alignItems(HorizontalAlign.Start)
   }
