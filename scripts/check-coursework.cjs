@@ -36,8 +36,10 @@ const { productTags, productSubtitle, needsProductOptions, hasValidProductOption
 const query = (overrides = {}) => queryProducts(catalogue, { keyword: '', category: 0, sort: '', channel: 0, ...overrides });
 const ids = (products) => products.map((item) => item.id);
 const price = (item) => Number(item.price.replace('¥', ''));
-const { ExperienceSettings, parseExperience, initialExperiencePage, initialExperienceStep } =
+const { ExperienceSettings, parseExperience, initialExperiencePage, initialExperienceStep, initialLaunchPage } =
   require(path.join(models, 'ExperienceSettings.ets'));
+const { mallPromotions, promotionById, promotionProduct, SplashCountdown } =
+  require(path.join(models, 'PromotionModel.ets'));
 const { filterProfileOrders, normalizeOrderFilter, profileCount } =
   require(path.join(models, 'ProfileDashboardModel.ets'));
 
@@ -73,6 +75,108 @@ test('first launch, interrupted onboarding and completed launches route correctl
   settings.completed = true;
   assert.equal(initialExperiencePage(settings, true), 'pages/MainPage');
   assert.equal(initialExperiencePage(settings, false), 'pages/LoginPage');
+});
+
+test('launch promotion respects its toggle and exits into the existing welcome and login flow', () => {
+  const settings = new ExperienceSettings();
+  assert.equal(initialLaunchPage(settings, false), 'pages/SplashPage');
+  assert.equal(initialExperiencePage(settings, false), 'pages/OnboardingPage');
+  settings.completed = true;
+  assert.equal(initialLaunchPage(settings, true), 'pages/SplashPage');
+  assert.equal(initialExperiencePage(settings, true), 'pages/MainPage');
+  assert.equal(initialExperiencePage(settings, false), 'pages/LoginPage');
+  settings.showWelcomeOnLaunch = true;
+  assert.equal(initialExperiencePage(settings, true), 'pages/OnboardingPage');
+  settings.showLaunchPromotion = false;
+  assert.equal(initialLaunchPage(settings, true), 'pages/OnboardingPage');
+  settings.showWelcomeOnLaunch = false;
+  assert.equal(initialLaunchPage(settings, true), 'pages/MainPage');
+  assert.equal(initialLaunchPage(settings, false), 'pages/LoginPage');
+  assert.equal(parseExperience('{}').showLaunchPromotion, true);
+  assert.equal(parseExperience('{"showLaunchPromotion":false}').showLaunchPromotion, false);
+});
+
+test('splash countdown pauses in background and permits only one navigation until an explicit failure', () => {
+  const timer = new SplashCountdown();
+  assert.equal(timer.seconds(100), 4);
+  timer.resume(1000);
+  assert.equal(timer.seconds(1999), 4);
+  assert.equal(timer.seconds(2000), 3);
+  timer.pause(2500);
+  assert.equal(timer.seconds(50000), 3);
+  timer.resume(50000);
+  assert.equal(timer.seconds(51500), 1);
+  assert.equal(timer.seconds(52500), 0);
+  assert.equal(timer.tryLeave(), true);
+  assert.equal(timer.tryLeave(), false);
+  timer.navigationFailed();
+  assert.equal(timer.tryLeave(), true);
+  assert.equal(timer.tryLeave(), false);
+  const skip = new SplashCountdown();
+  skip.resume(0);
+  assert.equal(skip.tryLeave(), true, 'skip is available immediately');
+  assert.equal(skip.tryLeave(), false, 'a second ad click cannot push another page');
+});
+
+test('promotional placements point to existing products and working catalogue or coupon pages', () => {
+  const pages = JSON.parse(fs.readFileSync(path.join(root, 'entry/src/main/resources/base/profile/main_pages.json'), 'utf8')).src;
+  for (const promotion of mallPromotions) {
+    assert.ok(pages.includes(promotion.page));
+    const product = catalogue.find(item => item.id === promotion.productId);
+    assert.ok(product, promotion.productId);
+    assert.equal(promotionProduct(promotion.productId), product);
+    assert.equal(promotionById(promotion.id), promotion);
+    if (promotion.page === 'pages/SearchResultPage') assert.ok(query({ sort: promotion.sort }).length > 0);
+  }
+  assert.ok(pages.includes('pages/SplashPage'));
+  assert.equal(promotionById('unknown').id, 'new-arrivals');
+});
+
+test('pending splash activity opens once after entry, routes correctly and does not loop after a failure', async () => {
+  const appState = new Map([['pendingPromotionId', 'new-arrivals']]);
+  const calls = [];
+  let release;
+  let navigation = new Promise(resolve => { release = resolve; });
+  const fakeRouter = { pushUrl: async options => {
+    calls.push(JSON.parse(JSON.stringify(options)));
+    await navigation;
+  } };
+  const mod = { exports: {} };
+  const source = fs.readFileSync(path.join(root, 'entry/src/main/ets/common/utils/PromotionNavigator.ets'), 'utf8');
+  const compiled = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 }
+  }).outputText;
+  vm.runInNewContext(compiled, {
+    module: mod, exports: mod.exports,
+    require(name) {
+      if (name === '@ohos.router') return { default: fakeRouter };
+      if (name.endsWith('/PromotionModel')) return require(path.join(models, 'PromotionModel.ets'));
+      throw new Error('Unexpected promotion dependency: ' + name);
+    },
+    AppStorage: { get: key => appState.get(key), setOrCreate: (key, value) => appState.set(key, value) }
+  });
+  const { openPromotion, openPendingPromotion } = mod.exports;
+  const first = openPendingPromotion();
+  assert.equal(appState.get('pendingPromotionId'), '');
+  assert.equal(await openPendingPromotion(), true);
+  assert.equal(calls.length, 1, 'another page-show cannot consume the same pending click');
+  release();
+  assert.equal(await first, true);
+  assert.deepEqual(calls[0], { url: 'pages/SearchResultPage', params: { keyword: '', sort: 'new' } });
+  navigation = Promise.resolve();
+  await openPromotion('good-price');
+  assert.deepEqual(calls[1], { url: 'pages/SearchResultPage', params: { keyword: '', sort: 'asc' } });
+  await openPromotion('coupons');
+  assert.equal(calls[2].url, 'pages/CouponListPage');
+  appState.set('pendingPromotionId', 'new-arrivals');
+  navigation = Promise.reject(new Error('injected router failure'));
+  assert.equal(await openPendingPromotion(), false, 'caller can display a retry message');
+  assert.equal(appState.get('pendingPromotionId'), '');
+  assert.equal(await openPendingPromotion(), true);
+  assert.equal(calls.length, 4, 'returning to main does not reopen a failed activity automatically');
+  navigation = Promise.resolve();
+  await openPromotion('new-arrivals');
+  assert.equal(calls.length, 5, 'explicit retry from the home activity still works');
 });
 
 test('welcome replay starts at page one and can be disabled without losing completed onboarding', () => {
@@ -233,18 +337,21 @@ test('experience drafts and completion survive restart; failed flush keeps last 
   final.completed = true;
   final.step = 3;
   final.showWelcomeOnLaunch = true;
+  final.showLaunchPromotion = false;
   assert.equal(await manager.save(final), true);
   const revision = appState.get('experienceRevision');
   failFlush = true;
   const changed = manager.snapshot();
   changed.careMode = false;
   changed.showWelcomeOnLaunch = false;
+  changed.showLaunchPromotion = true;
   changed.interests.push(9);
   assert.equal(await manager.save(changed), false);
   assert.equal(appState.get('experienceRevision'), revision);
   assert.equal(appState.get('careMode'), true);
   assert.deepEqual(manager.snapshot().interests, [5]);
   assert.equal(manager.snapshot().showWelcomeOnLaunch, true);
+  assert.equal(manager.snapshot().showLaunchPromotion, false);
   assert.equal(cache, disk);
   cache = disk;
   manager = loadManager();
@@ -252,6 +359,8 @@ test('experience drafts and completion survive restart; failed flush keeps last 
   assert.equal(manager.snapshot().completed, true);
   assert.equal(manager.snapshot().careMode, true);
   assert.equal(manager.snapshot().showWelcomeOnLaunch, true);
+  assert.equal(manager.snapshot().showLaunchPromotion, false);
+  assert.equal(initialLaunchPage(manager.snapshot(), true), 'pages/OnboardingPage');
   assert.equal(initialExperiencePage(manager.snapshot(), true), 'pages/OnboardingPage');
   assert.equal(initialExperienceStep(manager.snapshot(), false), 0);
   failFlush = false;
@@ -263,6 +372,7 @@ test('experience drafts and completion survive restart; failed flush keeps last 
   await manager.init({});
   assert.equal(manager.snapshot().completed, true);
   assert.equal(manager.snapshot().showWelcomeOnLaunch, true);
+  assert.equal(manager.snapshot().showLaunchPromotion, false);
   assert.equal(initialExperienceStep(manager.snapshot(), false), 0);
 });
 

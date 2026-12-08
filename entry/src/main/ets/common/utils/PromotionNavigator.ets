@@ -1,0 +1,21 @@
+import router from '@ohos.router';
+import { promotionById } from '../../viewmodel/PromotionModel';
+
+export async function openPromotion(id: string): Promise<void> {
+  const promotion = promotionById(id);
+  await router.pushUrl({ url: promotion.page, params: { keyword: '', sort: promotion.sort } });
+}
+
+/** A splash click waits until welcome/login has completed and the main page exists. */
+export async function openPendingPromotion(): Promise<boolean> {
+  const id = AppStorage.get<string>('pendingPromotionId') || '';
+  if (!id) return true;
+  AppStorage.setOrCreate('pendingPromotionId', '');
+  try {
+    await openPromotion(id);
+    return true;
+  } catch (_) {
+    // Keep an explicit retry path in the home activity area, not another automatic navigation loop.
+    return false;
+  }
+}

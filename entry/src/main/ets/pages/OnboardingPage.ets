@@ -90,7 +90,7 @@ struct OnboardingPage {
   @Builder
   private welcome() {
     Column() {
-      this.heading('HELLO, 橙白', '把喜欢，装进日常。', '从一件心动好物开始，\n发现更合你心意的生活。')
+      this.heading('HELLO, 好物商城', '把喜欢，装进日常。', '从一件心动好物开始，\n发现更合你心意的生活。')
       Stack({ alignContent: Alignment.Center }) {
         Circle().width(270).height(270).fill(T.hero)
         Row({ space: 10 }) {
@@ -158,7 +158,7 @@ struct OnboardingPage {
     Column({ space: 16 }) {
       Stack() {
         Circle().width(116).height(116).fill(T.accentSoft)
-        Image($r('app.media.orange_brand_mark')).width(72).height(72).objectFit(ImageFit.Contain)
+        Image($r('app.media.haowu_brand_mark')).width(72).height(72).objectFit(ImageFit.Contain)
       }.margin({ top: 32, bottom: 4 })
       Text('准备好，遇见喜欢。').fontSize(this.careMode ? 30 : 27).fontWeight(FontWeight.Bold).fontColor(T.text)
       Text('你的商城，已经准备好了。').fontSize(this.careMode ? 19 : 15).fontColor(T.muted)
@@ -187,10 +187,10 @@ struct OnboardingPage {
   build() {
     Column() {
       Row({ space: 8 }) {
-        Image($r('app.media.orange_brand_mark')).width(27).height(27)
-        Text('橙白').fontSize(19).fontWeight(FontWeight.Bold).fontColor(T.text)
-        Blank()
+        Image($r('app.media.haowu_brand_mark')).width(27).height(27)
+        Text('好物商城').fontSize(19).fontWeight(FontWeight.Bold).fontColor(T.text).layoutWeight(1).maxLines(1)
         Button(this.careMode ? '标准字' : '大字', { type: ButtonType.Normal }).height(44).fontSize(16)
+          .padding({ left: 8, right: 8 })
           .fontColor(T.accent).backgroundColor(Color.Transparent).borderRadius(12).enabled(!this.saving)
           .accessibilityText(this.careMode ? '切换标准版' : '切换大字关怀版').onClick(() => this.careMode = !this.careMode)
         if (this.reviewing) {
@@ -198,6 +198,7 @@ struct OnboardingPage {
             .onClick(() => router.back())
         } else if (this.step === 0) {
           Button('跳过介绍').height(44).fontSize(14).fontColor(T.muted).backgroundColor(Color.Transparent).enabled(!this.saving)
+            .padding({ left: 8, right: 8 })
             .onClick(() => this.move(1))
         }
       }.width('100%').padding({ left: 24, right: 16, top: this.getUIContext().px2vp(this.topInset) + 6 })

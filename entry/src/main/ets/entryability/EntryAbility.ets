@@ -28,7 +28,7 @@ import { CartManager } from '../common/utils/CartManager';
 import { OrderManager } from '../common/utils/OrderManager';
 import { SERVER_ENABLED } from '../common/constants/ServerConfig';
 import { ExperienceManager } from '../common/utils/ExperienceManager';
-import { initialExperiencePage } from '../viewmodel/ExperienceSettings';
+import { initialLaunchPage } from '../viewmodel/ExperienceSettings';
 
 /**
  * 加载用户相关数据（登录成功后调用）
@@ -108,7 +108,7 @@ export default class EntryAbility extends UIAbility {
 
     // Check if user is logged in
     const isLoggedIn = await UserManager.isLoggedIn();
-    const initialPage = initialExperiencePage(ExperienceManager.snapshot(), isLoggedIn);
+    const initialPage = initialLaunchPage(ExperienceManager.snapshot(), isLoggedIn);
     
     // 如果已登录，加载用户数据
     if (isLoggedIn) {

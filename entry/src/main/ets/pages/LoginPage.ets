@@ -58,13 +58,13 @@ struct LoginPage {
 
       // Logo and Title
       Column() {
-        Image($r('app.media.orange_brand_mark'))
+        Image($r('app.media.haowu_brand_mark'))
           .width(100)
           .height(100)
           .margin({ top: 40, bottom: 20 })
           .borderRadius(20)
 
-        Text('鸿蒙商城')
+        Text('好物商城')
           .fontSize(T.font(28, this.careMode))
           .fontWeight(FontWeight.Bold)
           .fontColor(T.text)

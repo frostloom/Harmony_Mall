@@ -6,6 +6,7 @@ import router from '@ohos.router';
 import { Theme as T } from '../common/constants/Theme';
 import { ICartItemData } from '../common/utils/CartManager';
 import ActionIcon from '../view/ActionIcon';
+import { openPendingPromotion } from '../common/utils/PromotionNavigator';
 
 @Entry
 @Component
@@ -35,6 +36,9 @@ struct MainPage {
   }
 
   onPageShow(): void {
+    openPendingPromotion().then((opened: boolean) => {
+      if (!opened) this.getUIContext().getPromptAction().showToast({ message: '活动暂未打开，可从首页再次进入' });
+    });
     if (this.switchToTab >= 0 && this.switchToTab <= 3) {
       this.currentIndex = this.switchToTab;
       this.tabsController.changeIndex(this.switchToTab);

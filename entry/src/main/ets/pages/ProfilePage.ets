@@ -11,6 +11,7 @@ import { filterProfileOrders, profileCount } from '../viewmodel/ProfileDashboard
 import WaterFlowComponent from '../view/WaterFlowComponent';
 import AIChatDialog from '../view/AIChatDialog';
 import ActionIcon from '../view/ActionIcon';
+import PromotionStrip from '../view/PromotionStrip';
 
 @Component
 export struct ProfileView {
@@ -96,8 +97,8 @@ export struct ProfileView {
   @Builder
   private profileToolbar() {
     Row({ space: 4 }) {
-      Image($r('app.media.orange_brand_mark')).width(this.careMode ? 30 : 27).height(this.careMode ? 30 : 27)
-      Text(this.careMode ? '我的' : '我的橙白').fontSize(this.careMode ? 22 : 18).fontWeight(FontWeight.Bold).fontColor(T.text)
+      Image($r('app.media.haowu_brand_mark')).width(this.careMode ? 30 : 27).height(this.careMode ? 30 : 27)
+      Text('我的').fontSize(this.careMode ? 22 : 18).fontWeight(FontWeight.Bold).fontColor(T.text)
         .layoutWeight(1).maxLines(1)
       this.toolbarAction('购物帮助', $r('app.media.orange_ui_headset'), (): void => { this.helpDialog.open(); })
       this.toolbarAction('消息', $r('app.media.orange_ui_message'), () => this.openPage('pages/MessagePage'), this.unreadCount)
@@ -124,10 +125,10 @@ export struct ProfileView {
     Column({ space: 8 }) {
       Button({ type: ButtonType.Normal }) {
         Row({ space: 13 }) {
-          Image(this.avatar || $r('app.media.orange_brand_mark')).width(this.careMode ? 64 : 54).height(this.careMode ? 64 : 54)
+          Image(this.avatar || $r('app.media.haowu_brand_mark')).width(this.careMode ? 64 : 54).height(this.careMode ? 64 : 54)
             .objectFit(ImageFit.Cover).borderRadius(35).backgroundColor(T.header).padding(this.avatar ? 0 : 10)
           Column({ space: 8 }) {
-            Text(this.nickname || '欢迎来到橙白').fontSize(this.careMode ? 25 : 21).fontWeight(FontWeight.Bold).fontColor(T.text)
+            Text(this.nickname || '欢迎来到好物商城').fontSize(this.careMode ? 25 : 21).fontWeight(FontWeight.Bold).fontColor(T.text)
               .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%')
             Flex({ wrap: FlexWrap.Wrap }) {
               Text('LV' + this.memberLevel + ' 会员').fontSize(this.careMode ? 16 : 11).fontColor(T.heroText)
@@ -271,6 +272,7 @@ export struct ProfileView {
       this.identityCard()
       this.orderCard()
       this.servicesCard()
+      PromotionStrip({ promotionId: 'coupons', dismissKey: 'profilePromotionClosed', inset: false })
       Row({ space: 10 }) {
         ForEach(['为你推荐', '品质好物'], (label: string, index: number) => {
           Button({ type: ButtonType.Normal }) {

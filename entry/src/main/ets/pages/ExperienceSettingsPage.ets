@@ -12,6 +12,7 @@ struct ExperienceSettingsPage {
   @State interests: number[] = [];
   @State personalized: boolean = true;
   @State showWelcomeOnLaunch: boolean = false;
+  @State showLaunchPromotion: boolean = true;
   @State saving: boolean = false;
   @State error: string = '';
   private loadedRevision: number = -1;
@@ -26,6 +27,7 @@ struct ExperienceSettingsPage {
     this.interests = settings.interests;
     this.personalized = settings.personalized;
     this.showWelcomeOnLaunch = settings.showWelcomeOnLaunch;
+    this.showLaunchPromotion = settings.showLaunchPromotion;
     this.loadedRevision = AppStorage.get<number>('experienceRevision') || 0;
   }
 
@@ -38,6 +40,7 @@ struct ExperienceSettingsPage {
     settings.interests = this.interests.slice();
     settings.personalized = this.personalized;
     settings.showWelcomeOnLaunch = this.showWelcomeOnLaunch;
+    settings.showLaunchPromotion = this.showLaunchPromotion;
     if (await ExperienceManager.save(settings)) {
       this.getUIContext().getPromptAction().showToast({ message: '偏好已保存' });
       router.back();
@@ -57,6 +60,22 @@ struct ExperienceSettingsPage {
       }.width('100%').padding({ top: this.getUIContext().px2vp(this.topInset) })
       Scroll() {
         Column({ space: 16 }) {
+          Column({ space: 12 }) {
+            Row({ space: 12 }) {
+              Text('开屏活动').fontSize(this.careMode ? 22 : 18).fontWeight(FontWeight.Bold).fontColor(T.text).layoutWeight(1)
+              Button('预览动画', { type: ButtonType.Normal }).height(44).fontSize(this.careMode ? 18 : 14)
+                .padding({ left: 12, right: 12 }).fontColor(T.accent).backgroundColor(T.accentSoft).borderRadius(12)
+                .onClick(() => router.pushUrl({ url: 'pages/SplashPage', params: { review: true } }))
+            }.width('100%')
+            Row({ space: 12 }) {
+              Column({ space: 5 }) {
+                Text('启动时展示开屏活动').fontSize(this.careMode ? 19 : 15).fontColor(T.text).width('100%')
+                Text('约4秒，可随时跳过').fontSize(this.careMode ? 16 : 12).fontColor(T.muted).width('100%')
+              }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+              Toggle({ type: ToggleType.Switch, isOn: this.showLaunchPromotion }).selectedColor(T.accent)
+                .accessibilityText('启动时展示开屏活动').onChange((value: boolean) => this.showLaunchPromotion = value)
+            }.width('100%').alignItems(VerticalAlign.Center)
+          }.width('100%').padding(16).backgroundColor(T.white).borderRadius(16)
           Column({ space: 12 }) {
             Row({ space: 12 }) {
               Text('欢迎介绍').fontSize(this.careMode ? 22 : 18).fontWeight(FontWeight.Bold).fontColor(T.text).layoutWeight(1)

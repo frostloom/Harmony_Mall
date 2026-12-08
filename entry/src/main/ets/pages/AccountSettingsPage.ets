@@ -84,7 +84,7 @@ export struct AccountSettingsView {
           Column({ space: 12 }) {
             Button({ type: ButtonType.Normal }) {
               Row({ space: 14 }) {
-                Image(this.userAvatar || $r('app.media.orange_brand_mark')).width(60).height(60).objectFit(ImageFit.Cover).borderRadius(30)
+                Image(this.userAvatar || $r('app.media.haowu_brand_mark')).width(60).height(60).objectFit(ImageFit.Cover).borderRadius(30)
                 Column({ space: 5 }) {
                   Text(this.nickname !== '未设置' ? this.nickname : this.currentUsername)
                     .fontSize(T.font(19, this.careMode)).fontWeight(FontWeight.Bold).fontColor(T.text)
@@ -163,7 +163,7 @@ export struct AccountSettingsView {
         .backgroundColor(Color.Transparent).accessibilityText('返回个人中心').onClick(() => router.back())
       Text('账户资料').fontSize(T.font(21, this.careMode)).fontWeight(FontWeight.Bold).fontColor(T.text)
       Blank()
-      Image($r('app.media.orange_brand_mark')).width(28).height(28).margin({ right: 16 })
+      Image($r('app.media.haowu_brand_mark')).width(28).height(28).margin({ right: 16 })
     }.width('100%').padding({ top: this.getSafeTop() + 4 }).backgroundColor(T.header)
   }
 

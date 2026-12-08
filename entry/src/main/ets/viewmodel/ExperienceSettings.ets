@@ -6,6 +6,7 @@ export class ExperienceSettings {
   careMode: boolean = false;
   personalized: boolean = true;
   showWelcomeOnLaunch: boolean = false;
+  showLaunchPromotion: boolean = true;
   interests: number[] = [];
 }
 
@@ -16,6 +17,7 @@ export function normalizeExperience(value: ExperienceSettings): ExperienceSettin
   result.careMode = value.careMode === true;
   result.personalized = value.personalized !== false;
   result.showWelcomeOnLaunch = value.showWelcomeOnLaunch === true;
+  result.showLaunchPromotion = value.showLaunchPromotion !== false;
   result.step = Number.isInteger(value.step) ? Math.max(0, Math.min(3, value.step)) : 0;
   if (Array.isArray(value.interests)) {
     value.interests.forEach((id: number) => {
@@ -37,4 +39,8 @@ export function initialExperiencePage(settings: ExperienceSettings, loggedIn: bo
 
 export function initialExperienceStep(settings: ExperienceSettings, reviewing: boolean): number {
   return reviewing || settings.completed ? 0 : settings.step;
+}
+
+export function initialLaunchPage(settings: ExperienceSettings, loggedIn: boolean): string {
+  return settings.showLaunchPromotion ? 'pages/SplashPage' : initialExperiencePage(settings, loggedIn);
 }

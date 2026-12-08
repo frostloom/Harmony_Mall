@@ -6,6 +6,8 @@ import ClassifyComponent from '../view/ClassifyComponent';
 import CategoryGridComponent from '../view/CategoryGridComponent';
 import WaterFlowComponent from '../view/WaterFlowComponent';
 import AIChatDialog from '../view/AIChatDialog';
+import HomePromotionBlock from '../view/HomePromotionBlock';
+import PromotionStrip from '../view/PromotionStrip';
 
 @Component
 export struct HomeView {
@@ -29,10 +31,6 @@ export struct HomeView {
     else router.pushUrl({ url: 'pages/SearchResultPage', params: { keyword: '', categoryIndex: category.id } });
   }
 
-  private openResults(sort: string): void {
-    router.pushUrl({ url: 'pages/SearchResultPage', params: { keyword: '', sort: sort } });
-  }
-
   private selectRecommendation(index: number): void {
     this.recommendationIndex = index;
     this.sortOrder = index === 2 ? 'asc' : (index === 1 ? 'new' : '');
@@ -48,9 +46,9 @@ export struct HomeView {
   private fixedHeader() {
     Column({ space: 5 }) {
       Row({ space: 7 }) {
-        Image($r('app.media.orange_brand_mark')).width(27).height(27).objectFit(ImageFit.Contain)
-        Text('橙白').fontSize(this.careMode ? 26 : 23).fontWeight(FontWeight.Bold).fontColor(T.text)
-        Blank()
+        Image($r('app.media.haowu_brand_mark')).width(27).height(27).objectFit(ImageFit.Contain)
+        Text('好物商城').fontSize(this.careMode ? 24 : 21).fontWeight(FontWeight.Bold).fontColor(T.text)
+          .layoutWeight(1).maxLines(1)
         if (!this.careMode) {
           Button('购物帮助', { type: ButtonType.Normal }).height(44).fontSize(13)
             .fontColor(T.muted).backgroundColor(Color.Transparent).borderRadius(12).onClick(() => this.dialogController.open())
@@ -74,6 +72,7 @@ export struct HomeView {
         refreshRequest: this.refreshRequest,
         headerContent: (): void => { this.homeHeader(); }
       }).width('100%').layoutWeight(1)
+      PromotionStrip({ promotionId: 'good-price', dismissKey: 'homePromotionClosed' })
     }.width('100%').height('100%').backgroundColor(T.background)
   }
 
@@ -86,7 +85,7 @@ export struct HomeView {
         } else {
           Column() { CategoryGridComponent({ onSelect: (category: CategoryItem) => this.selectCategory(category) }) }
             .width('100%').padding({ top: 4, bottom: 4 }).backgroundColor(T.white).borderRadius(18)
-          this.featureRow()
+          HomePromotionBlock()
         }
       }
       this.recommendationHeader()
@@ -105,32 +104,6 @@ export struct HomeView {
       Button('帮助', { type: ButtonType.Normal }).layoutWeight(1).height(58).fontSize(20).padding({ left: 6, right: 6 })
         .accessibilityText('购物帮助')
         .fontColor(T.accent).backgroundColor(T.accentSoft).borderRadius(14).onClick(() => this.dialogController.open())
-    }.width('100%')
-  }
-
-  @Builder
-  private featureRow() {
-    Row({ space: 10 }) {
-      Button({ type: ButtonType.Normal }) {
-        Row({ space: 6 }) {
-          Column({ space: 8 }) {
-            Text('生活焕新').fontSize(15).fontWeight(FontWeight.Bold).fontColor(T.heroText).maxLines(1)
-            Text('发现新品 ›').fontSize(11).fontColor(T.accent).maxLines(1)
-          }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-          Image($r('app.media.orange_headphones')).width(48).height(68).objectFit(ImageFit.Contain)
-        }.padding(12).width('100%').height('100%').alignItems(VerticalAlign.Center)
-      }.layoutWeight(1.15).height(96).padding(0).borderRadius(16).backgroundColor(T.hero)
-        .accessibilityText('生活焕新，查看新品').onClick(() => this.openResults('new'))
-      Button({ type: ButtonType.Normal }) {
-        Row({ space: 6 }) {
-          Column({ space: 8 }) {
-            Text('好价精选').fontSize(15).fontWeight(FontWeight.Bold).fontColor(T.text).maxLines(1)
-            Text('好物好价 ›').fontSize(11).fontColor(T.accent).maxLines(1)
-          }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-          Image($r('app.media.orange_apple')).width(40).height(60).objectFit(ImageFit.Contain)
-        }.width('100%').height('100%').padding(12).alignItems(VerticalAlign.Center)
-      }.layoutWeight(1).height(96).padding(0).backgroundColor(T.white).borderRadius(16)
-        .accessibilityText('好价精选，按价格从低到高查看').onClick(() => this.openResults('asc'))
     }.width('100%')
   }
 
