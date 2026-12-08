@@ -2,47 +2,79 @@ import SearchComponent from '../view/SearchComponent';
 import WaterFlowComponent from '../view/WaterFlowComponent';
 import { Theme as T } from '../common/constants/Theme';
 import { categoryNames } from '../viewmodel/CategoryItem';
+import { waterFlowData } from '../viewmodel/HomeViewModel';
+import { queryProducts } from '../viewmodel/ProductFeed';
 
 @Component
 export struct CategoryPage {
   @StorageLink('topRectHeight') topRectHeight: number = 0;
+  @StorageProp('careMode') careMode: boolean = false;
   @State searchKeyword: string = '';
   @State categoryIndex: number = 0;
   @State compactList: boolean = false;
+  @State sortOrder: string = '';
   private listScroller: Scroller = new Scroller();
+
+  private resultCount(): number {
+    return queryProducts(waterFlowData, { keyword: this.searchKeyword, category: this.categoryIndex, sort: this.sortOrder, channel: 0 }).length;
+  }
+
+  @Builder
+  private sortButton(label: string, value: string) {
+    Button(label, { type: ButtonType.Normal }).height(this.careMode ? 52 : 44).fontSize(this.careMode ? 19 : 13)
+      .fontColor(this.sortOrder === value ? T.accent : T.muted).backgroundColor(Color.Transparent).borderRadius(10)
+      .fontWeight(this.sortOrder === value ? FontWeight.Medium : FontWeight.Normal)
+      .accessibilityText(label + (this.sortOrder === value ? '，已选中' : ''))
+      .onClick(() => this.sortOrder = value)
+  }
 
   build() {
     Column() {
-      Blank().height(this.getUIContext().px2vp(this.topRectHeight) + 4)
       Row() {
-        Text('发现好物').fontSize(23).fontWeight(FontWeight.Bold).fontColor(T.text)
+        Text('发现好物').fontSize(this.careMode ? 28 : 24).fontWeight(FontWeight.Bold).fontColor(T.text)
         Blank()
-        Text('全部品类').fontSize(12).fontColor(T.muted)
-        Image(this.compactList ? $r('app.media.orange_ic_categories') : $r('app.media.orange_ic_list'))
-          .width(22).height(22).margin({ left: 12 })
-          .accessibilityText(this.compactList ? '切换瀑布流视图' : '切换列表视图')
-          .onClick(() => this.compactList = !this.compactList)
-      }.width('100%').padding({ left: 16, right: 16, top: 8, bottom: 12 })
-      Row() {
-        SearchComponent({ searchKeyword: $searchKeyword })
-      }.width('100%').padding({ left: 12, right: 12 })
+        if (this.careMode) {
+          Text('大字单列').fontSize(16).fontColor(T.muted)
+        } else {
+          Button({ type: ButtonType.Normal }) {
+            Row({ space: 6 }) {
+              Image(this.compactList ? $r('app.media.orange_ic_categories') : $r('app.media.orange_ic_list')).width(19).height(19)
+              Text(this.compactList ? '双列' : '单列').fontSize(12).fontColor(T.muted)
+            }
+          }.height(44).backgroundColor(T.white).borderRadius(12)
+            .accessibilityText(this.compactList ? '切换瀑布流视图' : '切换列表视图')
+            .onClick(() => this.compactList = !this.compactList)
+        }
+      }.width('100%').padding({ left: 16, right: 12, top: this.getUIContext().px2vp(this.topRectHeight) + 6, bottom: 8 })
+      Row() { SearchComponent({ searchKeyword: $searchKeyword, isResultPage: true }) }
+        .width('100%').padding({ left: 12, right: 12 })
       Scroll() {
-        Row({ space: 22 }) {
+        Row({ space: 8 }) {
           ForEach(categoryNames, (name: string, index: number) => {
-            Column({ space: 5 }) {
-              Text(name).fontSize(13).fontWeight(this.categoryIndex === index ? FontWeight.Bold : FontWeight.Normal)
-                .fontColor(this.categoryIndex === index ? T.accent : T.muted)
-              Row().width(20).height(2).backgroundColor(this.categoryIndex === index ? T.accent : Color.Transparent)
-            }.height(42).justifyContent(FlexAlign.Center)
+            Button(name, { type: ButtonType.Normal }).height(this.careMode ? 50 : 44)
+              .fontSize(this.careMode ? 20 : 14).fontWeight(this.categoryIndex === index ? FontWeight.Bold : FontWeight.Normal)
+              .fontColor(this.categoryIndex === index ? T.accent : T.muted)
+              .backgroundColor(this.categoryIndex === index ? T.accentSoft : T.white).borderRadius(12)
+              .padding({ left: 16, right: 16 }).accessibilityText(name + (this.categoryIndex === index ? '，已选中' : ''))
               .onClick(() => this.categoryIndex = index)
           }, (name: string) => name)
-        }.padding({ left: 16, right: 16 })
+        }.padding({ left: 12, right: 12, top: 12, bottom: 4 })
       }.width('100%').scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off)
+      Row({ space: 2 }) {
+        this.sortButton('综合', '')
+        this.sortButton('新品', 'new')
+        Button(this.sortOrder === 'desc' ? '价格 ↓' : '价格 ↑', { type: ButtonType.Normal })
+          .height(this.careMode ? 52 : 44).fontSize(this.careMode ? 19 : 13)
+          .fontColor(this.sortOrder === 'asc' || this.sortOrder === 'desc' ? T.accent : T.muted)
+          .backgroundColor(Color.Transparent).borderRadius(10)
+          .accessibilityText(this.sortOrder === 'asc' ? '价格从低到高，再点切换高到低' : '按价格从低到高排序')
+          .onClick(() => this.sortOrder = this.sortOrder === 'asc' ? 'desc' : 'asc')
+        Blank()
+        Text(this.resultCount() + '件').fontSize(this.careMode ? 17 : 12).fontColor(T.muted).padding({ right: 6 })
+      }.width('100%').padding({ left: 6, right: 12 })
       WaterFlowComponent({
-        searchKeyword: $searchKeyword,
-        titleIndex: $categoryIndex,
-        scroller: this.listScroller,
-        compactList: this.compactList
+        searchKeyword: $searchKeyword, titleIndex: $categoryIndex, scroller: this.listScroller,
+        compactList: this.compactList, sortOrder: this.sortOrder
       }).layoutWeight(1)
     }.width('100%').height('100%').backgroundColor(T.background)
   }
@@ -51,7 +83,5 @@ export struct CategoryPage {
 @Entry
 @Component
 struct CategoryScreen {
-  build() {
-    Column() { CategoryPage() }.width('100%').height('100%')
-  }
+  build() { Column() { CategoryPage() }.width('100%').height('100%') }
 }

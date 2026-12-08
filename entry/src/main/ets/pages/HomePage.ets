@@ -1,47 +1,37 @@
 import router from '@ohos.router';
-import { waterFlowData } from '../viewmodel/HomeViewModel';
 import { CategoryItem } from '../viewmodel/CategoryItem';
-import { CommonConstants as Const } from '../common/constants/CommonConstants';
 import { Theme as T } from '../common/constants/Theme';
 import SearchComponent from '../view/SearchComponent';
 import ClassifyComponent from '../view/ClassifyComponent';
 import CategoryGridComponent from '../view/CategoryGridComponent';
 import WaterFlowComponent from '../view/WaterFlowComponent';
-import AIFloatingButton from '../view/AIFloatingButton';
 import AIChatDialog from '../view/AIChatDialog';
-import { UserManager } from '../common/utils/UserManager';
 
 @Component
 export struct HomeView {
   @StorageLink('topRectHeight') topRectHeight: number = 0;
+  @StorageProp('careMode') careMode: boolean = false;
+  @StorageProp('preferredCategories') preferredCategories: number[] = [];
+  @StorageProp('personalizedRecommendations') personalized: boolean = true;
   @State searchKeyword: string = '';
   @State emptyKeyword: string = '';
   @State titleIndex: number = 0;
-  @State channelIndex: number = 0;
+  @State @Watch('onChannelChanged') channelIndex: number = 0;
   @State recommendationIndex: number = 0;
   @State sortOrder: string = '';
-  @State currentUsername: string = '';
   private waterFlowScroller: Scroller = new Scroller();
-
-  async aboutToAppear(): Promise<void> {
-    const user = await UserManager.getCurrentUser();
-    if (user) this.currentUsername = user.username;
-  }
-
-  dialogController: CustomDialogController = new CustomDialogController({
+  private dialogController: CustomDialogController = new CustomDialogController({
     builder: AIChatDialog(), alignment: DialogAlignment.Center, customStyle: true, autoCancel: true
   });
 
   private selectCategory(category: CategoryItem): void {
-    if (category.id === -1) {
-      router.pushUrl({ url: 'pages/CouponListPage' });
-    } else if (category.id === -2) {
-      router.pushUrl({ url: 'pages/FavoritesPage' });
-    } else if (category.id === -3) {
-      AppStorage.setOrCreate('switchToTab', 1);
-    } else {
-      router.pushUrl({ url: 'pages/SearchResultPage', params: { keyword: '', categoryIndex: category.id } });
-    }
+    if (category.id === -1) router.pushUrl({ url: 'pages/CouponListPage' });
+    else if (category.id === -2) router.pushUrl({ url: 'pages/FavoritesPage' });
+    else router.pushUrl({ url: 'pages/SearchResultPage', params: { keyword: '', categoryIndex: category.id } });
+  }
+
+  private openResults(sort: string): void {
+    router.pushUrl({ url: 'pages/SearchResultPage', params: { keyword: '', sort: sort } });
   }
 
   private selectRecommendation(index: number): void {
@@ -49,150 +39,139 @@ export struct HomeView {
     this.sortOrder = index === 2 ? 'asc' : (index === 1 ? 'new' : '');
   }
 
-  build() {
-    Stack({ alignContent: Alignment.BottomEnd }) {
-      Column() {
-        Blank().height(this.getUIContext().px2vp(this.topRectHeight))
-        WaterFlowComponent({
-          searchKeyword: $emptyKeyword,
-          titleIndex: $titleIndex,
-          sortOrder: this.sortOrder,
-          channelIndex: this.channelIndex,
-          scroller: this.waterFlowScroller,
-          showHeader: true,
-          headerContent: (): void => { this.homeHeader(); }
-        }).width('100%').layoutWeight(1)
-      }.width('100%').height('100%').backgroundColor(T.background)
-      AIFloatingButton({
-        showSummarize: false,
-        onChatAction: (): void => this.dialogController.open(),
-        onBackToTopAction: (): void => {
-          this.waterFlowScroller.scrollTo({
-            xOffset: 0, yOffset: 0, animation: { duration: 450, curve: Curve.FastOutSlowIn }
-          });
+  onChannelChanged(): void {
+    this.recommendationIndex = 0;
+    this.sortOrder = '';
+    this.waterFlowScroller.scrollToIndex(0, false, ScrollAlign.START);
+  }
+
+  @Builder
+  private fixedHeader() {
+    Column({ space: 5 }) {
+      Row({ space: 7 }) {
+        Image($r('app.media.orange_brand_mark')).width(27).height(27).objectFit(ImageFit.Contain)
+        Text('橙白').fontSize(this.careMode ? 26 : 23).fontWeight(FontWeight.Bold).fontColor(T.text)
+        Blank()
+        if (!this.careMode) {
+          Button('购物帮助', { type: ButtonType.Normal }).height(44).fontSize(13)
+            .fontColor(T.muted).backgroundColor(Color.Transparent).borderRadius(12).onClick(() => this.dialogController.open())
         }
-      })
+        Button(this.careMode ? '大字版 · 设置' : '偏好', { type: ButtonType.Normal })
+          .height(44).fontSize(this.careMode ? 17 : 13).fontColor(T.text).backgroundColor(Color.Transparent).borderRadius(12)
+          .accessibilityText('浏览偏好设置').onClick(() => router.pushUrl({ url: 'pages/ExperienceSettingsPage' }))
+      }.width('100%').height(this.careMode ? 48 : 44)
+      SearchComponent({ searchKeyword: $searchKeyword })
+      ClassifyComponent({ selectedIndex: $channelIndex })
+    }.width('100%').padding({ left: 12, right: 12, top: this.getUIContext().px2vp(this.topRectHeight) + 2 })
+      .linearGradient({ angle: 180, colors: [[T.header, 0], [T.background, 1]] })
+  }
+
+  build() {
+    Column() {
+      this.fixedHeader()
+      WaterFlowComponent({
+        searchKeyword: $emptyKeyword, titleIndex: $titleIndex, sortOrder: this.sortOrder,
+        channelIndex: this.channelIndex, scroller: this.waterFlowScroller, showHeader: true, personalize: true,
+        headerContent: (): void => { this.homeHeader(); }
+      }).width('100%').layoutWeight(1)
     }.width('100%').height('100%').backgroundColor(T.background)
   }
 
   @Builder
   private homeHeader() {
-    Column({ space: 11 }) {
-      Row({ space: 8 }) {
-        Image($r('app.media.orange_brand_mark')).width(30).height(30).objectFit(ImageFit.Contain)
-          .accessibilityText('橙白商城标志')
-        Text('橙白').fontSize(26).fontWeight(FontWeight.Bold).fontColor(T.text).letterSpacing(-1)
-        Text('日常好物，慢慢挑').fontSize(11).fontColor(T.muted)
-        Blank()
-        Stack() {
-          SymbolGlyph($r('sys.symbol.bag')).fontSize(24).fontColor([T.text])
-        }.width(38).height(38).onClick(() => router.pushUrl({ url: 'pages/CartPage' }))
-      }.width('100%').height(38).alignItems(VerticalAlign.Center)
-      SearchComponent({ searchKeyword: $searchKeyword })
-      ClassifyComponent({ selectedIndex: $channelIndex })
-      CategoryGridComponent({ onSelect: (category: CategoryItem) => this.selectCategory(category) })
-      this.showcase()
-      this.couponStrip()
-      this.highlightCards()
+    Column({ space: 12 }) {
+      if (this.channelIndex === 0) {
+        if (this.careMode) {
+          this.careShortcuts()
+        } else {
+          Column() { CategoryGridComponent({ onSelect: (category: CategoryItem) => this.selectCategory(category) }) }
+            .width('100%').padding({ top: 4, bottom: 4 }).backgroundColor(T.white).borderRadius(18)
+          this.featureRow()
+        }
+      }
       this.recommendationHeader()
-    }
-    .width('100%').padding({ left: 12, right: 12, top: 4, bottom: 6 })
-    .backgroundColor(T.background)
+    }.width('100%').padding({ left: 12, right: 12, bottom: 8, top: 4 })
   }
 
   @Builder
-  private showcase() {
-    Row() {
-      Column({ space: 7 }) {
-        Text('生活焕新季').fontSize(11).fontColor(T.heroText)
-        Text('换新好物').fontSize(24).fontWeight(FontWeight.Bold).fontColor(T.heroText)
-        Text('一站买齐').fontSize(24).fontWeight(FontWeight.Bold).fontColor(T.heroText)
-        Button('逛逛精选 →').height(30).fontSize(11).fontWeight(FontWeight.Medium)
-          .fontColor(T.white).backgroundColor(T.accent).borderRadius(16)
-          .onClick((): void => this.selectRecommendation(0))
-      }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-      Image($r('app.media.orange_headphones')).width(132).height(132)
-        .objectFit(ImageFit.Contain)
-    }.width('100%').height(154).padding({ left: 16, right: 8 })
-      .borderRadius(14).backgroundColor(T.hero).clip(true)
+  private careShortcuts() {
+    Row({ space: 10 }) {
+      Button('全部分类', { type: ButtonType.Normal }).layoutWeight(1).height(58).fontSize(20)
+        .fontColor(T.text).backgroundColor(T.white).borderRadius(14).onClick(() => AppStorage.setOrCreate('switchToTab', 1))
+      Button('我的收藏', { type: ButtonType.Normal }).layoutWeight(1).height(58).fontSize(20)
+        .fontColor(T.text).backgroundColor(T.white).borderRadius(14).onClick(() => router.pushUrl({ url: 'pages/FavoritesPage' }))
+      Button('购物帮助', { type: ButtonType.Normal }).layoutWeight(1).height(58).fontSize(20)
+        .fontColor(T.accent).backgroundColor(T.accentSoft).borderRadius(14).onClick(() => this.dialogController.open())
+    }.width('100%')
   }
 
   @Builder
-  private couponStrip() {
-    Row({ space: 8 }) {
-      Image($r('app.media.orange_ic_coupon')).width(18).height(18)
-      Text('好礼券').fontSize(12).fontWeight(FontWeight.Medium).fontColor(T.accent)
-      Blank()
-      Text('领券享好价').fontSize(13).fontWeight(FontWeight.Bold).fontColor(T.accent)
-      Text('│').fontSize(11).fontColor(T.border)
-      Text('查看券包').fontSize(11).fontColor(T.muted)
-      Text('→').fontSize(14).fontColor(T.accent)
-    }.width('100%').height(38).padding({ left: 4, right: 6 })
-      .accessibilityText('查看优惠券').onClick(() => router.pushUrl({ url: 'pages/CouponListPage' }))
-  }
-
-  @Builder
-  private highlightCards() {
-    Row({ space: 9 }) {
-      Column({ space: 8 }) {
+  private featureRow() {
+    Row({ space: 10 }) {
+      Button({ type: ButtonType.Normal }) {
         Row() {
-          Text('今日好价').fontSize(15).fontWeight(FontWeight.Bold).fontColor(T.text)
-          Blank()
-          Text('↗').fontSize(16).fontColor(T.muted)
-        }.width('100%')
-        Row({ space: 4 }) {
-          Image($r('app.media.orange_plant')).width(53).height(53).objectFit(ImageFit.Contain)
-          Blank()
-          Text('¥79').fontSize(21).fontWeight(FontWeight.Bold).fontColor(T.accent)
-        }.width('100%').layoutWeight(1)
-      }.layoutWeight(1).height(104).padding(10).backgroundColor(T.white)
-        .border({ width: 1, color: T.border, radius: 12 }).onClick(() => this.selectRecommendation(2))
-      Column({ space: 8 }) {
-        Row() {
-          Text('品质新选').fontSize(15).fontWeight(FontWeight.Bold).fontColor(T.text)
-          Blank()
-          Text('↗').fontSize(16).fontColor(T.muted)
-        }.width('100%')
-        Row({ space: 4 }) {
-          Image($r('app.media.orange_speaker')).width(53).height(53).objectFit(ImageFit.Contain)
-          Blank()
-          Text('¥249').fontSize(21).fontWeight(FontWeight.Bold).fontColor(T.accent)
-        }.width('100%').layoutWeight(1)
-      }.layoutWeight(1).height(104).padding(10).backgroundColor(T.white)
-        .border({ width: 1, color: T.border, radius: 12 }).onClick(() => this.channelIndex = 1)
+          Column({ space: 6 }) {
+            Text('生活焕新').fontSize(11).fontColor(T.heroText)
+            Text('好物，刚刚好').fontSize(18).fontWeight(FontWeight.Bold).fontColor(T.heroText)
+            Text('发现品质新选  ›').fontSize(11).fontColor(T.accent).margin({ top: 5 })
+          }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+          Image($r('app.media.orange_headphones')).width(70).height(96).objectFit(ImageFit.Contain)
+        }.padding({ left: 12, right: 2 }).width('100%').height(112)
+      }.layoutWeight(1.5).padding(0).borderRadius(16).backgroundColor(T.hero)
+        .accessibilityText('生活焕新，查看新品').onClick(() => this.openResults('new'))
+      Button({ type: ButtonType.Normal }) {
+        Column({ space: 7 }) {
+          Row() {
+            Text('好价精选').fontSize(15).fontWeight(FontWeight.Bold).fontColor(T.text)
+            Blank()
+            Text('›').fontSize(20).fontColor(T.muted)
+          }.width('100%')
+          Row() {
+            Image($r('app.media.orange_apple')).width(48).height(52).objectFit(ImageFit.Contain)
+            Column({ space: 3 }) {
+              Text('日常好物').fontSize(10).fontColor(T.muted)
+              Text('轻松挑').fontSize(13).fontWeight(FontWeight.Bold).fontColor(T.accent)
+            }.layoutWeight(1)
+          }.width('100%')
+        }.width('100%').height(112).padding(12).justifyContent(FlexAlign.Center)
+      }.layoutWeight(1).padding(0).backgroundColor(T.white).borderRadius(16)
+        .accessibilityText('好价精选，按价格从低到高查看').onClick(() => this.openResults('asc'))
     }.width('100%')
   }
 
   @Builder
   private recommendationHeader() {
-    Column({ space: 8 }) {
-      Row({ space: 7 }) {
-        Text('为你推荐').fontSize(20).fontWeight(FontWeight.Bold).fontColor(T.text)
-        Text(waterFlowData.length + ' 件精选').fontSize(11).fontColor(T.muted)
+    Column({ space: 4 }) {
+      Row() {
+        Column({ space: 3 }) {
+          Text(this.channelIndex === 0 ? '为你发现' : ['为你发现', '品质好物', '新鲜上架', '好价精选'][this.channelIndex])
+            .fontSize(this.careMode ? 25 : 20).fontWeight(FontWeight.Bold).fontColor(T.text)
+          if (this.personalized && this.preferredCategories.length > 0 && this.channelIndex === 0 && this.sortOrder === '') {
+            Text('你喜欢的品类，优先看看').fontSize(this.careMode ? 16 : 11).fontColor(T.muted)
+          }
+        }.alignItems(HorizontalAlign.Start)
         Blank()
-        Text('查看全部  ↗').fontSize(11).fontColor(T.muted)
-          .onClick(() => AppStorage.setOrCreate('switchToTab', 1))
-      }.width('100%').height(28)
-      Row({ space: 24 }) {
-        ForEach(['综合推荐', '新品', '好价', '收藏'], (label: string, index: number) => {
-          Column({ space: 5 }) {
-            Text(label).fontSize(12).fontWeight(this.recommendationIndex === index ? FontWeight.Medium : FontWeight.Normal)
-              .fontColor(this.recommendationIndex === index ? T.accent : T.muted)
-            Row().width(24).height(2).backgroundColor(this.recommendationIndex === index ? T.accent : Color.Transparent)
-          }.height(28).justifyContent(FlexAlign.Center).onClick(() => {
-            if (index === 3) router.pushUrl({ url: 'pages/FavoritesPage' });
-            else this.selectRecommendation(index);
-          })
-        }, (label: string) => label)
+        Button('全部好物 ›', { type: ButtonType.Normal }).fontSize(this.careMode ? 17 : 12).fontColor(T.muted)
+          .height(44).backgroundColor(Color.Transparent).borderRadius(12).onClick(() => AppStorage.setOrCreate('switchToTab', 1))
       }.width('100%')
-    }.width('100%').margin({ top: 2, bottom: 2 })
+      if (this.channelIndex === 0) {
+        Row({ space: 8 }) {
+          ForEach(['推荐', '上新', '价格优先'], (label: string, index: number) => {
+            Button(label, { type: ButtonType.Normal }).height(this.careMode ? 48 : 36).layoutWeight(1)
+              .fontSize(this.careMode ? 18 : 12).fontWeight(this.recommendationIndex === index ? FontWeight.Medium : FontWeight.Normal)
+              .fontColor(this.recommendationIndex === index ? T.accent : T.muted)
+              .backgroundColor(this.recommendationIndex === index ? T.accentSoft : T.white).borderRadius(10)
+              .accessibilityText(label + (this.recommendationIndex === index ? '，已选中' : ''))
+              .onClick(() => this.selectRecommendation(index))
+          }, (label: string) => label)
+        }.width('100%')
+      }
+    }.width('100%')
   }
 }
 
 @Entry
 @Component
 struct HomePage {
-  build() {
-    Column() { HomeView() }.width('100%').height('100%')
-  }
+  build() { Column() { HomeView() }.width('100%').height('100%') }
 }

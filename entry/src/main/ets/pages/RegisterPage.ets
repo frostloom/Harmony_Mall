@@ -1,3 +1,4 @@
+import { Theme as T } from '../common/constants/Theme';
 /*
  * Copyright (c) 2023 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -25,6 +26,7 @@ import promptAction from '@ohos.promptAction';
 @Entry
 @Component
 struct RegisterPage {
+  @StorageProp('careMode') careMode: boolean = false;
   @State username: string = '';
   @State password: string = '';
   @State confirmPassword: string = '';
@@ -45,11 +47,11 @@ struct RegisterPage {
         Blank().height(this.getSafeTop() + 4) // safe padding for notch devices
         Row() {
           Text('←')
-            .fontSize(24)
+            .fontSize(T.font(24, this.careMode))
             .fontWeight(FontWeight.Bold)
-            .fontColor('#5A3E5E')
+            .fontColor(T.text)
             .width(40)
-            .height(40)
+            .height(this.careMode ? 48 : 40)
             .textAlign(TextAlign.Center)
             .onClick(() => {
               router.back();
@@ -57,15 +59,15 @@ struct RegisterPage {
             .margin({ left: 8 })
 
           Text($r('app.string.register_title'))
-            .fontSize(20)
+            .fontSize(T.font(20, this.careMode))
             .fontWeight(FontWeight.Bold)
-            .fontColor('#5A3E5E')
+            .fontColor(T.text)
             .margin({ left: 8 })
 
           Blank()
         }
         .width(Const.FULL_WIDTH)
-        .height(48)
+        .height(this.careMode ? 56 : 48)
         .alignItems(VerticalAlign.Center)
         .padding({ bottom: 12 })
       }
@@ -73,8 +75,8 @@ struct RegisterPage {
       .linearGradient({
         angle: 135,
         colors: [
-          ['#FFE5F1', 0],
-          ['#FFF6E6', 1]
+          [T.header, 0],
+          [T.header, 1]
         ]
       })
       .borderRadius({ bottomLeft: 24, bottomRight: 24 })
@@ -85,16 +87,16 @@ struct RegisterPage {
           // Username Input
           Column() {
             Text($r('app.string.username_label'))
-              .fontSize(14)
-              .fontColor('#333333')
+              .fontSize(T.font(14, this.careMode))
+              .fontColor(T.text)
               .fontWeight(FontWeight.Medium)
               .alignSelf(ItemAlign.Start)
               .margin({ bottom: 8 })
 
             TextInput({ placeholder: $r('app.string.username_placeholder') })
               .width(Const.FULL_WIDTH)
-              .height(48)
-              .fontSize(16)
+              .height(this.careMode ? 56 : 48)
+              .fontSize(T.font(16, this.careMode))
               .backgroundColor(Color.White)
               .borderRadius(8)
               .padding({ left: 16, right: 16 })
@@ -108,16 +110,16 @@ struct RegisterPage {
           // Password Input
           Column() {
             Text($r('app.string.password_label'))
-              .fontSize(14)
-              .fontColor('#333333')
+              .fontSize(T.font(14, this.careMode))
+              .fontColor(T.text)
               .fontWeight(FontWeight.Medium)
               .alignSelf(ItemAlign.Start)
               .margin({ bottom: 8 })
 
             TextInput({ placeholder: $r('app.string.password_placeholder') })
               .width(Const.FULL_WIDTH)
-              .height(48)
-              .fontSize(16)
+              .height(this.careMode ? 56 : 48)
+              .fontSize(T.font(16, this.careMode))
               .type(InputType.Password)
               .backgroundColor(Color.White)
               .borderRadius(8)
@@ -127,8 +129,8 @@ struct RegisterPage {
               })
 
             Text('密码长度至少6位')
-              .fontSize(12)
-              .fontColor('#999999')
+              .fontSize(T.font(12, this.careMode))
+              .fontColor(T.muted)
               .alignSelf(ItemAlign.Start)
               .margin({ top: 4 })
           }
@@ -138,16 +140,16 @@ struct RegisterPage {
           // Confirm Password Input
           Column() {
             Text($r('app.string.confirm_password_label'))
-              .fontSize(14)
-              .fontColor('#333333')
+              .fontSize(T.font(14, this.careMode))
+              .fontColor(T.text)
               .fontWeight(FontWeight.Medium)
               .alignSelf(ItemAlign.Start)
               .margin({ bottom: 8 })
 
             TextInput({ placeholder: $r('app.string.confirm_password_placeholder') })
               .width(Const.FULL_WIDTH)
-              .height(48)
-              .fontSize(16)
+              .height(this.careMode ? 56 : 48)
+              .fontSize(T.font(16, this.careMode))
               .type(InputType.Password)
               .backgroundColor(Color.White)
               .borderRadius(8)
@@ -162,15 +164,15 @@ struct RegisterPage {
           // Email Input (Optional)
           Column() {
             Text($r('app.string.email_label'))
-              .fontSize(14)
-              .fontColor('#666666')
+              .fontSize(T.font(14, this.careMode))
+              .fontColor(T.muted)
               .alignSelf(ItemAlign.Start)
               .margin({ bottom: 8 })
 
             TextInput({ placeholder: $r('app.string.email_placeholder') })
               .width(Const.FULL_WIDTH)
-              .height(48)
-              .fontSize(16)
+              .height(this.careMode ? 56 : 48)
+              .fontSize(T.font(16, this.careMode))
               .type(InputType.Email)
               .backgroundColor(Color.White)
               .borderRadius(8)
@@ -185,15 +187,15 @@ struct RegisterPage {
           // Phone Input (Optional)
           Column() {
             Text($r('app.string.phone_label'))
-              .fontSize(14)
-              .fontColor('#666666')
+              .fontSize(T.font(14, this.careMode))
+              .fontColor(T.muted)
               .alignSelf(ItemAlign.Start)
               .margin({ bottom: 8 })
 
             TextInput({ placeholder: $r('app.string.phone_placeholder') })
               .width(Const.FULL_WIDTH)
-              .height(48)
-              .fontSize(16)
+              .height(this.careMode ? 56 : 48)
+              .fontSize(T.font(16, this.careMode))
               .type(InputType.PhoneNumber)
               .backgroundColor(Color.White)
               .borderRadius(8)
@@ -217,8 +219,8 @@ struct RegisterPage {
       Column() {
         Button(this.isLoading ? '注册中...' : $r('app.string.register_button'))
           .width('100%')
-          .height(50)
-          .fontSize(18)
+          .height(this.careMode ? 58 : 50)
+          .fontSize(T.font(18, this.careMode))
           .fontColor(Color.White)
           .backgroundColor($r('app.color.focus_color'))
           .borderRadius(25)

@@ -1,3 +1,4 @@
+import { Theme as T } from '../common/constants/Theme';
 /*
  * Copyright (c) 2023 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -15,13 +16,14 @@
 
 @CustomDialog
 export default struct CouponDialog {
+  @StorageProp('careMode') careMode: boolean = false;
   controller: CustomDialogController;
   onReceive: () => void = () => {};
 
   build() {
     Column() {
       Text('恭喜发现隐藏优惠！')
-        .fontSize(20)
+        .fontSize(T.font(20, this.careMode))
         .fontWeight(FontWeight.Bold)
         .fontColor('#D94838')
         .margin({ top: 24 })
@@ -32,20 +34,20 @@ export default struct CouponDialog {
         .margin({ top: 16, bottom: 16 })
       
       Text('¥200')
-        .fontSize(40)
+        .fontSize(T.font(40, this.careMode))
         .fontWeight(FontWeight.Bold)
         .fontColor('#D94838')
       
       Text('数码产品专属优惠券')
-        .fontSize(14)
+        .fontSize(T.font(14, this.careMode))
         .fontColor(Color.Gray)
         .margin({ bottom: 24 })
         
       Button('立即领取')
         .backgroundColor('#D94838')
         .width('80%')
-        .height(44)
-        .fontSize(16)
+        .height(this.careMode ? 52 : 44)
+        .fontSize(T.font(16, this.careMode))
         .onClick(() => {
           this.onReceive();
           this.controller.close();

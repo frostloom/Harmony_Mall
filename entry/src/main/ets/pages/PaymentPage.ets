@@ -1,3 +1,4 @@
+import { Theme as T } from '../common/constants/Theme';
 import { getCatalogueImage } from '../common/utils/ProductResources';
 import router from '@ohos.router';
 import promptAction from '@ohos.promptAction';
@@ -14,6 +15,7 @@ function getProductImage(productId: string | undefined): Resource {
 @Entry
 @Component
 struct PaymentPage {
+  @StorageProp('careMode') careMode: boolean = false;
   @State items: IOrderItem[] = [];
   @State baseTotal: number = 0;
   @State couponAmount: number = 0;
@@ -127,27 +129,27 @@ struct PaymentPage {
     Column() {
       Row() {
         Text(label)
-          .fontSize(16)
+          .fontSize(T.font(16, this.careMode))
           .fontWeight(FontWeight.Medium)
         Blank()
         // 单选样式
         Stack() {
           if (this.paymentMethod === value) {
-            Circle().width(12).height(12).backgroundColor('#FF6B9D')
+            Circle().width(12).height(12).backgroundColor(T.accent)
           }
         }
         .width(22)
         .height(22)
         .borderRadius(11)
-        .border({ width: 2, color: this.paymentMethod === value ? '#FF6B9D' : '#CCCCCC' })
+        .border({ width: 2, color: this.paymentMethod === value ? T.accent : '#CCCCCC' })
       }
       .width('100%')
       .alignItems(VerticalAlign.Center)
 
       if (desc && desc.length > 0) {
         Text(desc)
-          .fontSize(12)
-          .fontColor('#888888')
+          .fontSize(T.font(12, this.careMode))
+          .fontColor(T.muted)
           .margin({ top: 4 })
       }
     }
@@ -163,13 +165,13 @@ struct PaymentPage {
   private SummaryRow(label: string, value: string, color?: ResourceColor) {
     Row() {
       Text(label)
-        .fontSize(15)
-        .fontColor('#444444')
+        .fontSize(T.font(15, this.careMode))
+        .fontColor(T.text)
       Blank()
       Text(value)
-        .fontSize(16)
+        .fontSize(T.font(16, this.careMode))
         .fontWeight(FontWeight.Bold)
-        .fontColor(color || '#333333')
+        .fontColor(color || T.text)
     }
     .width('100%')
     .padding({ top: 10, bottom: 10 })
@@ -182,23 +184,23 @@ struct PaymentPage {
         Blank().height(this.getSafeTop() + 4)
         Row() {
           Text('←')
-            .fontSize(26)
+            .fontSize(T.font(26, this.careMode))
             .fontWeight(FontWeight.Bold)
-            .fontColor('#5A3E5E')
+            .fontColor(T.text)
             .width(40)
-            .height(40)
+            .height(this.careMode ? 48 : 40)
             .textAlign(TextAlign.Center)
             .onClick(() => router.back())
             .margin({ left: 8 })
 
           Text('模拟支付')
-            .fontSize(20)
+            .fontSize(T.font(20, this.careMode))
             .fontWeight(FontWeight.Bold)
-            .fontColor('#5A3E5E')
+            .fontColor(T.text)
             .margin({ left: 8 })
         }
         .width('100%')
-        .height(48)
+        .height(this.careMode ? 56 : 48)
         .alignItems(VerticalAlign.Center)
         .padding({ left: 8, bottom: 12 })
       }
@@ -206,8 +208,8 @@ struct PaymentPage {
       .linearGradient({
         angle: 135,
         colors: [
-          ['#FFE5F1', 0],
-          ['#FFF6E6', 1]
+          [T.header, 0],
+          [T.header, 1]
         ]
       })
       .borderRadius({ bottomLeft: 24, bottomRight: 24 })
@@ -222,16 +224,16 @@ struct PaymentPage {
             Row() {
               Row() {
                 Text('使用优惠券')
-                  .fontSize(15)
-                  .fontColor('#444444')
+                  .fontSize(T.font(15, this.careMode))
+                  .fontColor(T.text)
                 if (this.couponAmount > 0) {
                   Text(`可减¥${this.couponAmount.toFixed(2)}`)
-                    .fontSize(12)
-                    .fontColor('#FF6B9D')
+                    .fontSize(T.font(12, this.careMode))
+                    .fontColor(T.accent)
                     .margin({ left: 8 })
                 } else {
                   Text('暂无可用')
-                    .fontSize(12)
+                    .fontSize(T.font(12, this.careMode))
                     .fontColor('#AAAAAA')
                     .margin({ left: 8 })
                 }
@@ -241,15 +243,15 @@ struct PaymentPage {
               Stack() {
                 if (this.useCoupon && this.couponAmount > 0) {
                   Text('✓')
-                    .fontSize(12)
+                    .fontSize(T.font(12, this.careMode))
                     .fontColor(Color.White)
                 }
               }
               .width(22)
               .height(22)
               .borderRadius(11)
-              .backgroundColor(this.useCoupon && this.couponAmount > 0 ? '#FF6B9D' : Color.Transparent)
-              .border({ width: 2, color: this.useCoupon && this.couponAmount > 0 ? '#FF6B9D' : '#CCCCCC' })
+              .backgroundColor(this.useCoupon && this.couponAmount > 0 ? T.accent : Color.Transparent)
+              .border({ width: 2, color: this.useCoupon && this.couponAmount > 0 ? T.accent : '#CCCCCC' })
               .onClick(() => {
                 if (this.couponAmount <= 0) {
                   promptAction.showToast({ message: '暂无可用优惠券' });
@@ -261,18 +263,18 @@ struct PaymentPage {
             .width('100%')
             .padding({ top: 8, bottom: 8 })
 
-            Divider().strokeWidth(0.5).color('#F0F0F0').margin({ top: 4, bottom: 4 })
+            Divider().strokeWidth(0.5).color(T.border).margin({ top: 4, bottom: 4 })
 
             // 应付金额 - 独立显示以便实时更新
             Row() {
               Text('应付金额')
-                .fontSize(15)
-                .fontColor('#444444')
+                .fontSize(T.font(15, this.careMode))
+                .fontColor(T.text)
               Blank()
               Text(this.formatPrice(this.getFinalTotal()))
-                .fontSize(18)
+                .fontSize(T.font(18, this.careMode))
                 .fontWeight(FontWeight.Bold)
-                .fontColor('#FF6B9D')
+                .fontColor(T.accent)
             }
             .width('100%')
             .padding({ top: 10, bottom: 10 })
@@ -281,31 +283,31 @@ struct PaymentPage {
           .padding({ left: 16, right: 16, top: 16, bottom: 16 })
           .backgroundColor(Color.White)
           .borderRadius(16)
-          .shadow({ color: 'rgba(0,0,0,0.05)', radius: 10, offsetY: 6 })
+          .shadow({ color: T.shadow, radius: 10, offsetY: 6 })
           .margin({ bottom: 14 })
 
           // 支付方式
           Column() {
             Text('支付方式')
-              .fontSize(16)
+              .fontSize(T.font(16, this.careMode))
               .fontWeight(FontWeight.Bold)
-              .fontColor('#5A3E5E')
+              .fontColor(T.text)
               .padding({ bottom: 8 })
 
             this.PaymentMethodRow('微信支付（模拟）', 'wechat')
-            Divider().strokeWidth(0.5).color('#F0F0F0').margin({ left: 4, right: 4 })
+            Divider().strokeWidth(0.5).color(T.border).margin({ left: 4, right: 4 })
             this.PaymentMethodRow('支付宝（模拟）', 'alipay')
 
             Text('课程演示，金额仅供展示。')
-              .fontSize(13)
-              .fontColor('#777777')
+              .fontSize(T.font(13, this.careMode))
+              .fontColor(T.muted)
               .margin({ top: 8 })
           }
           .width('100%')
           .padding({ left: 16, right: 16, top: 16, bottom: 16 })
           .backgroundColor(Color.White)
           .borderRadius(16)
-          .shadow({ color: 'rgba(0,0,0,0.05)', radius: 10, offsetY: 6 })
+          .shadow({ color: T.shadow, radius: 10, offsetY: 6 })
           .margin({ bottom: 14 })
           .alignItems(HorizontalAlign.Start)
 
@@ -313,9 +315,9 @@ struct PaymentPage {
           if (this.items.length > 0) {
             Column({ space: 10 }) {
               Text('本次购买的商品')
-                .fontSize(16)
+                .fontSize(T.font(16, this.careMode))
                 .fontWeight(FontWeight.Bold)
-                .fontColor('#5A3E5E')
+                .fontColor(T.text)
                 .padding({ bottom: 8 })
 
               ForEach(this.items, (item: IOrderItem, index: number) => {
@@ -325,21 +327,21 @@ struct PaymentPage {
                     .height(60)
                     .objectFit(ImageFit.Contain)
                     .borderRadius(10)
-                    .backgroundColor('#F6F6F6')
+                    .backgroundColor(T.photo)
                   Column() {
                     Text(item.name || `商品${index + 1}`)
-                      .fontSize(14)
+                      .fontSize(T.font(14, this.careMode))
                       .fontWeight(FontWeight.Medium)
-                      .fontColor('#333333')
+                      .fontColor(T.text)
                       .maxLines(1)
                       .textOverflow({ overflow: TextOverflow.Ellipsis })
                     Text(`${item.selectedColor || '默认'} | ${item.selectedCapacity || '默认'}`)
-                      .fontSize(12)
-                      .fontColor('#999999')
+                      .fontSize(T.font(12, this.careMode))
+                      .fontColor(T.muted)
                       .margin({ top: 4 })
                     Text(`数量：${item.quantity}`)
-                      .fontSize(12)
-                      .fontColor('#999999')
+                      .fontSize(T.font(12, this.careMode))
+                      .fontColor(T.muted)
                       .margin({ top: 2 })
                   }
                   .layoutWeight(1)
@@ -347,13 +349,13 @@ struct PaymentPage {
                   .margin({ left: 12 })
 
                   Text(item.price || '')
-                    .fontSize(16)
-                    .fontColor('#FF6B9D')
+                    .fontSize(T.font(16, this.careMode))
+                    .fontColor(T.accent)
                     .fontWeight(FontWeight.Bold)
                 }
                 .width('100%')
                 .padding(12)
-                .backgroundColor('#FAFAFA')
+                .backgroundColor(T.background)
                 .borderRadius(12)
               })
             }
@@ -361,13 +363,13 @@ struct PaymentPage {
             .padding({ left: 16, right: 16, top: 16, bottom: 16 })
             .backgroundColor(Color.White)
             .borderRadius(16)
-            .shadow({ color: 'rgba(0,0,0,0.05)', radius: 10, offsetY: 6 })
+            .shadow({ color: T.shadow, radius: 10, offsetY: 6 })
             .alignItems(HorizontalAlign.Start)
           } else {
             Column() {
               Text('暂无待支付商品')
-                .fontSize(14)
-                .fontColor('#777777')
+                .fontSize(T.font(14, this.careMode))
+                .fontColor(T.muted)
                 .padding({ top: 12, bottom: 12 })
             }
             .width('100%')
@@ -384,10 +386,10 @@ struct PaymentPage {
       Column() {
         Button(this.isProcessing ? '处理中...' : '确认模拟支付')
           .width('100%')
-          .height(48)
-          .fontSize(16)
+          .height(this.careMode ? 56 : 48)
+          .fontSize(T.font(16, this.careMode))
           .fontColor(Color.White)
-          .backgroundColor(this.isProcessing ? '#CCCCCC' : '#FF6B9D')
+          .backgroundColor(this.isProcessing ? '#CCCCCC' : T.accent)
           .borderRadius(24)
           .enabled(!this.isProcessing)
           .onClick(() => this.handleSimulatedPayment())
@@ -399,6 +401,6 @@ struct PaymentPage {
     }
     .width(Const.FULL_WIDTH)
     .height(Const.FULL_HEIGHT)
-    .backgroundColor('#F7F8FA')
+    .backgroundColor(T.background)
   }
 }

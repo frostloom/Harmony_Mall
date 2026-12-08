@@ -1,3 +1,4 @@
+import { Theme as T } from '../common/constants/Theme';
 /*
  * Copyright (c) 2023 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -15,6 +16,7 @@
 
 @CustomDialog
 export default struct PriceDetailDialog {
+  @StorageProp('careMode') careMode: boolean = false;
   controller: CustomDialogController;
   
   // Props
@@ -27,13 +29,13 @@ export default struct PriceDetailDialog {
       // Header
       Row() {
         Text('优惠明细')
-          .fontSize(18)
+          .fontSize(T.font(18, this.careMode))
           .fontWeight(FontWeight.Bold)
           .textAlign(TextAlign.Center)
           .layoutWeight(1)
           
         Text('✕')
-          .fontSize(20)
+          .fontSize(T.font(20, this.careMode))
           .fontColor(Color.Gray)
           .onClick(() => {
             this.controller.close();
@@ -45,10 +47,10 @@ export default struct PriceDetailDialog {
       // Rows
       Row() {
         Text('商品合计')
-          .fontSize(16)
+          .fontSize(T.font(16, this.careMode))
         Blank()
         Text(`¥${this.productTotal}`)
-          .fontSize(16)
+          .fontSize(T.font(16, this.careMode))
           .fontWeight(FontWeight.Bold)
       }
       .width('100%')
@@ -56,10 +58,10 @@ export default struct PriceDetailDialog {
       
       Row() {
         Text('优惠合计')
-          .fontSize(16)
+          .fontSize(T.font(16, this.careMode))
         Blank()
         Text(`-¥${this.totalDiscount}`)
-          .fontSize(16)
+          .fontSize(T.font(16, this.careMode))
           .fontColor(Color.Red)
           .fontWeight(FontWeight.Bold)
       }
@@ -71,26 +73,26 @@ export default struct PriceDetailDialog {
           .width(16).height(16)
           .margin({ right: 4 })
         Text('平台红包')
-          .fontSize(14)
+          .fontSize(T.font(14, this.careMode))
           .fontColor(Color.Gray)
         Blank()
         Text(`¥${this.totalDiscount}`) // Assuming all discount comes from red packet for now
-          .fontSize(14)
+          .fontSize(T.font(14, this.careMode))
           .fontColor(Color.Red)
       }
       .width('100%')
       .padding({ top: 4, bottom: 16, left: 16, right: 16 })
 
-      Divider().color('#F5F5F5').margin({ left: 16, right: 16 })
+      Divider().color(T.photo).margin({ left: 16, right: 16 })
       
       // Footer
       Row() {
         Text('合计')
-          .fontSize(18)
+          .fontSize(T.font(18, this.careMode))
           .fontWeight(FontWeight.Bold)
         Blank()
         Text(`¥${this.totalPrice}`)
-          .fontSize(24)
+          .fontSize(T.font(24, this.careMode))
           .fontWeight(FontWeight.Bold)
       }
       .width('100%')

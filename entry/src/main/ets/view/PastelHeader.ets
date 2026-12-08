@@ -1,3 +1,4 @@
+import { Theme as T } from '../common/constants/Theme';
 import { CommonConstants as Const } from '../common/constants/CommonConstants';
 
 // Default builder to satisfy mandatory default value lint when parent does not pass content.
@@ -18,12 +19,12 @@ export default struct PastelHeader {
       this.content()
     }
     .width(Const.FULL_WIDTH)
-    .backgroundColor('#FFE5F1')
+    .backgroundColor(T.header)
     .linearGradient({
       angle: 135,
       colors: [
-        ['#FFE5F1', 0],
-        ['#FFF6E6', 1]
+        [T.header, 0],
+        [T.header, 1]
       ]
     })
     .borderRadius({ bottomLeft: 24, bottomRight: 24 })

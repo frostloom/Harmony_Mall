@@ -1,3 +1,4 @@
+import { Theme as T } from '../common/constants/Theme';
 /*
  * Copyright (c) 2023 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -33,6 +34,7 @@ interface GroupedCoupon {
 @Entry
 @Component
 struct CouponListPage {
+  @StorageProp('careMode') careMode: boolean = false;
   @State groupedCoupons: GroupedCoupon[] = [];
   @State isLoading: boolean = true;
   @State totalCount: number = 0;
@@ -108,17 +110,17 @@ struct CouponListPage {
     } else if (group.unusedCount === 0) {
       return '#BDBDBD'; // 已使用 - 灰色
     }
-    return '#FF6B9D'; // 可用 - 粉色
+    return T.accent; // 可用 - 粉色
   }
 
   // 获取左侧背景颜色
   getLeftBgColor(group: GroupedCoupon): string {
     if (this.isExpired(group.coupon.expiryDate)) {
-      return '#F5F5F5'; // 已过期
+      return T.photo; // 已过期
     } else if (group.unusedCount === 0) {
-      return '#F5F5F5'; // 已使用
+      return T.photo; // 已使用
     }
-    return '#FFF0F5'; // 可用 - 淡粉色
+    return T.header; // 可用 - 淡粉色
   }
 
   @Builder
@@ -148,19 +150,19 @@ struct CouponListPage {
         Column() {
           Row() {
             Text('¥')
-              .fontSize(18)
+              .fontSize(T.font(18, this.careMode))
               .fontColor(this.getCouponColor(group))
               .fontWeight(FontWeight.Bold)
               .margin({ bottom: 4 })
             Text(`${group.coupon.amount}`)
-              .fontSize(40)
+              .fontSize(T.font(40, this.careMode))
               .fontColor(this.getCouponColor(group))
               .fontWeight(FontWeight.Bold)
           }
           .alignItems(VerticalAlign.Bottom)
           
           Text(`满${group.coupon.minSpend}可用`)
-            .fontSize(12)
+            .fontSize(T.font(12, this.careMode))
             .fontColor(this.getCouponColor(group))
             .opacity(0.8)
             .margin({ top: 2 })
@@ -171,15 +173,15 @@ struct CouponListPage {
         .alignItems(HorizontalAlign.Center)
         .backgroundColor(this.getLeftBgColor(group))
         .borderRadius({ topLeft: 20, bottomLeft: 20 })
-        .border({ width: { right: 1 }, color: '#F0F0F0', style: BorderStyle.Dashed })
+        .border({ width: { right: 1 }, color: T.border, style: BorderStyle.Dashed })
 
         // Right side - Details
         Column() {
           Row() {
             Text(group.coupon.name)
-              .fontSize(17)
+              .fontSize(T.font(17, this.careMode))
               .fontWeight(FontWeight.Bold)
-              .fontColor(this.isExpired(group.coupon.expiryDate) || group.unusedCount === 0 ? '#BDBDBD' : '#333333')
+              .fontColor(this.isExpired(group.coupon.expiryDate) || group.unusedCount === 0 ? '#BDBDBD' : T.text)
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
               .layoutWeight(1)
@@ -187,10 +189,10 @@ struct CouponListPage {
             // Count badge - 只显示可用的数量
             if (group.unusedCount > 1) {
               Text(`x${group.unusedCount}`)
-                .fontSize(11)
+                .fontSize(T.font(11, this.careMode))
                 .fontColor(Color.White)
                 .fontWeight(FontWeight.Bold)
-                .backgroundColor('#FFB347') // Pastel Orange
+                .backgroundColor(T.accent) // Pastel Orange
                 .padding({ left: 8, right: 8, top: 2, bottom: 2 })
                 .borderRadius(12)
                 .margin({ left: 8 })
@@ -200,15 +202,15 @@ struct CouponListPage {
           .alignItems(VerticalAlign.Center)
 
           Text(`${this.formatDate(group.coupon.expiryDate)} 到期`)
-            .fontSize(12)
+            .fontSize(T.font(12, this.careMode))
             .fontColor(this.isExpired(group.coupon.expiryDate) ? '#E57373' : '#9E9E9E')
             .margin({ top: 8 })
 
           Row() {
              Text(group.coupon.productCategory)
-              .fontSize(10)
-              .fontColor('#FF8BA7')
-              .backgroundColor('#FFF0F5')
+              .fontSize(T.font(10, this.careMode))
+              .fontColor(T.accent)
+              .backgroundColor(T.header)
               .padding({ left: 6, right: 6, top: 2, bottom: 2 })
               .borderRadius(4)
               .margin({ top: 6 })
@@ -225,7 +227,7 @@ struct CouponListPage {
           if (this.isExpired(group.coupon.expiryDate)) {
             // 已过期状态
             Text('已过期')
-              .fontSize(12)
+              .fontSize(T.font(12, this.careMode))
               .fontColor('#E57373')
               .fontWeight(FontWeight.Medium)
               .padding({ left: 10, right: 10, top: 6, bottom: 6 })
@@ -234,22 +236,22 @@ struct CouponListPage {
           } else if (group.unusedCount === 0) {
             // 全部已使用
             Text('已使用')
-              .fontSize(12)
+              .fontSize(T.font(12, this.careMode))
               .fontColor('#BDBDBD')
               .fontWeight(FontWeight.Medium)
               .padding({ left: 10, right: 10, top: 6, bottom: 6 })
               .borderRadius(12)
-              .backgroundColor('#F0F0F0')
+              .backgroundColor(T.border)
           } else {
             Column() {
               Button('去使用')
-                .fontSize(12)
+                .fontSize(T.font(12, this.careMode))
                 .fontColor(Color.White)
                 .fontWeight(FontWeight.Bold)
                 .backgroundEffect({ radius: 0 }) // Reset
                 .linearGradient({
                   angle: 135,
-                  colors: [['#FF9A9E', 0], ['#FECFEF', 1]] // Gradient pink
+                  colors: [[T.accent, 0], [T.accent, 1]] // Gradient pink
                 })
                 .height(30)
                 .padding({ left: 12, right: 12 })
@@ -263,8 +265,8 @@ struct CouponListPage {
               
               if (group.unusedCount > 1) {
                 Text(`剩 ${group.unusedCount} 张`)
-                  .fontSize(10)
-                  .fontColor('#FF6B9D')
+                  .fontSize(T.font(10, this.careMode))
+                  .fontColor(T.accent)
                   .margin({ top: 6 })
               }
             }
@@ -294,13 +296,13 @@ struct CouponListPage {
       Row() {
         Button({ type: ButtonType.Circle, stateEffect: true }) {
           Text('<')
-            .fontSize(24)
-            .fontColor('#333333')
+            .fontSize(T.font(24, this.careMode))
+            .fontColor(T.text)
             .fontWeight(FontWeight.Bold)
             .textAlign(TextAlign.Center)
         }
         .width(40)
-        .height(40)
+        .height(this.careMode ? 48 : 40)
         .backgroundColor('rgba(255,255,255,0.5)')
         .onClick(() => {
           router.back();
@@ -308,17 +310,17 @@ struct CouponListPage {
         .margin({ left: 16 })
         
         Text('我的优惠券')
-          .fontSize(20)
+          .fontSize(T.font(20, this.careMode))
           .fontWeight(FontWeight.Bold)
-          .fontColor('#333333')
+          .fontColor(T.text)
           .margin({ left: 12 })
         
         if (this.totalCount > 0) {
           Text(`${this.totalCount}`)
-            .fontSize(12)
+            .fontSize(T.font(12, this.careMode))
             .fontColor(Color.White)
             .fontWeight(FontWeight.Bold)
-            .backgroundColor('#FFB347')
+            .backgroundColor(T.accent)
             .padding({ left: 6, right: 6, top: 2, bottom: 2 })
             .borderRadius(10)
             .margin({ left: 6, top: 4 })
@@ -335,11 +337,11 @@ struct CouponListPage {
         Column() {
           LoadingProgress()
             .width(40)
-            .height(40)
-            .color('#FF6B9D')
+            .height(this.careMode ? 48 : 40)
+            .color(T.accent)
           Text('正在获取优惠...')
-            .fontSize(14)
-            .fontColor('#999999')
+            .fontSize(T.font(14, this.careMode))
+            .fontColor(T.muted)
             .margin({ top: 12 })
         }
         .width('100%')
@@ -353,28 +355,28 @@ struct CouponListPage {
             .width(100)
             .height(100)
             .opacity(0.3)
-            .fillColor('#FF6B9D') // Tint it pink if possible, or just opacity
+            .fillColor(T.accent) // Tint it pink if possible, or just opacity
           
           Text('还没有优惠券哦')
-            .fontSize(18)
+            .fontSize(T.font(18, this.careMode))
             .fontWeight(FontWeight.Bold)
-            .fontColor('#333333')
+            .fontColor(T.text)
             .margin({ top: 20 })
           
           Text('快去商城逛逛，发现 hidden gems!')
-            .fontSize(14)
-            .fontColor('#999999')
+            .fontSize(T.font(14, this.careMode))
+            .fontColor(T.muted)
             .margin({ top: 8 })
           
           Button('去 逛 逛')
-            .fontSize(16)
+            .fontSize(T.font(16, this.careMode))
             .fontColor(Color.White)
             .fontWeight(FontWeight.Bold)
             .width(140)
-            .height(44)
+            .height(this.careMode ? 52 : 44)
             .linearGradient({
               angle: 90,
-              colors: [['#FF9A9E', 0], ['#FECFEF', 1]]
+              colors: [[T.accent, 0], [T.accent, 1]]
             })
             .margin({ top: 32 })
             .shadow({ radius: 8, color: 'rgba(255, 154, 158, 0.4)', offsetY: 4 })

@@ -1,129 +1,47 @@
 import { Theme as T } from '../common/constants/Theme';
-/*
- * Copyright (c) 2023 Huawei Device Co., Ltd.
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
-
-import { classifyTitle } from '../viewmodel/HomeViewModel';
+import { categoryNames } from '../viewmodel/CategoryItem';
 
 @CustomDialog
 export default struct FilterDialog {
   controller: CustomDialogController;
-  @Link selectedIndex: number; // 0 for All, 1+ for specific categories
+  @Link selectedIndex: number;
   @State tempSelectedIndex: number = 0;
+  @StorageProp('careMode') careMode: boolean = false;
+  @StorageProp('bottomRectHeight') bottomInset: number = 0;
 
-  aboutToAppear() {
-    this.tempSelectedIndex = this.selectedIndex;
-  }
+  aboutToAppear(): void { this.tempSelectedIndex = this.selectedIndex; }
 
   build() {
-    Column() {
-      // Header
+    Column({ space: 12 }) {
       Row() {
-        Text('全部筛选')
-          .fontSize(18)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(T.text)
+        Text('按品类筛选').fontSize(this.careMode ? 25 : 20).fontWeight(FontWeight.Bold).fontColor(T.text)
         Blank()
-        Image($r('app.media.ic_public_cancel'))
-          .width(20)
-          .height(20)
-          .onClick(() => {
-            this.controller.close();
-          })
-      }
-      .width('100%')
-      .padding(16)
-      .alignItems(VerticalAlign.Center)
-
-      // Content
+        Button('×', { type: ButtonType.Circle }).width(44).height(44).fontSize(27).fontColor(T.muted)
+          .backgroundColor(T.background).accessibilityText('关闭筛选，不应用修改').onClick(() => this.controller.close())
+      }.width('100%')
+      Text('选好后点确定，也可清空筛选查看全部。').fontSize(this.careMode ? 18 : 13).fontColor(T.muted).width('100%')
       Scroll() {
-        Column() {
-          Text('分类')
-            .fontSize(16)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(T.text)
-            .width('100%')
-            .margin({ top: 12, bottom: 12 })
-
-          Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
-            ForEach(classifyTitle, (item: Resource, index: number) => {
-              // Skip "All" (index 0) if we treat filter as specific options, or keep it?
-              // Usually filters have "Brand", "Color" etc. Here we map Category to Filter.
-              // Let's exclude "Homepage/All" (index 0) from the specific filter list if it's redundant,
-              // or keep it as "All Categories". Let's keep it but maybe style differently?
-              // Actually classifyTitle[0] is '首页' (Home) which effectively means All.
-              
-              if (index > 0) {
-                Text(item)
-                  .fontSize(14)
-                  .fontColor(this.tempSelectedIndex === index ? T.accent : T.muted)
-                  .backgroundColor(this.tempSelectedIndex === index ? T.accentSoft : T.background)
-                  .padding({ top: 8, bottom: 8, left: 16, right: 16 })
-                  .borderRadius(16)
-                  .margin({ right: 12, bottom: 12 })
-                  .onClick(() => {
-                    if (this.tempSelectedIndex === index) {
-                       this.tempSelectedIndex = 0; // Toggle off -> All
-                    } else {
-                       this.tempSelectedIndex = index;
-                    }
-                  })
-                  .border({ width: 1, color: this.tempSelectedIndex === index ? T.accent : 'transparent' })
-              }
-            }, (item: Resource) => JSON.stringify(item))
-          }
-        }
-        .padding({ left: 16, right: 16 })
-      }
-      .layoutWeight(1)
-
-      // Footer Buttons
-      Row() {
-        Button('清空筛选')
-          .type(ButtonType.Normal)
-          .backgroundColor(T.background)
-          .fontColor(T.muted)
-          .fontSize(16)
-          .layoutWeight(1)
-          .height(44)
-          .borderRadius(22)
-          .margin({ right: 12 })
-          .onClick(() => {
-            this.tempSelectedIndex = 0;
-          })
-
-        Button('确定')
-          .type(ButtonType.Normal)
-          .backgroundColor(T.accent) // Orange-ish
-          .fontColor(Color.White)
-          .fontSize(16)
-          .layoutWeight(1)
-          .height(44)
-          .borderRadius(22)
-          .onClick(() => {
-            this.selectedIndex = this.tempSelectedIndex;
-            this.controller.close();
-          })
-      }
-      .padding(16)
-      .width('100%')
-      .backgroundColor(Color.White)
-    }
-    .width('100%')
-    .height('60%') // Half screen height
-    .backgroundColor(Color.White)
-    .borderRadius({ topLeft: 24, topRight: 24 })
-    .alignItems(HorizontalAlign.Start)
+        Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
+          ForEach(categoryNames, (name: string, index: number) => {
+            Button(index === 0 ? '全部品类' : name, { type: ButtonType.Normal })
+              .width(this.careMode ? '48%' : '31%').height(this.careMode ? 56 : 48)
+              .fontSize(this.careMode ? 20 : 15).fontColor(this.tempSelectedIndex === index ? T.accent : T.text)
+              .backgroundColor(this.tempSelectedIndex === index ? T.accentSoft : T.background)
+              .border({ width: 1, color: this.tempSelectedIndex === index ? T.accent : Color.Transparent })
+              .borderRadius(12).margin({ bottom: 12 })
+              .accessibilityText(name + (this.tempSelectedIndex === index ? '，已选中' : '，未选择'))
+              .onClick(() => this.tempSelectedIndex = this.tempSelectedIndex === index ? 0 : index)
+          }, (name: string) => name)
+        }.width('100%')
+      }.layoutWeight(1).width('100%').scrollBar(BarState.Off)
+      Row({ space: 12 }) {
+        Button('清空筛选').layoutWeight(1).height(52).fontSize(this.careMode ? 21 : 17).fontColor(T.text)
+          .backgroundColor(T.background).onClick(() => this.tempSelectedIndex = 0)
+        Button('确定').layoutWeight(1).height(52).fontSize(this.careMode ? 21 : 17).fontColor(T.white)
+          .backgroundColor(T.accent).onClick(() => { this.selectedIndex = this.tempSelectedIndex; this.controller.close(); })
+      }.width('100%')
+    }.width('100%').height(this.careMode ? '75%' : '58%').backgroundColor(T.white)
+      .borderRadius({ topLeft: 24, topRight: 24 })
+      .padding({ left: 20, right: 20, top: 16, bottom: this.getUIContext().px2vp(this.bottomInset) + 16 })
   }
 }

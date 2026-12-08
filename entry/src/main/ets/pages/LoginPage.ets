@@ -1,3 +1,4 @@
+import { Theme as T } from '../common/constants/Theme';
 /*
  * Copyright (c) 2023 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -27,6 +28,7 @@ import { BusinessError } from '@kit.BasicServicesKit';
 @Entry
 @Component
 struct LoginPage {
+  @StorageProp('careMode') careMode: boolean = false;
   @State username: string = '';
   @State password: string = '';
   @State isLoading: boolean = false;
@@ -38,6 +40,7 @@ struct LoginPage {
   }
 
   build() {
+    Scroll() {
     Column() {
       // Top gradient header
       Column() {
@@ -47,29 +50,29 @@ struct LoginPage {
       .linearGradient({
         angle: 135,
         colors: [
-          ['#FFE5F1', 0],
-          ['#FFF6E6', 1]
+          [T.header, 0],
+          [T.header, 1]
         ]
       })
       .borderRadius({ bottomLeft: 24, bottomRight: 24 })
 
       // Logo and Title
       Column() {
-        Image($r('app.media.icon'))
+        Image($r('app.media.orange_brand_mark'))
           .width(100)
           .height(100)
           .margin({ top: 40, bottom: 20 })
           .borderRadius(20)
 
         Text('鸿蒙商城')
-          .fontSize(28)
+          .fontSize(T.font(28, this.careMode))
           .fontWeight(FontWeight.Bold)
-          .fontColor('#5A3E5E')
+          .fontColor(T.text)
           .margin({ bottom: 10 })
 
         Text('欢迎使用')
-          .fontSize(16)
-          .fontColor('#999999')
+          .fontSize(T.font(16, this.careMode))
+          .fontColor(T.muted)
       }
 
       // Login Form
@@ -78,8 +81,8 @@ struct LoginPage {
         Column() {
           TextInput({ placeholder: $r('app.string.username_placeholder') })
             .width(Const.FULL_WIDTH)
-            .height(50)
-            .fontSize(16)
+            .height(this.careMode ? 58 : 50)
+            .fontSize(T.font(16, this.careMode))
             .backgroundColor(Color.White)
             .borderRadius(8)
             .padding({ left: 16, right: 16 })
@@ -94,8 +97,8 @@ struct LoginPage {
         Column() {
           TextInput({ placeholder: $r('app.string.password_placeholder') })
             .width(Const.FULL_WIDTH)
-            .height(50)
-            .fontSize(16)
+            .height(this.careMode ? 58 : 50)
+            .fontSize(T.font(16, this.careMode))
             .type(InputType.Password)
             .backgroundColor(Color.White)
             .borderRadius(8)
@@ -110,8 +113,8 @@ struct LoginPage {
         // Login Button
         Button(this.isLoading ? '登录中...' : $r('app.string.login_button'))
           .width(Const.FULL_WIDTH)
-          .height(50)
-          .fontSize(18)
+          .height(this.careMode ? 58 : 50)
+          .fontSize(T.font(18, this.careMode))
           .fontColor(Color.White)
           .backgroundColor($r('app.color.focus_color'))
           .borderRadius(25)
@@ -124,10 +127,10 @@ struct LoginPage {
         // Register Link
         Row() {
           Text($r('app.string.no_account'))
-            .fontSize(14)
+            .fontSize(T.font(14, this.careMode))
             .fontColor(Color.Gray)
           Text($r('app.string.register_now'))
-            .fontSize(14)
+            .fontSize(T.font(14, this.careMode))
             .fontColor($r('app.color.focus_color'))
             .fontWeight(FontWeight.Medium)
             .margin({ left: 4 })
@@ -141,8 +144,8 @@ struct LoginPage {
         // Tips
         Column() {
           Text('提示：首次使用请先注册账号')
-            .fontSize(12)
-            .fontColor('#999999')
+            .fontSize(T.font(12, this.careMode))
+            .fontColor(T.muted)
             .margin({ top: 40 })
         }
       }
@@ -151,8 +154,9 @@ struct LoginPage {
       .margin({ top: 40 })
     }
     .width(Const.FULL_WIDTH)
-    .height(Const.FULL_HEIGHT)
-    .backgroundColor($r('app.color.home_background_color'))
+    .padding({ bottom: 32 })
+    .backgroundColor(T.background)
+    }.width('100%').height('100%').scrollBar(BarState.Off).backgroundColor(T.background)
   }
 
   /**

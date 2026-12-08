@@ -1,3 +1,4 @@
+import { Theme as T } from '../common/constants/Theme';
 /*
  * Copyright (c) 2023 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -34,6 +35,7 @@ import { IOrderItem, IPaymentPageParams } from '../common/utils/OrderManager';
 @Entry
 @Component
 struct ProductDetailPage {
+  @StorageProp('careMode') careMode: boolean = false;
   @State product: ProductItem | undefined = undefined;
   @State comments: IComment[] = [];
   @State commentInput: string = '';
@@ -461,11 +463,11 @@ struct ProductDetailPage {
           Blank().height(this.getSafeTop() + 4) // safe padding for notch devices
           Row() {
             Text('←')
-              .fontSize(24)
+              .fontSize(T.font(24, this.careMode))
               .fontWeight(FontWeight.Bold)
-              .fontColor('#5A3E5E')
+              .fontColor(T.text)
               .width(40)
-              .height(40)
+              .height(this.careMode ? 48 : 40)
               .textAlign(TextAlign.Center)
               .onClick(() => {
                 router.back();
@@ -473,14 +475,14 @@ struct ProductDetailPage {
               .margin({ left: 8 })
   
             Text('商品详情')
-              .fontSize(20)
+              .fontSize(T.font(20, this.careMode))
               .fontWeight(FontWeight.Bold)
-              .fontColor('#5A3E5E')
+              .fontColor(T.text)
               .margin({ left: 8 })
 
           }
           .width(Const.FULL_WIDTH)
-          .height(48)
+          .height(this.careMode ? 56 : 48)
           .alignItems(VerticalAlign.Center)
           .padding({ bottom: 12 })
         }
@@ -488,8 +490,8 @@ struct ProductDetailPage {
         .linearGradient({
           angle: 135,
           colors: [
-            ['#FFE5F1', 0],
-            ['#FFF6E6', 1]
+            [T.header, 0],
+            [T.header, 1]
           ]
         })
         .borderRadius({ bottomLeft: 24, bottomRight: 24 })
@@ -503,34 +505,34 @@ struct ProductDetailPage {
                   .width(Const.FULL_WIDTH)
                   .height(280)
                   .objectFit(ImageFit.Contain)
-                  .backgroundColor('#FFF8F2')
+                  .backgroundColor(T.header)
                   .borderRadius(20)
                   .padding({ top: 12, bottom: 12 })
               }
               .padding({ left: 16, right: 16, top: 12 })
               .backgroundColor(Color.White)
               .borderRadius(20)
-              .shadow({ color: 'rgba(0,0,0,0.05)', radius: 12, offsetY: 6 })
+              .shadow({ color: T.shadow, radius: 12, offsetY: 6 })
   
               Column() {
                 // Price Display Logic
                 if (this.isCouponClaimed) {
                   Row() {
                      Text('¥' + (this.parsePrice(this.product.price) - 200).toFixed(2))
-                      .fontSize(26)
-                      .fontColor('#FF6F61')
+                      .fontSize(T.font(26, this.careMode))
+                      .fontColor(T.accent)
                       .fontWeight(FontWeight.Bold)
                      
                      Text(this.product.price)
-                      .fontSize(13)
-                      .fontColor('#999999')
+                      .fontSize(T.font(13, this.careMode))
+                      .fontColor(T.muted)
                       .decoration({ type: TextDecorationType.LineThrough })
                       .margin({ left: 8, bottom: 4 })
                       
                      Text('已领券 -¥200')
-                      .fontSize(12)
-                      .fontColor('#FF6F61')
-                      .border({ width: 1, color: '#FF6F61', radius: 6 })
+                      .fontSize(T.font(12, this.careMode))
+                      .fontColor(T.accent)
+                      .border({ width: 1, color: T.accent, radius: 6 })
                       .padding({ left: 6, right: 6, top: 2, bottom: 2 })
                       .margin({ left: 8, bottom: 4 })
                   }
@@ -538,14 +540,14 @@ struct ProductDetailPage {
                   .margin({ top: 16 })
                 } else {
                   Text(this.product.price)
-                    .fontSize(26)
-                    .fontColor('#FF6F61')
+                    .fontSize(T.font(26, this.careMode))
+                    .fontColor(T.accent)
                     .fontWeight(FontWeight.Bold)
                     .margin({ top: 16 })
                 }
   
                 Text(this.product.name)
-                  .fontSize(18)
+                  .fontSize(T.font(18, this.careMode))
                   .fontColor(Color.Black)
                   .fontWeight(FontWeight.Medium)
                   .maxLines(2)
@@ -555,10 +557,10 @@ struct ProductDetailPage {
                 // Description
                 if (this.product.description) {
                   Text(this.product.description)
-                    .fontSize(14)
-                    .fontColor('#666666')
+                    .fontSize(T.font(14, this.careMode))
+                    .fontColor(T.muted)
                     .margin({ top: 8 })
-                    .lineHeight(20)
+                    .lineHeight(this.careMode ? 28 : 20)
                 }
   
                 Divider().margin({ top: 16, bottom: 16 })
@@ -567,18 +569,18 @@ struct ProductDetailPage {
                 // 1. Color Selection
                 if (this.product.colors && this.product.colors.length > 0) {
                   Text('选择颜色')
-                    .fontSize(15)
+                    .fontSize(T.font(15, this.careMode))
                     .fontWeight(FontWeight.Bold)
-                    .fontColor('#5A3E5E')
+                    .fontColor(T.text)
                     .margin({ bottom: 8 })
                   Flex({ wrap: FlexWrap.Wrap }) {
                     ForEach(this.product.colors, (color: string, index: number) => {
                       Text(color)
-                        .fontSize(14)
-                        .padding({ left: 16, right: 16, top: 8, bottom: 8 })
-                        .backgroundColor(this.selectedColorIndex === index ? '#FFE7F1' : '#F6F6F6')
-                        .fontColor(this.selectedColorIndex === index ? '#FF6F92' : '#555555')
-                        .border({ width: 1, color: this.selectedColorIndex === index ? '#FF8FB1' : 'transparent', radius: 12 })
+                        .fontSize(T.font(14, this.careMode))
+                        .padding({ left: 16, right: 16, top: this.careMode ? 14 : 10, bottom: this.careMode ? 14 : 10 })
+                        .backgroundColor(this.selectedColorIndex === index ? T.accentSoft : T.photo)
+                        .fontColor(this.selectedColorIndex === index ? T.accent : T.muted)
+                        .border({ width: 1, color: this.selectedColorIndex === index ? T.accent : 'transparent', radius: 12 })
                         .margin({ right: 12, bottom: 12 })
                         .onClick(() => {
                           this.selectedColorIndex = index;
@@ -591,18 +593,18 @@ struct ProductDetailPage {
                 // 2. Capacity Selection
                 if (this.product.capacities && this.product.capacities.length > 0) {
                   Text('选择版本')
-                    .fontSize(15)
+                    .fontSize(T.font(15, this.careMode))
                     .fontWeight(FontWeight.Bold)
-                    .fontColor('#5A3E5E')
+                    .fontColor(T.text)
                     .margin({ bottom: 8 })
                   Flex({ wrap: FlexWrap.Wrap }) {
                     ForEach(this.product.capacities, (server: string, index: number) => {
                       Text(server)
-                        .fontSize(14)
-                        .padding({ left: 16, right: 16, top: 8, bottom: 8 })
-                        .backgroundColor(this.selectedCapacityIndex === index ? '#E7F6FF' : '#F6F6F6')
-                        .fontColor(this.selectedCapacityIndex === index ? '#4AA3FF' : '#555555')
-                        .border({ width: 1, color: this.selectedCapacityIndex === index ? '#7BC4FF' : 'transparent', radius: 12 })
+                        .fontSize(T.font(14, this.careMode))
+                        .padding({ left: 16, right: 16, top: this.careMode ? 14 : 10, bottom: this.careMode ? 14 : 10 })
+                        .backgroundColor(this.selectedCapacityIndex === index ? T.accentSoft : T.photo)
+                        .fontColor(this.selectedCapacityIndex === index ? T.accent : T.muted)
+                        .border({ width: 1, color: this.selectedCapacityIndex === index ? T.accent : 'transparent', radius: 12 })
                         .margin({ right: 12, bottom: 12 })
                         .onClick(() => {
                           this.selectedCapacityIndex = index;
@@ -615,44 +617,44 @@ struct ProductDetailPage {
                 // 3. Quantity Selection
                 Row() {
                   Text('购买数量')
-                    .fontSize(14)
+                    .fontSize(T.font(14, this.careMode))
                     .fontWeight(FontWeight.Bold)
-                    .fontColor('#5A3E5E')
+                    .fontColor(T.text)
                   
                   Blank()
                   
                   Row() {
                     Text('−')
-                      .fontSize(16)
-                      .width(32)
-                      .height(32)
+                      .fontSize(T.font(16, this.careMode))
+                      .width(this.careMode ? 48 : 32)
+                      .height(this.careMode ? 48 : 32)
                       .textAlign(TextAlign.Center)
-                      .backgroundColor('#F6F6F6')
+                      .backgroundColor(T.photo)
                       .onClick(() => {
                         if (this.buyQuantity > 1) this.buyQuantity--;
                       })
                     
                     Text(this.buyQuantity.toString())
-                      .fontSize(14)
+                      .fontSize(T.font(14, this.careMode))
                       .width(40)
-                      .height(32)
+                      .height(this.careMode ? 48 : 32)
                       .textAlign(TextAlign.Center)
-                      .backgroundColor('#FFF4E0')
+                      .backgroundColor(T.accentSoft)
                       .margin({ left: 1, right: 1 })
                       
                     Text('+')
-                      .fontSize(16)
-                      .width(32)
-                      .height(32)
+                      .fontSize(T.font(16, this.careMode))
+                      .width(this.careMode ? 48 : 32)
+                      .height(this.careMode ? 48 : 32)
                       .textAlign(TextAlign.Center)
-                      .backgroundColor('#F6F6F6')
+                      .backgroundColor(T.photo)
                       .onClick(() => {
                         if (this.buyQuantity < 99) this.buyQuantity++;
                       })
                   }
                   .borderRadius(12)
                   .clip(true)
-                  .shadow({ color: 'rgba(0,0,0,0.03)', radius: 6, offsetY: 2 })
+                  .shadow({ color: T.shadow, radius: 6, offsetY: 2 })
                 }
                 .width('100%')
                 .alignItems(VerticalAlign.Center)
@@ -662,14 +664,14 @@ struct ProductDetailPage {
                    Row({ space: 8 }) {
                       if (this.product.discount) {
                         Text(this.product.discount)
-                          .fontSize(12)
+                          .fontSize(T.font(12, this.careMode))
                           .fontColor(Color.Red)
                           .padding({ left: 4, right: 4 })
                           .border({ width: 1, color: Color.Red, radius: 2 })
                       }
                       if (this.product.promotion) {
                          Text(this.product.promotion)
-                          .fontSize(12)
+                          .fontSize(T.font(12, this.careMode))
                           .fontColor(Color.Blue)
                           .padding({ left: 4, right: 4 })
                           .border({ width: 1, color: Color.Blue, radius: 2 })
@@ -680,7 +682,7 @@ struct ProductDetailPage {
   
                 if (this.product.bonus_points) {
                    Text(this.product.bonus_points)
-                    .fontSize(14)
+                    .fontSize(T.font(14, this.careMode))
                     .fontColor(Color.Gray)
                     .margin({ top: 8 })
                 }
@@ -695,12 +697,12 @@ struct ProductDetailPage {
                 // Header
                 Row() {
                   Text('商品评论')
-                    .fontSize(18)
+                    .fontSize(T.font(18, this.careMode))
                     .fontWeight(FontWeight.Bold)
-                    .fontColor('#333333')
+                    .fontColor(T.text)
                   Text(`(${this.comments.length})`)
-                    .fontSize(16)
-                    .fontColor('#999999')
+                    .fontSize(T.font(16, this.careMode))
+                    .fontColor(T.muted)
                     .margin({ left: 8 })
                 }
                 .width(Const.FULL_WIDTH)
@@ -720,8 +722,8 @@ struct ProductDetailPage {
                     text: this.commentInput
                   })
                     .layoutWeight(1)
-                    .height(40)
-                    .backgroundColor('#F5F5F5')
+                    .height(this.careMode ? 48 : 40)
+                    .backgroundColor(T.photo)
                     .borderRadius(20)
                     .padding({ left: 16, right: 16 })
                     .enableKeyboardOnFocus(false)
@@ -730,8 +732,8 @@ struct ProductDetailPage {
                     })
 
                   Button('发送')
-                    .fontSize(14)
-                    .height(40)
+                    .fontSize(T.font(14, this.careMode))
+                    .height(this.careMode ? 48 : 40)
                     .backgroundColor($r('app.color.focus_color'))
                     .margin({ left: 8 })
                     .onClick(() => {
@@ -741,7 +743,7 @@ struct ProductDetailPage {
                 .width('100%')
                 .padding({ left: 16, right: 16, top: 8, bottom: 12 })
                 .backgroundColor(Color.White)
-                .border({ width: { bottom: 0.5 }, color: '#E8E8E8' })
+                .border({ width: { bottom: 0.5 }, color: T.border })
 
                 // Comment List
                 if (this.comments.length > 0) {
@@ -752,7 +754,7 @@ struct ProductDetailPage {
                         // Avatar - 动态获取用户最新头像
                         CommentAvatarComponent({ username: comment.username })
                           .width(40)
-                          .height(40)
+                          .height(this.careMode ? 48 : 40)
                           .margin({ right: 12 })
                           .onClick(() => {
                             // 点击头像跳转到用户主页
@@ -771,7 +773,7 @@ struct ProductDetailPage {
                           // Username and Time
                           Row() {
                             Text(comment.nickname || comment.username)
-                              .fontSize(14)
+                              .fontSize(T.font(14, this.careMode))
                               .fontWeight(FontWeight.Medium)
                               .fontColor('#007DFF')
                               .onClick(() => {
@@ -787,17 +789,17 @@ struct ProductDetailPage {
                               })
                             Blank()
                             Text(this.formatTimestamp(comment.timestamp))
-                              .fontSize(12)
-                              .fontColor('#999999')
+                              .fontSize(T.font(12, this.careMode))
+                              .fontColor(T.muted)
                           }
                           .width('100%')
                           .margin({ bottom: 6 })
 
                           // Comment Text
                           Text(comment.content)
-                            .fontSize(14)
-                            .fontColor('#666666')
-                            .lineHeight(20)
+                            .fontSize(T.font(14, this.careMode))
+                            .fontColor(T.muted)
+                            .lineHeight(this.careMode ? 28 : 20)
                             .width('100%')
                             .margin({ bottom: 10 })
 
@@ -806,14 +808,14 @@ struct ProductDetailPage {
                             // Like Button
                             Row({ space: 4 }) {
                               Text(comment.userVote === 'like' ? '👍' : '👍🏻')
-                                .fontSize(14)
+                                .fontSize(T.font(14, this.careMode))
                               Text(comment.likes > 0 ? `${comment.likes}` : '赞')
-                                .fontSize(12)
-                                .fontColor(comment.userVote === 'like' ? '#FF6B00' : '#999999')
+                                .fontSize(T.font(12, this.careMode))
+                                .fontColor(comment.userVote === 'like' ? T.accent : T.muted)
                             }
                             .padding({ left: 8, right: 8, top: 4, bottom: 4 })
                             .borderRadius(12)
-                            .backgroundColor(comment.userVote === 'like' ? '#FFD9E8' : '#FFE7F1')
+                            .backgroundColor(comment.userVote === 'like' ? T.accentSoft : T.accentSoft)
                             .onClick(() => {
                               this.handleLikeComment(comment.id);
                             })
@@ -821,14 +823,14 @@ struct ProductDetailPage {
                             // Dislike Button
                             Row({ space: 4 }) {
                               Text(comment.userVote === 'dislike' ? '👎' : '👎🏻')
-                                .fontSize(14)
+                                .fontSize(T.font(14, this.careMode))
                               Text(comment.dislikes > 0 ? `${comment.dislikes}` : '踩')
-                                .fontSize(12)
-                                .fontColor(comment.userVote === 'dislike' ? '#FF6B00' : '#999999')
+                                .fontSize(T.font(12, this.careMode))
+                                .fontColor(comment.userVote === 'dislike' ? T.accent : T.muted)
                             }
                             .padding({ left: 8, right: 8, top: 4, bottom: 4 })
                             .borderRadius(12)
-                            .backgroundColor(comment.userVote === 'dislike' ? '#E8E8E8' : '#F6F6F6')
+                            .backgroundColor(comment.userVote === 'dislike' ? T.border : T.photo)
                             .margin({ left: 8 })
                             .onClick(() => {
                               this.handleDislikeComment(comment.id);
@@ -836,11 +838,11 @@ struct ProductDetailPage {
 
                             // Reply Button
                             Text('回复')
-                              .fontSize(12)
-                              .fontColor('#FF6F92')
+                              .fontSize(T.font(12, this.careMode))
+                              .fontColor(T.accent)
                               .padding({ left: 8, right: 8, top: 4, bottom: 4 })
                               .borderRadius(12)
-                              .backgroundColor('#FFE7F1')
+                              .backgroundColor(T.accentSoft)
                               .margin({ left: 8 })
                               .onClick(() => {
                                 this.handleReplyToComment(comment.id, comment.username);
@@ -851,7 +853,7 @@ struct ProductDetailPage {
                             // Delete Button (only for own comments)
                             if (comment.username === this.currentUsername) {
                               Text('删除')
-                                .fontSize(12)
+                                .fontSize(T.font(12, this.careMode))
                                 .fontColor('#FF6B6B')
                                 .padding({ left: 8, right: 8, top: 4, bottom: 4 })
                                 .borderRadius(12)
@@ -894,9 +896,9 @@ struct ProductDetailPage {
                                 // Reply Header
                                 Row() {
                                   Text(reply.nickname || reply.username)
-                                    .fontSize(13)
+                                    .fontSize(T.font(13, this.careMode))
                                     .fontWeight(FontWeight.Medium)
-                                    .fontColor('#333333')
+                                    .fontColor(T.text)
                                     .onClick(() => {
                                       // Navigate to user profile page when clicking username
                                       if (reply.username !== this.currentUsername) {
@@ -910,12 +912,12 @@ struct ProductDetailPage {
                                     })
                                   if (reply.replyToUsername) {
                                     Text(' 回复 ')
-                                      .fontSize(12)
-                                      .fontColor('#999999')
+                                      .fontSize(T.font(12, this.careMode))
+                                      .fontColor(T.muted)
                                     Text(reply.replyToNickname || reply.replyToUsername)
-                                      .fontSize(13)
+                                      .fontSize(T.font(13, this.careMode))
                                       .fontWeight(FontWeight.Medium)
-                                      .fontColor('#333333')
+                                      .fontColor(T.text)
                                       .onClick(() => {
                                         // Navigate to replied user's profile page
                                         if (reply.replyToUsername && reply.replyToUsername !== this.currentUsername) {
@@ -930,16 +932,16 @@ struct ProductDetailPage {
                                   }
                                   Blank()
                                   Text(this.formatTimestamp(reply.timestamp))
-                                    .fontSize(11)
-                                    .fontColor('#999999')
+                                    .fontSize(T.font(11, this.careMode))
+                                    .fontColor(T.muted)
                                 }
                                 .width('100%')
                                 .margin({ bottom: 4 })
 
                                 // Reply Content
                                 Text(reply.content)
-                                  .fontSize(13)
-                                  .fontColor('#666666')
+                                  .fontSize(T.font(13, this.careMode))
+                                  .fontColor(T.muted)
                                   .lineHeight(18)
                                   .width('100%')
                                   .margin({ bottom: 8 })
@@ -949,14 +951,14 @@ struct ProductDetailPage {
                                   // Like Button
                                   Row({ space: 4 }) {
                                     Text(reply.userVote === 'like' ? '👍' : '👍🏻')
-                                      .fontSize(12)
+                                      .fontSize(T.font(12, this.careMode))
                                     Text(reply.likes > 0 ? `${reply.likes}` : '赞')
-                                      .fontSize(11)
-                                      .fontColor(reply.userVote === 'like' ? '#FF6B00' : '#999999')
+                                      .fontSize(T.font(11, this.careMode))
+                                      .fontColor(reply.userVote === 'like' ? T.accent : T.muted)
                                   }
                                   .padding({ left: 6, right: 6, top: 3, bottom: 3 })
                                   .borderRadius(10)
-                                  .backgroundColor(reply.userVote === 'like' ? '#FFD9E8' : '#FFE7F1')
+                                  .backgroundColor(reply.userVote === 'like' ? T.accentSoft : T.accentSoft)
                                   .onClick(() => {
                                     this.handleLikeReply(comment.id, reply.id);
                                   })
@@ -964,14 +966,14 @@ struct ProductDetailPage {
                                   // Dislike Button
                                   Row({ space: 4 }) {
                                     Text(reply.userVote === 'dislike' ? '👎' : '👎🏻')
-                                      .fontSize(12)
+                                      .fontSize(T.font(12, this.careMode))
                                     Text(reply.dislikes > 0 ? `${reply.dislikes}` : '踩')
-                                      .fontSize(11)
-                                      .fontColor(reply.userVote === 'dislike' ? '#FF6B00' : '#999999')
+                                      .fontSize(T.font(11, this.careMode))
+                                      .fontColor(reply.userVote === 'dislike' ? T.accent : T.muted)
                                   }
                                   .padding({ left: 6, right: 6, top: 3, bottom: 3 })
                                   .borderRadius(10)
-                                  .backgroundColor(reply.userVote === 'dislike' ? '#E8E8E8' : '#F6F6F6')
+                                  .backgroundColor(reply.userVote === 'dislike' ? T.border : T.photo)
                                   .margin({ left: 6 })
                                   .onClick(() => {
                                     this.handleDislikeReply(comment.id, reply.id);
@@ -979,11 +981,11 @@ struct ProductDetailPage {
 
                                   // Reply to Reply Button
                                   Text('回复')
-                                    .fontSize(11)
-                                    .fontColor('#FF6F92')
+                                    .fontSize(T.font(11, this.careMode))
+                                    .fontColor(T.accent)
                                     .padding({ left: 6, right: 6, top: 3, bottom: 3 })
                                     .borderRadius(10)
-                                    .backgroundColor('#FFE7F1')
+                                    .backgroundColor(T.accentSoft)
                                     .margin({ left: 6 })
                                     .onClick(() => {
                                       this.handleReplyToReply(comment.id, reply.username);
@@ -994,7 +996,7 @@ struct ProductDetailPage {
                                   // Delete Reply Button
                                   if (reply.username === this.currentUsername) {
                                     Text('删除')
-                                      .fontSize(11)
+                                      .fontSize(T.font(11, this.careMode))
                                       .fontColor('#FF6B6B')
                                       .padding({ left: 6, right: 6, top: 3, bottom: 3 })
                                       .borderRadius(10)
@@ -1017,11 +1019,11 @@ struct ProductDetailPage {
                           if (comment.replies.length > 3) {
                             Row() {
                               Text(`查看全部 ${comment.replies.length} 条回复`)
-                                .fontSize(13)
-                                .fontColor('#FF6B00')
+                                .fontSize(T.font(13, this.careMode))
+                                .fontColor(T.accent)
                               Text(' >')
-                                .fontSize(13)
-                                .fontColor('#FF6B00')
+                                .fontSize(T.font(13, this.careMode))
+                                .fontColor(T.accent)
                             }
                             .width('100%')
                             .justifyContent(FlexAlign.Center)
@@ -1041,7 +1043,7 @@ struct ProductDetailPage {
                         }
                         .width('100%')
                         .padding({ left: 52, top: 8, bottom: 8 })
-                        .backgroundColor('#F8F8F8')
+                        .backgroundColor(T.photo)
                         .borderRadius(8)
                         .margin({ top: 8 })
                       }
@@ -1051,24 +1053,24 @@ struct ProductDetailPage {
                         Column() {
                           Row() {
                             Text(`回复 ${this.replyingToUsername}`)
-                              .fontSize(13)
-                              .fontColor('#666666')
+                              .fontSize(T.font(13, this.careMode))
+                              .fontColor(T.muted)
                             Blank()
                             Text('取消')
-                              .fontSize(13)
-                              .fontColor('#FF6B00')
+                              .fontSize(T.font(13, this.careMode))
+                              .fontColor(T.accent)
                               .onClick(() => {
                                 this.handleCancelReply();
                               })
                           }
                           .width('100%')
                           .padding({ left: 12, right: 12, top: 8, bottom: 8 })
-                          .backgroundColor('#FFF8F0')
+                          .backgroundColor(T.header)
 
                           Row() {
                             Image(this.currentUserAvatar || $r('app.media.icon'))
-                              .width(32)
-                              .height(32)
+                              .width(this.careMode ? 48 : 32)
+                              .height(this.careMode ? 48 : 32)
                               .borderRadius(16)
                               .margin({ right: 8 })
 
@@ -1078,7 +1080,7 @@ struct ProductDetailPage {
                             })
                               .layoutWeight(1)
                               .height(36)
-                              .backgroundColor('#F5F5F5')
+                              .backgroundColor(T.photo)
                               .borderRadius(18)
                               .padding({ left: 12, right: 12 })
                               .enableKeyboardOnFocus(false)
@@ -1087,7 +1089,7 @@ struct ProductDetailPage {
                               })
 
                             Button('回复')
-                              .fontSize(13)
+                              .fontSize(T.font(13, this.careMode))
                               .height(36)
                               .backgroundColor($r('app.color.focus_color'))
                               .margin({ left: 8 })
@@ -1099,7 +1101,7 @@ struct ProductDetailPage {
                           .padding(12)
                         }
                         .width('100%')
-                        .backgroundColor('#FFFBF5')
+                        .backgroundColor(T.header)
                         .margin({ top: 8 })
                         .borderRadius(8)
                       }
@@ -1107,13 +1109,13 @@ struct ProductDetailPage {
                     .width('100%')
                     .padding(16)
                     .backgroundColor(Color.White)
-                    .border({ width: { bottom: 0.5 }, color: '#E8E8E8' })
+                    .border({ width: { bottom: 0.5 }, color: T.border })
                   }, (comment: IComment) => comment.id + '_' + this.refreshCounter)
                 } else {
                   Column() {
                     Text('暂无评论，快来抢沙发吧~')
-                      .fontSize(14)
-                      .fontColor('#999999')
+                      .fontSize(T.font(14, this.careMode))
+                      .fontColor(T.muted)
                       .margin({ top: 40, bottom: 40 })
                   }
                   .width('100%')
@@ -1132,7 +1134,7 @@ struct ProductDetailPage {
           .scrollBar(BarState.Auto)
         } else {
           Text('No Product Data')
-            .fontSize(20)
+            .fontSize(T.font(20, this.careMode))
             .fontColor(Color.Gray)
             .margin({ top: 100 })
         }
@@ -1146,7 +1148,7 @@ struct ProductDetailPage {
          Column() {
             Image($r('app.media.ic_tab_cart')) // Cart icon
               .width(24).height(24)
-            Text('购物车').fontSize(10)
+            Text('购物车').fontSize(T.font(10, this.careMode))
          }
          .width(50)
          .alignItems(HorizontalAlign.Center)
@@ -1158,7 +1160,7 @@ struct ProductDetailPage {
             // Dynamic Favorite Icon
             Image(this.isFavorite ? $r('app.media.ic_favorite') : $r('app.media.ic_favorite_gray')) 
               .width(24).height(24)
-            Text('收藏').fontSize(10)
+            Text('收藏').fontSize(T.font(10, this.careMode))
               .fontColor(this.isFavorite ? '#FFB800' : Color.Black)
          }
          .width(50)
@@ -1170,10 +1172,11 @@ struct ProductDetailPage {
          .alignItems(HorizontalAlign.Center)
          
         Button('加入购物车')
-           .backgroundColor('#4AA3FF')
-           .fontColor(Color.White)
+           .backgroundColor(T.accentSoft)
+           .fontColor(T.accent)
+           .fontSize(this.careMode ? 18 : 14)
            .layoutWeight(1)
-           .height(40)
+           .height(this.careMode ? 48 : 40)
            .margin({ left: 8, right: 4 })
            .onClick(async () => {
               if (this.product) {
@@ -1182,16 +1185,17 @@ struct ProductDetailPage {
                  const capacity = (this.product.capacities && this.product.capacities.length > 0) ? this.product.capacities[this.selectedCapacityIndex] : '默认';
                  
                  // 加入购物车时使用原价，优惠券折扣在结算时计算
-                 await CartManager.addToCart(this.product, this.buyQuantity, color, capacity);
-                 promptAction.showToast({ message: '已加入购物车' });
+                 const saved = await CartManager.addToCart(this.product, this.buyQuantity, color, capacity);
+                 promptAction.showToast({ message: saved ? '已加入购物车' : '加入失败，请重试' });
               }
            })
            
          Button('立即购买')
-           .backgroundColor('#FF6B9D')
+           .backgroundColor(T.accent)
+           .fontSize(this.careMode ? 18 : 14)
            .fontColor(Color.White)
            .layoutWeight(1)
-           .height(40)
+           .height(this.careMode ? 48 : 40)
            .margin({ left: 4, right: 8 })
            .onClick(async () => {
              if (!this.product) {
@@ -1265,7 +1269,7 @@ struct ProductDetailPage {
            })
       }
       .width('100%')
-      .height(56)
+      .height(this.careMode ? 72 : 60)
       .backgroundColor(Color.White)
       .shadow({ radius: 10, color: '#10000000', offsetY: -2 })
       .alignItems(VerticalAlign.Center)
@@ -1309,7 +1313,7 @@ struct ProductDetailPage {
     }
     .width(Const.FULL_WIDTH)
     .height(Const.FULL_HEIGHT)
-    .backgroundColor('#F1F3F5')
+    .backgroundColor(T.background)
   }
 }
 
@@ -1318,6 +1322,7 @@ struct ProductDetailPage {
  */
 @Component
 struct CommentAvatarComponent {
+  @StorageProp('careMode') careMode: boolean = false;
   @Prop username: string;
   @State avatarUrl: string = '';
 
@@ -1357,6 +1362,7 @@ struct CommentAvatarComponent {
  */
 @Component
 struct ReplyAvatarComponent {
+  @StorageProp('careMode') careMode: boolean = false;
   @Prop username: string;
   @State avatarUrl: string = '';
 

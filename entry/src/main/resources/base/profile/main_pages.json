@@ -1,5 +1,8 @@
 {
   "src": [
+    "pages/OnboardingPage",
+    "pages/ExperienceSettingsPage",
+    "pages/AccountSettingsPage",
     "pages/LoginPage",
     "pages/RegisterPage",
     "pages/HomePage",

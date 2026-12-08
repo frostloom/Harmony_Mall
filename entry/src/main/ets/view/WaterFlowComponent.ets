@@ -16,6 +16,10 @@ export default struct WaterFlowComponent {
   @Prop @Watch('onSearchUpdated') channelIndex: number = 0;
   @Prop showHeader: boolean = false;
   @Prop @Watch('onLayoutUpdated') compactList: boolean = false;
+  @StorageProp('careMode') @Watch('onLayoutUpdated') careMode: boolean = false;
+  @StorageProp('experienceRevision') @Watch('onSearchUpdated') experienceRevision: number = 0;
+  @Prop personalize: boolean = false;
+  onRefreshAction: () => void = () => {};
   @BuilderParam headerContent: () => void = EmptyListHeader;
   scroller: Scroller = new Scroller();
   private datasource: WaterFlowDataSource = new WaterFlowDataSource();
@@ -73,7 +77,9 @@ export default struct WaterFlowComponent {
   private resetData(): void {
     this.cancelPending();
     const products = queryProducts(waterFlowData, {
-      keyword: this.searchKeyword, category: this.titleIndex, sort: this.sortOrder, channel: this.channelIndex
+      keyword: this.searchKeyword, category: this.titleIndex, sort: this.sortOrder, channel: this.channelIndex,
+      preferredCategories: this.personalize && AppStorage.get<boolean>('personalizedRecommendations') ?
+        (AppStorage.get<number[]>('preferredCategories') || []) : []
     });
     this.datasource.setDataArray(this.feed.reset(products));
     this.resultCount = this.feed.totalCount();
@@ -88,6 +94,7 @@ export default struct WaterFlowComponent {
     this.isLoadingMore = false;
     this.refreshInFlight = true;
     this.isRefreshing = true;
+    this.onRefreshAction();
     const refreshGeneration = ++this.generation;
     this.refreshTimer = setTimeout(() => {
       if (refreshGeneration !== this.generation) return;
@@ -117,7 +124,7 @@ export default struct WaterFlowComponent {
 
   build() {
     Refresh({ refreshing: $$this.isRefreshing, promptText: this.refreshLabel }) {
-      if (this.compactList) {
+      if (this.compactList || this.careMode) {
         List({ scroller: this.scroller, space: 8 }) {
           if (this.showHeader) {
             ListItem() { Column() { this.headerContent() }.width('100%') }
@@ -157,17 +164,21 @@ export default struct WaterFlowComponent {
   itemFoot() {
     Column() {
       if (this.resultCount === 0) {
-        Text('没有找到相关商品').fontSize(13).fontColor(T.muted).height(84)
+        Column({ space: 10 }) {
+          Image($r('app.media.orange_ic_categories')).width(42).height(42).opacity(0.6)
+          Text('没有找到相关商品').fontSize(this.careMode ? 21 : 16).fontWeight(FontWeight.Medium).fontColor(T.text)
+          Text('换个关键词，或看看其他分类').fontSize(this.careMode ? 17 : 13).fontColor(T.muted)
+        }.padding({ top: 48, bottom: 48 }).width('100%')
       } else if (this.isLoadingMore) {
         Row({ space: 8 }) {
           LoadingProgress().width(16).height(16).color(T.accent)
-          Text('正在加载更多好物').fontSize(12).fontColor(T.muted)
+          Text('正在加载更多好物').fontSize(this.careMode ? 18 : 12).fontColor(T.muted)
         }.height(48).justifyContent(FlexAlign.Center)
       } else if (this.hasMore) {
-        Text('上拉加载更多').fontSize(12).fontColor(T.subtle).height(48)
+        Text('上拉加载更多').fontSize(this.careMode ? 18 : 12).fontColor(T.muted).height(52)
           .textAlign(TextAlign.Center).onClick(() => this.loadNextPage())
       } else {
-        Text('已经到底了').fontSize(12).fontColor(T.subtle).height(48)
+        Text('已经到底了').fontSize(this.careMode ? 18 : 12).fontColor(T.muted).height(52)
           .textAlign(TextAlign.Center)
       }
     }.width('100%').padding({ bottom: 12 })

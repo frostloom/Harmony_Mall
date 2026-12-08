@@ -6,15 +6,15 @@
     },
     {
       "name": "indicator_select",
-      "value": "#F74E42"
+      "value": "#CF461C"
     },
     {
       "name": "focus_color",
-      "value": "#E92F4F"
+      "value": "#CF461C"
     },
     {
       "name": "home_background_color",
-      "value": "#F1F3F5"
+      "value": "#FAFAF8"
     }
   ]
 }

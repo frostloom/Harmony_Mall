@@ -1,3 +1,4 @@
+import { Theme as T } from '../common/constants/Theme';
 import { getCatalogueImage } from '../common/utils/ProductResources';
 import router from '@ohos.router';
 import promptAction from '@ohos.promptAction';
@@ -6,17 +7,22 @@ import { IOrder, IOrderItem, OrderManager } from '../common/utils/OrderManager';
 import { CartManager } from '../common/utils/CartManager';
 import { IProductItem } from '../viewmodel/ProductItem';
 import { restoreCoupon } from '../common/utils/CouponManager';
+import { filterProfileOrders, normalizeOrderFilter } from '../viewmodel/ProfileDashboardModel';
 
 @Entry
 @Component
 struct OrderListPage {
+  @StorageProp('careMode') careMode: boolean = false;
   @StorageLink('orders_list') orderList: IOrder[] = [];
   @StorageLink('topRectHeight') topRectHeight: number = 0;
+  @State filter: string = 'all';
 
   aboutToAppear() {
     // 确保初始化时有数据结构
     const existing = OrderManager.getOrders();
     AppStorage.SetOrCreate('orders_list', existing);
+    const params = router.getParams() as Record<string, string>;
+    this.filter = normalizeOrderFilter(params?.filter || '');
   }
 
   private getSafeTop(): number {
@@ -90,11 +96,11 @@ struct OrderListPage {
         Blank().height(this.getSafeTop() + 4)
         Row() {
           Text('←')
-            .fontSize(26)
+            .fontSize(T.font(26, this.careMode))
             .fontWeight(FontWeight.Bold)
-            .fontColor('#5A3E5E')
+            .fontColor(T.text)
             .width(40)
-            .height(40)
+            .height(this.careMode ? 48 : 40)
             .textAlign(TextAlign.Center)
             .onClick(() => {
               router.back();
@@ -102,13 +108,13 @@ struct OrderListPage {
             .margin({ left: 8 })
 
           Text('我的订单')
-            .fontSize(20)
+            .fontSize(T.font(20, this.careMode))
             .fontWeight(FontWeight.Bold)
-            .fontColor('#5A3E5E')
+            .fontColor(T.text)
             .margin({ left: 8 })
         }
         .width(Const.FULL_WIDTH)
-        .height(48)
+        .height(this.careMode ? 56 : 48)
         .alignItems(VerticalAlign.Center)
         .padding({ left: 8, bottom: 12 })
       }
@@ -116,29 +122,34 @@ struct OrderListPage {
       .linearGradient({
         angle: 135,
         colors: [
-          ['#FFE5F1', 0],
-          ['#FFF6E6', 1]
+          [T.header, 0],
+          [T.header, 1]
         ]
       })
       .borderRadius({ bottomLeft: 24, bottomRight: 24 })
 
-      if (this.orderList.length === 0) {
+      Row({ space: 8 }) {
+        this.filterTab('全部', 'all')
+        this.filterTab('已下单', 'active')
+        this.filterTab('已取消', 'cancelled')
+      }.width('100%').padding({ left: 16, right: 16, top: 12, bottom: 8 })
+      if (filterProfileOrders(this.orderList, this.filter).length === 0) {
         // 空状态 - 与其他页面统一风格
         Column() {
           Image($r('app.media.ic_tab_cart'))
             .width(90)
             .height(90)
-            .fillColor('#FF6B9D')
+            .fillColor(T.accent)
             .opacity(0.2)
             .margin({ bottom: 16 })
 
-          Text('暂无订单')
-            .fontSize(16)
-            .fontColor('#888888')
+          Text(this.filter === 'all' ? '暂无订单' : (this.filter === 'cancelled' ? '暂无已取消订单' : '暂无已下单订单'))
+            .fontSize(T.font(16, this.careMode))
+            .fontColor(T.muted)
             .margin({ bottom: 8 })
 
-          Text('快去挑选心仪的商品吧～')
-            .fontSize(14)
+          Text(this.filter === 'all' ? '快去挑选心仪的商品吧～' : '可以切换到全部查看其他订单')
+            .fontSize(T.font(14, this.careMode))
             .fontColor('#AAAAAA')
         }
         .width(Const.FULL_WIDTH)
@@ -147,21 +158,21 @@ struct OrderListPage {
         .alignItems(HorizontalAlign.Center)
       } else {
         List() {
-          ForEach(this.orderList, (order: IOrder) => {
+          ForEach(filterProfileOrders(this.orderList, this.filter), (order: IOrder) => {
             ListItem() {
               Column({ space: 8 }) {
                 Row() {
                   Text(`订单号：${order.orderId}`)
-                    .fontSize(14)
+                    .fontSize(T.font(14, this.careMode))
                     .fontWeight(FontWeight.Medium)
                   Blank()
                   Text(this.paymentLabel(order.paymentMethod))
-                    .fontSize(13)
-                    .fontColor('#888888')
+                    .fontSize(T.font(13, this.careMode))
+                    .fontColor(T.muted)
                 }
                 Text(this.formatTime(order.createdAt))
-                  .fontSize(12)
-                  .fontColor('#999999')
+                  .fontSize(T.font(12, this.careMode))
+                  .fontColor(T.muted)
 
                 // 商品列表（带图片和详情）
                 Column({ space: 10 }) {
@@ -172,15 +183,15 @@ struct OrderListPage {
                         .width(70)
                         .height(70)
                         .objectFit(ImageFit.Contain)
-                        .backgroundColor('#F6F6F6')
+                        .backgroundColor(T.photo)
                         .borderRadius(8)
 
                       // 商品信息
                       Column() {
                         Text(item.name)
-                          .fontSize(14)
+                          .fontSize(T.font(14, this.careMode))
                           .fontWeight(FontWeight.Medium)
-                          .fontColor('#333333')
+                          .fontColor(T.text)
                           .maxLines(2)
                           .textOverflow({ overflow: TextOverflow.Ellipsis })
 
@@ -188,18 +199,18 @@ struct OrderListPage {
                         Row() {
                           if (item.selectedColor && item.selectedColor !== '默认') {
                             Text(item.selectedColor)
-                              .fontSize(11)
-                              .fontColor('#888888')
-                              .backgroundColor('#F5F5F5')
+                              .fontSize(T.font(11, this.careMode))
+                              .fontColor(T.muted)
+                              .backgroundColor(T.photo)
                               .padding({ left: 6, right: 6, top: 2, bottom: 2 })
                               .borderRadius(4)
                               .margin({ right: 6 })
                           }
                           if (item.selectedCapacity && item.selectedCapacity !== '默认') {
                             Text(item.selectedCapacity)
-                              .fontSize(11)
-                              .fontColor('#888888')
-                              .backgroundColor('#F5F5F5')
+                              .fontSize(T.font(11, this.careMode))
+                              .fontColor(T.muted)
+                              .backgroundColor(T.photo)
                               .padding({ left: 6, right: 6, top: 2, bottom: 2 })
                               .borderRadius(4)
                           }
@@ -209,12 +220,12 @@ struct OrderListPage {
                         // 价格和数量
                         Row() {
                           Text(item.price || '')
-                            .fontSize(14)
+                            .fontSize(T.font(14, this.careMode))
                             .fontWeight(FontWeight.Medium)
-                            .fontColor('#FF6B9D')
+                            .fontColor(T.accent)
                           Text(`x${item.quantity}`)
-                            .fontSize(13)
-                            .fontColor('#888888')
+                            .fontSize(T.font(13, this.careMode))
+                            .fontColor(T.muted)
                             .margin({ left: 10 })
                         }
                         .width('100%')
@@ -233,21 +244,21 @@ struct OrderListPage {
                 Row() {
                   if (order.couponUsed && order.couponAmount > 0) {
                     Text(`已用券减¥${order.couponAmount.toFixed(2)}`)
-                      .fontSize(12)
-                      .fontColor('#4AA3FF')
+                      .fontSize(T.font(12, this.careMode))
+                      .fontColor(T.accent)
                       .padding({ right: 10 })
                   }
                   if (order.isCancelled) {
                     Text('已取消')
-                      .fontSize(12)
-                      .fontColor('#999999')
+                      .fontSize(T.font(12, this.careMode))
+                      .fontColor(T.muted)
                       .padding({ right: 10 })
                   }
                   Blank()
                   Text(`实付：¥${order.finalTotal.toFixed(2)}`)
-                    .fontSize(16)
+                    .fontSize(T.font(16, this.careMode))
                     .fontWeight(FontWeight.Bold)
-                    .fontColor(order.isCancelled ? '#999999' : '#FF6B9D')
+                    .fontColor(order.isCancelled ? T.muted : T.accent)
                     .decoration(order.isCancelled ? { type: TextDecorationType.LineThrough } : undefined)
                 }
 
@@ -255,11 +266,11 @@ struct OrderListPage {
                 if (!order.isCancelled) {
                   Row({ space: 10 }) {
                     Button('取消订单')
-                      .fontSize(13)
+                      .fontSize(T.font(13, this.careMode))
                       .height(34)
                       .padding({ left: 12, right: 12 })
                       .backgroundColor('#FFEFF5')
-                      .fontColor('#FF6B9D')
+                      .fontColor(T.accent)
                       .borderRadius(16)
                       .onClick(async () => {
                         // 取消订单
@@ -281,7 +292,7 @@ struct OrderListPage {
                       })
 
                     Button('查看物流')
-                    .fontSize(13)
+                    .fontSize(T.font(13, this.careMode))
                     .height(34)
                     .padding({ left: 12, right: 12 })
                     .backgroundColor('#F3F7FF')
@@ -292,10 +303,10 @@ struct OrderListPage {
                     })
 
                   Button('再买一单')
-                    .fontSize(13)
+                    .fontSize(T.font(13, this.careMode))
                     .height(34)
                     .padding({ left: 12, right: 12 })
-                    .backgroundColor('#FF6B9D')
+                    .backgroundColor(T.accent)
                     .fontColor(Color.White)
                     .borderRadius(16)
                     .onClick(() => {
@@ -311,7 +322,7 @@ struct OrderListPage {
               .padding({ left: 16, right: 16, top: 14, bottom: 14 })
               .backgroundColor(Color.White)
               .borderRadius(16)
-              .shadow({ color: 'rgba(0,0,0,0.05)', radius: 10, offsetY: 6 })
+              .shadow({ color: T.shadow, radius: 10, offsetY: 6 })
               .margin({ bottom: 14, left: 16, right: 16 })
             }
           }, (order: IOrder) => `${order.orderId}_${order.isCancelled}`)
@@ -323,6 +334,15 @@ struct OrderListPage {
     }
     .width(Const.FULL_WIDTH)
     .height(Const.FULL_HEIGHT)
-    .backgroundColor('#F7F8FA')
+    .backgroundColor(T.background)
+  }
+
+  @Builder
+  private filterTab(label: string, value: string) {
+    Button(label + ' ' + filterProfileOrders(this.orderList, value).length, { type: ButtonType.Normal })
+      .layoutWeight(1).height(this.careMode ? 52 : 44).fontSize(this.careMode ? 18 : 14)
+      .fontColor(this.filter === value ? T.accent : T.muted)
+      .backgroundColor(this.filter === value ? T.accentSoft : T.white).borderRadius(12)
+      .accessibilityText(label + (this.filter === value ? '，已选中' : '')).onClick(() => this.filter = value)
   }
 }

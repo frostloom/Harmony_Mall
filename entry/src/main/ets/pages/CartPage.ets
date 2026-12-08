@@ -1,3 +1,4 @@
+import { Theme as T } from '../common/constants/Theme';
 import { getCatalogueImage } from '../common/utils/ProductResources';
 
 import router from '@ohos.router';
@@ -17,6 +18,7 @@ function getProductImage(productId: string | undefined): Resource {
 // 购物车商品子组件 - 自己监听数据变化，避免图片闪烁
 @Component
 struct CartItemView {
+  @StorageProp('careMode') careMode: boolean = false;
   @Prop cartId: number = 0;
   @StorageLink('shopping_cart_list') cartList: ICartItemData[] = [];
   onRefresh: () => void = () => {};
@@ -27,123 +29,56 @@ struct CartItemView {
   }
 
   build() {
-    Row() {
-      // 自定义选择框
-      Stack() {
-        if (this.getItem()?.isSelected) {
-          Text('✓')
-            .fontSize(12)
-            .fontColor(Color.White)
-        }
-      }
-      .width(20)
-      .height(20)
-      .borderRadius(10)
-      .backgroundColor(this.getItem()?.isSelected ? '#4AA3FF' : Color.Transparent)
-      .border({ width: 1.5, color: this.getItem()?.isSelected ? '#4AA3FF' : '#CCCCCC' })
-      .onClick(() => {
-        CartManager.toggleSelection(this.cartId);
-        this.onRefresh();
-      })
-      .margin({ right: 8 })
-
-      // Image - 根据产品 ID 获取对应图片
-      Image(getProductImage(this.getItem()?.id))
-        .width(80)
-        .height(80)
-        .objectFit(ImageFit.Contain)
-        .backgroundColor('#F5F5F5')
-        .borderRadius(8)
-
-      // Info
-      Column() {
-        Text(this.getItem()?.name || '')
-          .fontSize(14)
-          .fontWeight(FontWeight.Medium)
-          .maxLines(2)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-
-        Text(`${this.getItem()?.selectedColor || ''} | ${this.getItem()?.selectedCapacity || ''}`)
-          .fontSize(12)
-          .fontColor(Color.Gray)
-          .margin({ top: 4 })
-
-        Row() {
-          Text(this.getItem()?.price || '')
-            .fontSize(16)
-            .fontColor('#FF6B9D')
-            .fontWeight(FontWeight.Bold)
-
-          Blank()
-
-          // Quantity Control
-          Row() {
-            Text('−')
-              .fontSize(14)
-              .width(24)
-              .height(24)
-              .textAlign(TextAlign.Center)
-              .backgroundColor('#F6F6F6')
-              .borderRadius(6)
-              .onClick(() => {
-                const item = this.getItem();
-                if (item && item.quantity > 1) {
-                  CartManager.updateQuantity(this.cartId, item.quantity - 1);
-                  this.onRefresh();
-                }
-              })
-
-            TextInput({ text: (this.getItem()?.quantity || 1).toString() })
-              .type(InputType.Number)
-              .fontSize(14)
-              .width(40)
-              .height(24)
-              .textAlign(TextAlign.Center)
-              .backgroundColor('#FFF4E0')
-              .borderRadius(4)
-              .padding(0)
-              .margin({ left: 2, right: 2 })
-              .onChange((value: string) => {
-                let qty = parseInt(value) || 1;
-                if (qty < 1) qty = 1;
-                if (qty > 99) qty = 99;
-                CartManager.updateQuantity(this.cartId, qty);
-                this.onRefresh();
-              })
-
-            Text('+')
-              .fontSize(14)
-              .width(24)
-              .height(24)
-              .textAlign(TextAlign.Center)
-              .backgroundColor('#F6F6F6')
-              .borderRadius(6)
-              .onClick(() => {
-                const item = this.getItem();
-                if (item && item.quantity < 99) {
-                  CartManager.updateQuantity(this.cartId, item.quantity + 1);
-                  this.onRefresh();
-                }
-              })
-          }
-        }
-        .width('100%')
-        .margin({ top: 8 })
-      }
-      .layoutWeight(1)
-      .margin({ left: 12 })
-      .alignItems(HorizontalAlign.Start)
-    }
-    .width('100%')
-    .padding(12)
-    .backgroundColor(Color.White)
-    .borderRadius(16)
-    .shadow({ color: 'rgba(0,0,0,0.05)', radius: 10, offsetY: 6 })
+    Column({ space: 12 }) {
+      Row({ space: 10 }) {
+        Button({ type: ButtonType.Circle }) {
+          Text(this.getItem()?.isSelected ? '✓' : '').fontSize(17).fontColor(T.white)
+        }.width(this.careMode ? 44 : 30).height(this.careMode ? 44 : 30)
+          .backgroundColor(this.getItem()?.isSelected ? T.accent : T.white)
+          .border({ width: 1.5, color: this.getItem()?.isSelected ? T.accent : T.border })
+          .responseRegion({ x: this.careMode ? 0 : -7, y: this.careMode ? 0 : -7, width: 44, height: 44 })
+          .accessibilityText((this.getItem()?.isSelected ? '取消选择 ' : '选择 ') + (this.getItem()?.name || '商品'))
+          .onClick(() => { CartManager.toggleSelection(this.cartId); this.onRefresh(); })
+        Image(getProductImage(this.getItem()?.id)).width(this.careMode ? 82 : 76).height(this.careMode ? 96 : 84)
+          .objectFit(ImageFit.Contain).backgroundColor(T.photo).borderRadius(12)
+        Column({ space: 8 }) {
+          Text(this.getItem()?.name || '').fontSize(this.careMode ? 21 : 15).fontWeight(FontWeight.Medium)
+            .fontColor(T.text).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
+          Text((this.getItem()?.selectedColor || '') + ' · ' + (this.getItem()?.selectedCapacity || ''))
+            .fontSize(this.careMode ? 17 : 12).fontColor(T.muted).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
+        }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+      }.width('100%').alignItems(VerticalAlign.Center)
+      Row({ space: 8 }) {
+        Text(this.getItem()?.price || '').fontSize(this.careMode ? 26 : 21).fontWeight(FontWeight.Bold).fontColor(T.accent).layoutWeight(1)
+        Button('−', { type: ButtonType.Normal }).width(this.careMode ? 48 : 40).height(this.careMode ? 48 : 40)
+          .fontSize(23).fontColor(T.text).backgroundColor(T.background).borderRadius(10)
+          .enabled((this.getItem()?.quantity || 1) > 1).accessibilityText('减少商品数量')
+          .onClick(() => {
+            const item = this.getItem();
+            if (item && item.quantity > 1) { CartManager.updateQuantity(this.cartId, item.quantity - 1); this.onRefresh(); }
+          })
+        TextInput({ text: (this.getItem()?.quantity || 1).toString() }).type(InputType.Number)
+          .fontSize(this.careMode ? 21 : 16).fontColor(T.text).width(this.careMode ? 52 : 44).height(this.careMode ? 48 : 40)
+          .textAlign(TextAlign.Center).padding(0).backgroundColor(T.background).borderRadius(10).accessibilityText('商品数量')
+          .onChange((value: string) => {
+            const qty = Math.min(99, Math.max(1, parseInt(value) || 1));
+            CartManager.updateQuantity(this.cartId, qty); this.onRefresh();
+          })
+        Button('+', { type: ButtonType.Normal }).width(this.careMode ? 48 : 40).height(this.careMode ? 48 : 40)
+          .fontSize(23).fontColor(T.text).backgroundColor(T.background).borderRadius(10)
+          .enabled((this.getItem()?.quantity || 1) < 99).accessibilityText('增加商品数量')
+          .onClick(() => {
+            const item = this.getItem();
+            if (item && item.quantity < 99) { CartManager.updateQuantity(this.cartId, item.quantity + 1); this.onRefresh(); }
+          })
+      }.width('100%')
+    }.width('100%').padding(14).backgroundColor(T.white).borderRadius(16)
   }
 }
 
 @Component
 export struct CartView {
+  @StorageProp('careMode') careMode: boolean = false;
   // 是否显示返回按钮，从Tab进入时为false，从其他页面跳转进入时为true
   @Prop showBackButton: boolean = true;
   @StorageLink('shopping_cart_list') @Watch('onCartListChange') cartList: ICartItemData[] = [];
@@ -443,11 +378,11 @@ export struct CartView {
         Row() {
           if (this.showBackButton) {
             Text('←')
-              .fontSize(26)
+              .fontSize(T.font(26, this.careMode))
               .fontWeight(FontWeight.Bold)
-              .fontColor('#5A3E5E')
+              .fontColor(T.text)
               .width(40)
-              .height(40)
+              .height(this.careMode ? 48 : 40)
               .textAlign(TextAlign.Center)
               .onClick(() => {
                 router.back();
@@ -455,16 +390,16 @@ export struct CartView {
           }
           
           Text('购物车')
-            .fontSize(20)
+            .fontSize(T.font(20, this.careMode))
             .fontWeight(FontWeight.Bold)
-            .fontColor('#5A3E5E')
+            .fontColor(T.text)
             .margin({ left: this.showBackButton ? 8 : 16 })
           
         Blank()
         
         Text(this.isEditMode ? '完成' : '编辑')
-          .fontSize(16)
-          .fontColor('#5A3E5E')
+          .fontSize(T.font(16, this.careMode))
+          .fontColor(T.text)
           .onClick(() => {
             this.isEditMode = !this.isEditMode;
           })
@@ -474,7 +409,7 @@ export struct CartView {
           .margin({ right: 16 })
         }
         .width('100%')
-        .height(48)
+        .height(this.careMode ? 56 : 48)
         .alignItems(VerticalAlign.Center)
         .padding({ left: 8, bottom: 12 })
       }
@@ -482,8 +417,8 @@ export struct CartView {
       .linearGradient({
         angle: 135,
         colors: [
-          ['#FFE5F1', 0],
-          ['#FFF6E6', 1]
+          [T.header, 0],
+          [T.header, 1]
         ]
       })
       .borderRadius({ bottomLeft: 24, bottomRight: 24 })
@@ -507,7 +442,7 @@ export struct CartView {
         .width('100%')
         .layoutWeight(1)
         .padding({ left: 16, right: 16, top: 16 })
-        .backgroundColor('#F7F8FA')
+        .backgroundColor(T.background)
       } else {
         Column() {
            Image($r('app.media.ic_ai_assistant')) // Use AI icon as placeholder or empty cart icon if available
@@ -516,7 +451,7 @@ export struct CartView {
              .opacity(0.5)
              .grayscale(1)
            Text('购物车空空如也')
-             .fontSize(16)
+             .fontSize(T.font(16, this.careMode))
              .fontColor(Color.Gray)
              .margin({ top: 16 })
            Button('去逛逛')
@@ -534,7 +469,7 @@ export struct CartView {
         .width('100%')
         .layoutWeight(1)
         .justifyContent(FlexAlign.Center)
-        .backgroundColor('#F1F3F5')
+        .backgroundColor(T.background)
       }
 
       // Coupon hint bar above bottom bar
@@ -542,13 +477,13 @@ export struct CartView {
         Row() {
           Column() {
             Text(`可用优惠券 ${this.usableCouponCount} 张`)
-              .fontSize(14)
+              .fontSize(T.font(14, this.careMode))
               .fontWeight(FontWeight.Medium)
-              .fontColor('#5A3E5E')
+              .fontColor(T.text)
             if (this.bestCouponAmount > 0) {
               Text(`最高立减 ¥${this.bestCouponAmount}`)
-                .fontSize(12)
-                .fontColor('#FF6B9D')
+                .fontSize(T.font(12, this.careMode))
+                .fontColor(T.accent)
                 .margin({ top: 2 })
             }
           }
@@ -557,9 +492,9 @@ export struct CartView {
           Blank()
           
           Button(this.bestCouponAmount > 0 ? '一键使用' : '暂无可用')
-            .height(32)
+            .height(this.careMode ? 48 : 40)
             .padding({ left: 12, right: 12 })
-            .backgroundColor(this.bestCouponAmount > 0 ? '#FF6B9D' : '#E0E0E0')
+            .backgroundColor(this.bestCouponAmount > 0 ? T.accent : '#E0E0E0')
             .fontColor(Color.White)
             .borderRadius(16)
             .onClick(() => {
@@ -567,10 +502,10 @@ export struct CartView {
             })
         }
         .width('100%')
-        .height(52)
+        .height(this.careMode ? 68 : 56)
         .padding({ left: 12, right: 12 })
-        .backgroundColor('#FFF7FB')
-        .border({ width: 0.5, color: '#FFE5F1' })
+        .backgroundColor(T.header)
+        .border({ width: 0.5, color: T.header })
       }
 
       // Bottom Bar
@@ -581,20 +516,22 @@ export struct CartView {
            Stack() {
              if (this.isAllSelected) {
                Text('✓')
-                 .fontSize(12)
+                 .fontSize(T.font(12, this.careMode))
                  .fontColor(Color.White)
              }
            }
            .width(18)
            .height(18)
            .borderRadius(9)
-           .backgroundColor(this.isAllSelected ? '#4AA3FF' : Color.Transparent)
-           .border({ width: 1.5, color: this.isAllSelected ? '#4AA3FF' : '#CCCCCC' })
+           .backgroundColor(this.isAllSelected ? T.accent : Color.Transparent)
+           .border({ width: 1.5, color: this.isAllSelected ? T.accent : '#CCCCCC' })
            
            Text('全选')
-             .fontSize(14)
+             .fontSize(T.font(14, this.careMode))
              .margin({ left: 6 })
         }
+        .constraintSize({ minHeight: 48 })
+        .accessibilityText(this.isAllSelected ? '取消全选商品' : '全选商品')
         .onClick(() => {
           // 简单逻辑：点击就切换状态
           if (this.isAllSelected) {
@@ -612,19 +549,16 @@ export struct CartView {
         Blank()
         
         if (!this.isEditMode) {
-          Row() {
-             Text('合计:')
-               .fontSize(14)
+          Column({ space: 2 }) {
+             Text('合计 · 明细')
+               .fontSize(T.font(14, this.careMode))
              Text(`¥${this.getPayableTotal().toFixed(2)}`)
-               .fontSize(18)
-               .fontColor('#FF6B9D')
+               .fontSize(T.font(18, this.careMode))
+               .fontColor(T.accent)
                .fontWeight(FontWeight.Bold)
                .margin({ left: 4 })
-             Text('▼')
-                .fontSize(10)
-                .fontColor(Color.Gray)
-                .margin({ left: 2 })
           }
+          .layoutWeight(1)
           .margin({ right: 12 })
           .onClick(() => {
              this.priceDetailController.open();
@@ -635,20 +569,20 @@ export struct CartView {
           }
              
           Button(`结算(${this.selectedCount})`)
-            .backgroundColor('#FF6B9D')
+            .backgroundColor(T.accent)
             .width(100)
-            .height(40)
-            .fontSize(16)
+            .height(this.careMode ? 48 : 40)
+            .fontSize(T.font(16, this.careMode))
             .onClick(() => {
                this.navigateToPayment();
             })
         } else {
            // 编辑模式 - 删除按钮
            Text(`删除(${this.selectedCount})`)
-            .fontSize(14)
-            .fontColor(this.selectedCount > 0 ? '#FF6B9D' : '#CCCCCC')
+            .fontSize(T.font(14, this.careMode))
+            .fontColor(this.selectedCount > 0 ? T.accent : '#CCCCCC')
             .padding({ left: 20, right: 20, top: 10, bottom: 10 })
-            .backgroundColor(this.selectedCount > 0 ? '#FFE7F1' : '#F5F5F5')
+            .backgroundColor(this.selectedCount > 0 ? T.accentSoft : T.photo)
             .borderRadius(20)
             .onClick(() => {
                if (this.selectedCount === 0) {
@@ -663,12 +597,12 @@ export struct CartView {
                  alignment: DialogAlignment.Center,
                  primaryButton: {
                    value: '取消',
-                   fontColor: '#666666',
+                   fontColor: T.muted,
                    action: () => {}
                  },
                  secondaryButton: {
                    value: '删除',
-                   fontColor: '#FF6B9D',
+                   fontColor: T.accent,
                    action: () => {
                      // 获取当前选中的商品ID列表
                      const selectedCartIds: number[] = [];
@@ -691,7 +625,7 @@ export struct CartView {
         }
       }
       .width('100%')
-      .height(60)
+      .height(this.careMode ? 78 : 68)
       .backgroundColor(Color.White)
       .padding({ left: 16, right: 16 })
       .shadow({ radius: 10, color: '#10000000', offsetY: -2 })
@@ -703,11 +637,11 @@ export struct CartView {
   @Builder
   DeleteButton(item: ICartItemData) {
     Text('删除')
-      .fontSize(14)
+      .fontSize(T.font(14, this.careMode))
       .fontColor(Color.White)
       .width(70)
       .height('100%')
-      .backgroundColor('#FF6B9D')
+      .backgroundColor(T.accent)
       .textAlign(TextAlign.Center)
       .onClick(() => {
         const cartId = item.cartId;
@@ -719,12 +653,12 @@ export struct CartView {
           alignment: DialogAlignment.Center,
           primaryButton: {
             value: '取消',
-            fontColor: '#666666',
+            fontColor: T.muted,
             action: () => {}
           },
           secondaryButton: {
             value: '删除',
-            fontColor: '#FF6B9D',
+            fontColor: T.accent,
             action: () => {
               CartManager.removeFromCart(cartId);
               this.refreshTotal();
@@ -740,6 +674,7 @@ export struct CartView {
 @Entry
 @Component
 struct CartPage {
+  @StorageProp('careMode') careMode: boolean = false;
   build() {
     Column() {
       CartView()

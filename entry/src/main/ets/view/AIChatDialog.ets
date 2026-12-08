@@ -1,3 +1,4 @@
+import { Theme as T } from '../common/constants/Theme';
 /*
  * Copyright (c) 2023 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -23,6 +24,7 @@ import promptAction from '@ohos.promptAction';
 
 @CustomDialog
 export default struct AIChatDialog {
+  @StorageProp('careMode') careMode: boolean = false;
   controller: CustomDialogController;
   @State messages: ChatMessage[] = [
     { content: '您好！我是您的智能导购助手。想买点什么？\n试试输入：“推荐手机” 或 “电脑”', isUser: false }
@@ -89,7 +91,7 @@ export default struct AIChatDialog {
         // Header
         Row() {
           Text('智能助手')
-            .fontSize(18)
+            .fontSize(T.font(18, this.careMode))
             .fontWeight(FontWeight.Bold)
           
           Blank()
@@ -109,7 +111,7 @@ export default struct AIChatDialog {
             })
             
           Text('X') 
-            .fontSize(18)
+            .fontSize(T.font(18, this.careMode))
             .fontWeight(FontWeight.Bold)
             .width(24)
             .height(24)
@@ -120,8 +122,8 @@ export default struct AIChatDialog {
         }
         .width('100%')
         .padding(16)
-        .border({ width: { bottom: 1 }, color: '#FFE4EC' })
-        .backgroundColor('#FFF0F5')
+        .border({ width: { bottom: 1 }, color: T.accentSoft })
+        .backgroundColor(T.accentSoft)
         .borderRadius({ topLeft: 16, topRight: 16 })
 
         // Chat List
@@ -134,8 +136,8 @@ export default struct AIChatDialog {
                   Row() {
                     Blank()
                     Text(msg.content)
-                      .backgroundColor('#FFB6C1')
-                      .fontColor('#5D3A4A')
+                      .backgroundColor(T.accentSoft)
+                      .fontColor(T.text)
                       .padding(12)
                       .borderRadius({ topLeft: 16, topRight: 0, bottomLeft: 16, bottomRight: 16 })
                       .margin({ bottom: 8 })
@@ -150,11 +152,11 @@ export default struct AIChatDialog {
                         .height(32)
                         .borderRadius(16)
                         .margin({ right: 8 })
-                        .backgroundColor('#F0F0F0')
+                        .backgroundColor(T.background)
 
                       Text(msg.content)
-                        .backgroundColor('#E8F5E9')
-                        .fontColor('#2E7D32')
+                        .backgroundColor(T.background)
+                        .fontColor(T.muted)
                         .padding(12)
                         .borderRadius({ topLeft: 0, topRight: 16, bottomLeft: 16, bottomRight: 16 })
                         .layoutWeight(1)
@@ -180,7 +182,7 @@ export default struct AIChatDialog {
                              Column() {
                                // Name
                                Text(item.name)
-                                 .fontSize(14)
+                                 .fontSize(T.font(14, this.careMode))
                                  .fontWeight(FontWeight.Bold)
                                  .fontColor(Color.Black)
                                  .maxLines(1)
@@ -191,14 +193,14 @@ export default struct AIChatDialog {
                                Row({ space: 4 }) {
                                  if (item.promotion) {
                                    Text(item.promotion)
-                                     .fontSize(10)
+                                     .fontSize(T.font(10, this.careMode))
                                      .fontColor('#999999')
                                      .backgroundColor('#F5F5F5')
                                      .padding({ left: 4, right: 4, top: 2, bottom: 2 })
                                      .borderRadius(4)
                                  }
                                  Text('现货') // Example static tag
-                                   .fontSize(10)
+                                   .fontSize(T.font(10, this.careMode))
                                    .fontColor('#999999')
                                    .backgroundColor('#F5F5F5')
                                    .padding({ left: 4, right: 4, top: 2, bottom: 2 })
@@ -208,7 +210,7 @@ export default struct AIChatDialog {
 
                                // Price
                                Text(item.price)
-                                 .fontSize(16)
+                                 .fontSize(T.font(16, this.careMode))
                                  .fontColor('#FF4040') // Red
                                  .fontWeight(FontWeight.Bold)
                              }
@@ -261,10 +263,10 @@ export default struct AIChatDialog {
                    .height(32)
                    .borderRadius(16)
                    .margin({ right: 8 })
-                   .backgroundColor('#F0F0F0')
+                   .backgroundColor(T.background)
                  
                  Text('AI 正在思考中...')
-                   .fontSize(14)
+                   .fontSize(T.font(14, this.careMode))
                    .fontColor(Color.Gray)
                    .backgroundColor('#F1F3F5')
                    .padding(12)
@@ -297,7 +299,7 @@ export default struct AIChatDialog {
           
           Button('发送')
             .height(36)
-            .fontSize(14)
+            .fontSize(T.font(14, this.careMode))
             .backgroundColor('#FF9CAD')
             .borderRadius(18)
             .margin({ left: 8 })

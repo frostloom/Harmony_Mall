@@ -27,6 +27,8 @@ import { FollowManager } from '../common/utils/FollowManager';
 import { CartManager } from '../common/utils/CartManager';
 import { OrderManager } from '../common/utils/OrderManager';
 import { SERVER_ENABLED } from '../common/constants/ServerConfig';
+import { ExperienceManager } from '../common/utils/ExperienceManager';
+import { initialExperiencePage } from '../viewmodel/ExperienceSettings';
 
 /**
  * 加载用户相关数据（登录成功后调用）
@@ -86,6 +88,7 @@ export default class EntryAbility extends UIAbility {
   async onWindowStageCreate(windowStage: window.WindowStage): Promise<void> {
     // Store context globally for pages to use
     globalThis.abilityContext = this.context;
+    await ExperienceManager.init(this.context);
 
     // Initialize UserManager, CommentManager, FavoritesManager, CouponManager, MessageManager, FootprintManager, and FollowManager
     await UserManager.init(this.context);
@@ -105,7 +108,7 @@ export default class EntryAbility extends UIAbility {
 
     // Check if user is logged in
     const isLoggedIn = await UserManager.isLoggedIn();
-    let initialPage = isLoggedIn ? 'pages/MainPage' : 'pages/LoginPage';
+    const initialPage = initialExperiencePage(ExperienceManager.snapshot(), isLoggedIn);
     
     // 如果已登录，加载用户数据
     if (isLoggedIn) {

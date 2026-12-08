@@ -4,11 +4,14 @@ import { ProfileView } from './ProfilePage';
 import { CategoryPage } from './CategoryPage';
 import router from '@ohos.router';
 import { Theme as T } from '../common/constants/Theme';
+import { ICartItemData } from '../common/utils/CartManager';
 
 @Entry
 @Component
 struct MainPage {
   @State currentIndex: number = 0;
+  @StorageProp('careMode') careMode: boolean = false;
+  @StorageProp('shopping_cart_list') cartList: ICartItemData[] = [];
   @StorageLink('bottomRectHeight') bottomRectHeight: number = 0;
   @StorageLink('switchToTab') @Watch('onSwitchTabChange') switchToTab: number = -1;
   private tabsController: TabsController = new TabsController();
@@ -55,7 +58,7 @@ struct MainPage {
     }
     .backgroundColor(T.background)
     .barMode(BarMode.Fixed)
-    .barHeight(60)
+    .barHeight(this.careMode ? 76 : 64)
     .padding({ bottom: this.getUIContext().px2vp(this.bottomRectHeight) })
     .scrollable(false)
     .onChange((index: number) => {
@@ -70,15 +73,25 @@ struct MainPage {
   @Builder
   TabBuilder(index: number, name: string, icon: Resource) {
     Column({ space: 3 }) {
-      Stack() {
+      Stack({ alignContent: Alignment.TopEnd }) {
         if (this.currentIndex === index) {
           Row().width(32).height(26).borderRadius(13).backgroundColor(T.accentSoft).align(Alignment.Center)
         }
-        Image(icon).width(23).height(23).objectFit(ImageFit.Contain)
+        Image(icon).width(this.careMode ? 27 : 23).height(this.careMode ? 27 : 23).objectFit(ImageFit.Contain)
           .fillColor(this.currentIndex === index ? T.accent : T.muted).align(Alignment.Center)
-      }.width(38).height(28)
+        if (index === 2 && this.cartList.length > 0) {
+          Text(this.cartCount()).fontSize(10).fontColor(T.white).height(16).constraintSize({ minWidth: 16 })
+            .padding({ left: 4, right: 4 }).textAlign(TextAlign.Center).backgroundColor(T.accent).borderRadius(8)
+            .translate({ x: 7, y: -3 }).accessibilityText('购物车' + this.cartCount() + '件商品')
+        }
+      }.width(38).height(this.careMode ? 32 : 28)
       Text(name).fontColor(this.currentIndex === index ? T.accent : T.muted)
-        .fontSize(10).fontWeight(this.currentIndex === index ? FontWeight.Medium : FontWeight.Normal)
+        .fontSize(this.careMode ? 18 : 11).fontWeight(this.currentIndex === index ? FontWeight.Medium : FontWeight.Normal)
     }.width('100%').height('100%').justifyContent(FlexAlign.Center).backgroundColor(T.white)
+  }
+
+  private cartCount(): string {
+    const count = this.cartList.reduce((sum: number, item: ICartItemData) => sum + item.quantity, 0);
+    return count > 99 ? '99+' : count.toString();
   }
 }

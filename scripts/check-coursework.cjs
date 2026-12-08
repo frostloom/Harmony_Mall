@@ -36,6 +36,133 @@ const { productTags, productSubtitle, needsProductOptions, hasValidProductOption
 const query = (overrides = {}) => queryProducts(catalogue, { keyword: '', category: 0, sort: '', channel: 0, ...overrides });
 const ids = (products) => products.map((item) => item.id);
 const price = (item) => Number(item.price.replace('¥', ''));
+const { ExperienceSettings, parseExperience, initialExperiencePage } =
+  require(path.join(models, 'ExperienceSettings.ets'));
+const { filterProfileOrders, normalizeOrderFilter, profileCount } =
+  require(path.join(models, 'ProfileDashboardModel.ets'));
+
+test('profile order shortcuts filter actual placed and cancelled orders without inventing delivery states', () => {
+  const orders = [
+    { orderId: 1, isCancelled: false },
+    { orderId: 2, isCancelled: true },
+    { orderId: 3 }
+  ];
+  assert.deepEqual(filterProfileOrders(orders, 'all').map(order => order.orderId), [1, 2, 3]);
+  assert.deepEqual(filterProfileOrders(orders, 'active').map(order => order.orderId), [1, 3]);
+  assert.deepEqual(filterProfileOrders(orders, 'cancelled').map(order => order.orderId), [2]);
+  assert.equal(normalizeOrderFilter('shipped'), 'all');
+  orders[0].isCancelled = true;
+  assert.deepEqual(filterProfileOrders(orders, 'active').map(order => order.orderId), [3]);
+  assert.deepEqual(filterProfileOrders(orders, 'cancelled').map(order => order.orderId), [1, 2]);
+  assert.deepEqual(filterProfileOrders([], 'active'), []);
+  assert.equal(orders.length, 3);
+});
+
+test('profile counters handle empty, invalid and large values', () => {
+  for (const value of [0, -1, NaN, Infinity]) assert.equal(profileCount(value), '0');
+  assert.equal(profileCount(7), '7');
+  assert.equal(profileCount(99), '99');
+  assert.equal(profileCount(100), '99+');
+});
+
+test('first launch, interrupted onboarding and completed launches route correctly', () => {
+  const settings = new ExperienceSettings();
+  assert.equal(initialExperiencePage(settings, true), 'pages/OnboardingPage');
+  settings.step = 3;
+  assert.equal(initialExperiencePage(settings, false), 'pages/OnboardingPage');
+  settings.completed = true;
+  assert.equal(initialExperiencePage(settings, true), 'pages/MainPage');
+  assert.equal(initialExperiencePage(settings, false), 'pages/LoginPage');
+});
+
+test('experience preferences recover malformed data and reject invalid category IDs', () => {
+  for (const raw of ['broken', 'null', '42', '[]']) {
+    assert.equal(parseExperience(raw).completed, false);
+    assert.equal(parseExperience(raw).careMode, false);
+  }
+  const settings = parseExperience(JSON.stringify({
+    completed: true, careMode: true, personalized: false, step: 18,
+    interests: [5, 5, 9, 0, -1, 1.5, '4', 100]
+  }));
+  assert.deepEqual(settings.interests, [5, 9]);
+  assert.equal(settings.step, 3);
+  assert.equal(settings.careMode, true);
+  assert.equal(settings.personalized, false);
+});
+
+test('interest ranking keeps all products, respects explicit price order and leaves catalogue untouched', () => {
+  const before = ids(catalogue);
+  const ranked = query({ preferredCategories: [5, 8] });
+  assert.deepEqual(ids(ranked), [
+    ...ids(catalogue.filter(item => [5, 8].includes(item.categoryId))),
+    ...ids(catalogue.filter(item => ![5, 8].includes(item.categoryId)))
+  ]);
+  assert.equal(new Set(ids(ranked)).size, catalogue.length);
+  assert.deepEqual(ids(query({ preferredCategories: [5], sort: 'asc' })), ids(query({ sort: 'asc' })));
+  assert.deepEqual(ids(query({ preferredCategories: [], category: 2 })), ids(query({ category: 2 })));
+  assert.deepEqual(ids(catalogue), before);
+});
+
+test('experience drafts and completion survive restart; failed flush keeps last published settings', async () => {
+  let disk = '{}';
+  let cache = disk;
+  let failFlush = false;
+  const appState = new Map();
+  const prefs = {
+    get: async () => cache,
+    put: async (_key, value) => { cache = value; },
+    flush: async () => { if (failFlush) throw new Error('disk unavailable'); disk = cache; }
+  };
+  const source = fs.readFileSync(path.join(root, 'entry/src/main/ets/common/utils/ExperienceManager.ets'), 'utf8');
+  const compiled = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 }
+  }).outputText;
+  function loadManager() {
+    const mod = { exports: {} };
+    vm.runInNewContext(compiled, {
+      module: mod, exports: mod.exports,
+      require(name) {
+        if (name === '@kit.ArkData') return { preferences: { getPreferences: async () => prefs } };
+        if (name.endsWith('/ExperienceSettings')) return require(path.join(models, 'ExperienceSettings.ets'));
+        throw new Error('Unexpected dependency: ' + name);
+      },
+      AppStorage: { get: key => appState.get(key), setOrCreate: (key, value) => appState.set(key, value) }
+    });
+    return mod.exports.ExperienceManager;
+  }
+  let manager = loadManager();
+  await manager.init({});
+  const draft = new ExperienceSettings();
+  draft.step = 2;
+  draft.careMode = true;
+  draft.interests = [5];
+  assert.equal(await manager.save(draft), true);
+  cache = disk;
+  manager = loadManager();
+  await manager.init({});
+  assert.equal(manager.snapshot().step, 2);
+  assert.equal(manager.snapshot().completed, false);
+  assert.equal(appState.get('careMode'), true);
+  const final = manager.snapshot();
+  final.completed = true;
+  final.step = 3;
+  assert.equal(await manager.save(final), true);
+  const revision = appState.get('experienceRevision');
+  failFlush = true;
+  const changed = manager.snapshot();
+  changed.careMode = false;
+  changed.interests.push(9);
+  assert.equal(await manager.save(changed), false);
+  assert.equal(appState.get('experienceRevision'), revision);
+  assert.equal(appState.get('careMode'), true);
+  assert.deepEqual(manager.snapshot().interests, [5]);
+  assert.equal(cache, disk);
+  cache = disk;
+  manager = loadManager();
+  await manager.init({});
+  assert.equal(manager.snapshot().completed, true);
+  assert.equal(manager.snapshot().careMode, true);
+});
 
 test('catalogue has unique stable IDs, valid decimal prices and existing local images', () => {
   assert.ok(catalogue.length > 8);

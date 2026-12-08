@@ -9,6 +9,9 @@ import { Theme as T } from '../common/constants/Theme';
 export default struct QuickAddDialog {
   controller: CustomDialogController;
   item: ProductItem = waterFlowData[0];
+  onAdded: () => void = () => {};
+  @StorageProp('careMode') careMode: boolean = false;
+  @StorageProp('bottomRectHeight') bottomInset: number = 0;
   @State private selectedColor: string = '';
   @State private selectedCapacity: string = '';
   @State private quantity: number = 1;
@@ -39,7 +42,7 @@ export default struct QuickAddDialog {
       }
       const saved = await CartManager.addToCart(this.item, this.quantity, this.selectedColor, this.selectedCapacity);
       this.getUIContext().getPromptAction().showToast({ message: saved ? '已加入购物车' : '加入失败，请重试' });
-      if (saved) this.controller.close();
+      if (saved) { this.onAdded(); this.controller.close(); }
     } catch (_) {
       this.getUIContext().getPromptAction().showToast({ message: '加入失败，请重试' });
     } finally {
@@ -50,9 +53,9 @@ export default struct QuickAddDialog {
   build() {
     Column({ space: 16 }) {
       Row() {
-        Text('选择规格').fontSize(19).fontWeight(FontWeight.Bold).fontColor(T.text)
+        Text('选择规格').fontSize(this.careMode ? 25 : 19).fontWeight(FontWeight.Bold).fontColor(T.text)
         Blank()
-        Button('×', { type: ButtonType.Circle }).width(36).height(36).fontSize(26)
+        Button('×', { type: ButtonType.Circle }).width(44).height(44).fontSize(26)
           .fontColor(T.muted).backgroundColor(T.background).accessibilityText('关闭规格选择')
           .enabled(!this.saving).onClick(() => this.controller.close())
       }.width('100%')
@@ -60,19 +63,20 @@ export default struct QuickAddDialog {
         Image(this.item.image_url).width(82).height(82).objectFit(ImageFit.Contain)
           .padding(6).borderRadius(10).backgroundColor(T.photo)
         Column({ space: 5 }) {
-          Text(this.item.name).fontSize(15).fontColor(T.text).maxLines(2)
+          Text(this.item.name).fontSize(this.careMode ? 21 : 15).fontColor(T.text).maxLines(2)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
-          Text(this.item.price).fontSize(24).fontWeight(FontWeight.Bold).fontColor(T.accent)
-          Text(this.selectionHint()).fontSize(12).fontColor(T.muted).maxLines(2)
+          Text(this.item.price).fontSize(this.careMode ? 30 : 24).fontWeight(FontWeight.Bold).fontColor(T.accent)
+          Text(this.selectionHint()).fontSize(this.careMode ? 18 : 12).fontColor(T.muted).maxLines(2)
         }.layoutWeight(1).alignItems(HorizontalAlign.Start)
       }.width('100%')
       Scroll() {
         Column({ space: 12 }) {
           if (this.item.colors && this.item.colors.length > 0) {
-            Text('颜色').fontSize(14).fontWeight(FontWeight.Medium).fontColor(T.text).width('100%')
+            Text('颜色').fontSize(this.careMode ? 21 : 14).fontWeight(FontWeight.Medium).fontColor(T.text).width('100%')
             Flex({ wrap: FlexWrap.Wrap }) {
               ForEach(this.item.colors, (color: string) => {
-                Button(color, { type: ButtonType.Normal }).fontSize(13)
+                Button(color, { type: ButtonType.Normal }).fontSize(this.careMode ? 19 : 14).constraintSize({ minHeight: 44 })
+                  .accessibilityText(color + (this.selectedColor === color ? '，已选中' : '，未选择'))
                   .fontColor(this.selectedColor === color ? T.accent : T.text)
                   .backgroundColor(this.selectedColor === color ? T.accentSoft : T.background)
                   .border({ width: 1, color: this.selectedColor === color ? T.accent : T.border, radius: 8 })
@@ -83,10 +87,11 @@ export default struct QuickAddDialog {
           }
           if (this.item.capacities && this.item.capacities.length > 0) {
             Text(this.item.categoryId === 8 ? '尺码' : '规格')
-              .fontSize(14).fontWeight(FontWeight.Medium).fontColor(T.text).width('100%')
+              .fontSize(this.careMode ? 21 : 14).fontWeight(FontWeight.Medium).fontColor(T.text).width('100%')
             Flex({ wrap: FlexWrap.Wrap }) {
               ForEach(this.item.capacities, (capacity: string) => {
-                Button(capacity, { type: ButtonType.Normal }).fontSize(13)
+                Button(capacity, { type: ButtonType.Normal }).fontSize(this.careMode ? 19 : 14).constraintSize({ minHeight: 44 })
+                  .accessibilityText(capacity + (this.selectedCapacity === capacity ? '，已选中' : '，未选择'))
                   .fontColor(this.selectedCapacity === capacity ? T.accent : T.text)
                   .backgroundColor(this.selectedCapacity === capacity ? T.accentSoft : T.background)
                   .border({ width: 1, color: this.selectedCapacity === capacity ? T.accent : T.border, radius: 8 })
@@ -96,23 +101,24 @@ export default struct QuickAddDialog {
             }.width('100%')
           }
           Row() {
-            Text('数量').fontSize(14).fontWeight(FontWeight.Medium).fontColor(T.text)
+            Text('数量').fontSize(this.careMode ? 21 : 14).fontWeight(FontWeight.Medium).fontColor(T.text)
             Blank()
-            Button('−', { type: ButtonType.Normal }).width(40).height(38).fontSize(22)
+            Button('−', { type: ButtonType.Normal }).width(48).height(48).fontSize(24)
               .backgroundColor(T.background).fontColor(T.text).borderRadius(8).accessibilityText('减少数量')
               .enabled(this.quantity > 1 && !this.saving).onClick(() => this.quantity -= 1)
-            Text(this.quantity.toString()).fontSize(16).fontColor(T.text).width(42).textAlign(TextAlign.Center)
-            Button('+', { type: ButtonType.Normal }).width(40).height(38).fontSize(22)
+            Text(this.quantity.toString()).fontSize(this.careMode ? 22 : 17).fontColor(T.text).width(48).textAlign(TextAlign.Center)
+            Button('+', { type: ButtonType.Normal }).width(48).height(48).fontSize(24)
               .backgroundColor(T.background).fontColor(T.text).borderRadius(8).accessibilityText('增加数量')
               .enabled(this.quantity < 99 && !this.saving).onClick(() => this.quantity += 1)
           }.width('100%').margin({ top: 4, bottom: 8 })
         }.width('100%')
       }.layoutWeight(1).width('100%').scrollBar(BarState.Off)
-      Button(this.saving ? '正在加入…' : '加入购物车').width('100%').height(48)
-        .fontSize(16).fontWeight(FontWeight.Medium).fontColor(T.white).backgroundColor(T.accent).borderRadius(24)
+      Button(this.saving ? '正在加入…' : '加入购物车').width('100%').height(52)
+        .fontSize(this.careMode ? 21 : 17).fontWeight(FontWeight.Medium).fontColor(T.white).backgroundColor(T.accent).borderRadius(26)
         .enabled(!this.saving && hasValidProductOptions(this.item, this.selectedColor, this.selectedCapacity))
         .onClick(() => this.confirm())
-    }.width('100%').height('65%').padding({ left: 20, right: 20, top: 16, bottom: 28 })
+    }.width('100%').height(this.careMode ? '82%' : '68%')
+      .padding({ left: 20, right: 20, top: 16, bottom: this.getUIContext().px2vp(this.bottomInset) + 16 })
       .backgroundColor(T.white).borderRadius({ topLeft: 22, topRight: 22 })
   }
 }

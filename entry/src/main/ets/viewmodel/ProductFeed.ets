@@ -5,6 +5,7 @@ export interface ProductQuery {
   category: number;
   sort: string;
   channel: number;
+  preferredCategories?: number[];
 }
 
 /** Query a copy so price sorting never changes the shared catalogue. */
@@ -28,6 +29,10 @@ export function queryProducts(catalogue: ProductItem[], query: ProductQuery): Pr
       const difference = parseFloat(left.price.replace('¥', '')) - parseFloat(right.price.replace('¥', ''));
       return order === 'asc' ? difference : -difference;
     });
+  } else if (query.channel === 0 && query.sort === '' && query.preferredCategories && query.preferredCategories.length > 0) {
+    const preferred = query.preferredCategories;
+    result = result.filter((item: ProductItem) => preferred.includes(item.categoryId))
+      .concat(result.filter((item: ProductItem) => !preferred.includes(item.categoryId)));
   }
   return result;
 }
