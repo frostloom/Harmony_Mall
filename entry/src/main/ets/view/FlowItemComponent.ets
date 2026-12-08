@@ -108,6 +108,38 @@ export default struct FlowItemComponent {
   }
 
   @Builder
+  private priceBlock() {
+    Column({ space: 1 }) {
+      Text() {
+        Span('¥').fontSize(this.careMode ? 18 : 12)
+        Span(this.priceWhole()).fontSize(this.careMode ? 28 : 23)
+        Span(this.priceFraction()).fontSize(this.careMode ? 21 : 15)
+      }.fontWeight(FontWeight.Bold).fontColor(T.accent).maxLines(1)
+      if (this.item.originalPrice &&
+        parseFloat(this.item.originalPrice.replace('¥', '')) > parseFloat(this.item.price.replace('¥', ''))) {
+        Text(this.item.originalPrice).fontSize(this.careMode ? 15 : 10).fontColor(T.muted)
+          .decoration({ type: TextDecorationType.LineThrough }).maxLines(1)
+      }
+    }.width('100%').alignItems(HorizontalAlign.Start).onClick(() => this.onOpen())
+  }
+
+  @Builder
+  private addButton() {
+    Button({ type: ButtonType.Capsule }) {
+      if (this.adding) {
+        LoadingProgress().width(18).height(18).color(T.accent)
+      } else {
+        Text(this.added ? (this.careMode ? '已加入' : '✓') : (this.careMode ? '加入购物车' : '+'))
+          .fontSize(this.careMode ? 18 : 25).fontWeight(FontWeight.Medium).fontColor(this.added ? '#39704E' : T.accent)
+      }
+    }.width(this.careMode ? '100%' : 36).height(this.careMode ? 48 : 36).padding(0)
+      .backgroundColor(this.added ? '#EDF4ED' : T.accentSoft)
+      .responseRegion({ x: this.careMode ? 0 : -4, y: this.careMode ? 0 : -4,
+        width: this.careMode ? '100%' : 44, height: this.careMode ? 48 : 44 })
+      .accessibilityText('加入购物车 ' + this.item.name).enabled(!this.adding).onClick(() => this.quickAdd())
+  }
+
+  @Builder
   private productInfo() {
     Column({ space: 3 }) {
       Column({ space: 3 }) {
@@ -129,30 +161,17 @@ export default struct FlowItemComponent {
           }.width('100%')
         }
       }.width('100%').alignItems(HorizontalAlign.Start).onClick(() => this.onOpen())
-      Row({ space: 4 }) {
-        Column({ space: 1 }) {
-          Text() {
-            Span('¥').fontSize(this.careMode ? 18 : 12)
-            Span(this.priceWhole()).fontSize(this.careMode ? 28 : 23)
-            Span(this.priceFraction()).fontSize(this.careMode ? 21 : 15)
-          }.fontWeight(FontWeight.Bold).fontColor(T.accent).maxLines(1)
-          if (this.item.originalPrice &&
-            parseFloat(this.item.originalPrice.replace('¥', '')) > parseFloat(this.item.price.replace('¥', ''))) {
-            Text(this.item.originalPrice).fontSize(this.careMode ? 15 : 10).fontColor(T.muted)
-              .decoration({ type: TextDecorationType.LineThrough }).maxLines(1)
-          }
-        }.layoutWeight(1).alignItems(HorizontalAlign.Start).onClick(() => this.onOpen())
-        Button({ type: ButtonType.Capsule }) {
-          if (this.adding) {
-            LoadingProgress().width(18).height(18).color(T.accent)
-          } else {
-            Text(this.added ? '✓' : (this.careMode ? '加购' : '+'))
-              .fontSize(this.careMode ? 18 : 25).fontWeight(FontWeight.Medium).fontColor(this.added ? '#39704E' : T.accent)
-          }
-        }.width(this.careMode ? 74 : 36).height(this.careMode ? 48 : 36).backgroundColor(this.added ? '#EDF4ED' : T.accentSoft)
-          .responseRegion({ x: this.careMode ? 0 : -4, y: this.careMode ? 0 : -4, width: this.careMode ? 74 : 44, height: this.careMode ? 48 : 44 })
-          .accessibilityText('加入购物车 ' + this.item.name).enabled(!this.adding).onClick(() => this.quickAdd())
-      }.width('100%').alignItems(VerticalAlign.Center).margin({ top: 1 })
+      if (this.careMode) {
+        Column({ space: 8 }) {
+          this.priceBlock()
+          this.addButton()
+        }.width('100%').margin({ top: 4 })
+      } else {
+        Row({ space: 4 }) {
+          Column() { this.priceBlock() }.layoutWeight(1)
+          this.addButton()
+        }.width('100%').alignItems(VerticalAlign.Center).margin({ top: 1 })
+      }
     }.width('100%').alignItems(HorizontalAlign.Start)
   }
 

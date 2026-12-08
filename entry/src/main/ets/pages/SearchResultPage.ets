@@ -36,6 +36,7 @@ struct SearchResultPage {
   @Builder
   private sortTab(label: string, selected: boolean, action: () => void) {
     Button(label, { type: ButtonType.Normal }).layoutWeight(1).height(this.careMode ? 56 : 48)
+      .padding({ left: 4, right: 4 })
       .fontSize(this.careMode ? 19 : 14).fontWeight(selected ? FontWeight.Medium : FontWeight.Normal)
       .fontColor(selected ? T.accent : T.muted).backgroundColor(Color.Transparent).borderRadius(12)
       .accessibilityText(label + (selected ? '，已选中' : '')).onClick(action)

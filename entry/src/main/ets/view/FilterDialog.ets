@@ -25,6 +25,7 @@ export default struct FilterDialog {
           ForEach(categoryNames, (name: string, index: number) => {
             Button(index === 0 ? '全部品类' : name, { type: ButtonType.Normal })
               .width(this.careMode ? '48%' : '31%').height(this.careMode ? 56 : 48)
+              .padding({ left: 6, right: 6 })
               .fontSize(this.careMode ? 20 : 15).fontColor(this.tempSelectedIndex === index ? T.accent : T.text)
               .backgroundColor(this.tempSelectedIndex === index ? T.accentSoft : T.background)
               .border({ width: 1, color: this.tempSelectedIndex === index ? T.accent : Color.Transparent })

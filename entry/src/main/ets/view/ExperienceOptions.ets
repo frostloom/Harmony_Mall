@@ -50,18 +50,21 @@ export struct InterestOptions {
     Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
       ForEach(interestCategories, (category: CategoryItem) => {
         Button({ type: ButtonType.Normal }) {
-          Column({ space: 9 }) {
-            Stack({ alignContent: Alignment.TopEnd }) {
+          Stack({ alignContent: Alignment.Center }) {
+            Column({ space: 9 }) {
               Image(category.icon).width(48).height(48).padding(10).objectFit(ImageFit.Contain)
                 .backgroundColor(category.background).borderRadius(15)
-              if (this.interests.includes(category.id)) {
-                Text('✓').fontSize(12).fontColor(T.white).width(18).height(18).textAlign(TextAlign.Center)
-                  .backgroundColor(T.accent).borderRadius(9)
-              }
+              Text(category.name).fontSize(this.careMode ? 18 : 13).fontWeight(FontWeight.Medium)
+                .width('100%').textAlign(TextAlign.Center).maxLines(1)
+                .fontColor(this.interests.includes(category.id) ? T.accent : T.text)
+            }.width('100%').alignItems(HorizontalAlign.Center)
+            if (this.interests.includes(category.id)) {
+              Row() {
+                Text('✓').fontSize('12vp').fontColor(T.white)
+              }.width(18).height(18).justifyContent(FlexAlign.Center).alignItems(VerticalAlign.Center)
+                .backgroundColor(T.accent).borderRadius(9).position({ top: 8, right: 8 })
             }
-            Text(category.name).fontSize(this.careMode ? 18 : 13).fontWeight(FontWeight.Medium)
-              .fontColor(this.interests.includes(category.id) ? T.accent : T.text)
-          }.width('100%').height('100%').justifyContent(FlexAlign.Center)
+          }.width('100%').height('100%')
         }.width(this.careMode ? '48%' : '31%').height(this.careMode ? 120 : 108).padding(0)
           .backgroundColor(this.interests.includes(category.id) ? T.accentSoft : T.white)
           .borderRadius(16).border({ width: 1, color: this.interests.includes(category.id) ? T.accent : T.border })

@@ -5,6 +5,7 @@ import { CategoryPage } from './CategoryPage';
 import router from '@ohos.router';
 import { Theme as T } from '../common/constants/Theme';
 import { ICartItemData } from '../common/utils/CartManager';
+import ActionIcon from '../view/ActionIcon';
 
 @Entry
 @Component
@@ -48,17 +49,17 @@ struct MainPage {
   build() {
     Tabs({ barPosition: BarPosition.End, controller: this.tabsController, index: this.currentIndex }) {
       TabContent() { HomeView() }
-        .tabBar(this.TabBuilder(0, '首页', $r('app.media.ic_tab_home')))
+        .tabBar(this.TabBuilder(0, '首页', $r('app.media.orange_nav_home'), $r('app.media.orange_nav_home_active')))
       TabContent() { CategoryPage() }
-        .tabBar(this.TabBuilder(1, '分类', $r('app.media.orange_ic_categories')))
+        .tabBar(this.TabBuilder(1, '分类', $r('app.media.orange_nav_category'), $r('app.media.orange_nav_category_active')))
       TabContent() { CartView({ showBackButton: false }) }
-        .tabBar(this.TabBuilder(2, '购物车', $r('app.media.ic_tab_cart')))
+        .tabBar(this.TabBuilder(2, '购物车', $r('app.media.orange_nav_cart'), $r('app.media.orange_nav_cart_active')))
       TabContent() { ProfileView() }
-        .tabBar(this.TabBuilder(3, '我的', $r('app.media.ic_tab_profile')))
+        .tabBar(this.TabBuilder(3, '我的', $r('app.media.orange_nav_profile'), $r('app.media.orange_nav_profile_active')))
     }
     .backgroundColor(T.background)
     .barMode(BarMode.Fixed)
-    .barHeight(this.careMode ? 76 : 64)
+    .barHeight(this.careMode ? 80 : 64)
     .padding({ bottom: this.getUIContext().px2vp(this.bottomRectHeight) })
     .scrollable(false)
     .onChange((index: number) => {
@@ -71,27 +72,21 @@ struct MainPage {
   }
 
   @Builder
-  TabBuilder(index: number, name: string, icon: Resource) {
-    Column({ space: 3 }) {
-      Stack({ alignContent: Alignment.TopEnd }) {
-        if (this.currentIndex === index) {
-          Row().width(32).height(26).borderRadius(13).backgroundColor(T.accentSoft).align(Alignment.Center)
-        }
-        Image(icon).width(this.careMode ? 27 : 23).height(this.careMode ? 27 : 23).objectFit(ImageFit.Contain)
-          .fillColor(this.currentIndex === index ? T.accent : T.muted).align(Alignment.Center)
-        if (index === 2 && this.cartList.length > 0) {
-          Text(this.cartCount()).fontSize(10).fontColor(T.white).height(16).constraintSize({ minWidth: 16 })
-            .padding({ left: 4, right: 4 }).textAlign(TextAlign.Center).backgroundColor(T.accent).borderRadius(8)
-            .align(Alignment.TopEnd).accessibilityText('购物车' + this.cartCount() + '件商品')
-        }
-      }.width(44).height(this.careMode ? 36 : 32)
+  TabBuilder(index: number, name: string, icon: Resource, selectedIcon: Resource) {
+    Column({ space: 1 }) {
+      ActionIcon({ icon: this.currentIndex === index ? selectedIcon : icon, iconSize: this.careMode ? 28 : 24,
+        selected: this.currentIndex === index, count: index === 2 ? this.cartCount() : 0 })
       Text(name).fontColor(this.currentIndex === index ? T.accent : T.muted)
-        .fontSize(this.careMode ? 18 : 11).fontWeight(this.currentIndex === index ? FontWeight.Medium : FontWeight.Normal)
-    }.width('100%').height('100%').justifyContent(FlexAlign.Center).backgroundColor(T.white)
+        .fontSize(this.careMode ? 18 : 12).lineHeight(this.careMode ? 24 : 17)
+        .fontWeight(this.currentIndex === index ? FontWeight.Medium : FontWeight.Normal)
+        .width('100%').maxLines(1).textAlign(TextAlign.Center)
+    }.width('100%').height(this.careMode ? 80 : 64).justifyContent(FlexAlign.Center)
+      .alignItems(HorizontalAlign.Center).backgroundColor(T.white)
+      .accessibilityText(name + (index === 2 && this.cartCount() > 0 ? '，' + this.cartCount() + '件商品' : '') +
+        (this.currentIndex === index ? '，已选中' : ''))
   }
 
-  private cartCount(): string {
-    const count = this.cartList.reduce((sum: number, item: ICartItemData) => sum + item.quantity, 0);
-    return count > 99 ? '99+' : count.toString();
+  private cartCount(): number {
+    return this.cartList.reduce((sum: number, item: ICartItemData) => sum + item.quantity, 0);
   }
 }

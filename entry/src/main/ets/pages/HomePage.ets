@@ -96,11 +96,14 @@ export struct HomeView {
   @Builder
   private careShortcuts() {
     Row({ space: 10 }) {
-      Button('全部分类', { type: ButtonType.Normal }).layoutWeight(1).height(58).fontSize(20)
+      Button('分类', { type: ButtonType.Normal }).layoutWeight(1).height(58).fontSize(20).padding({ left: 6, right: 6 })
+        .accessibilityText('全部商品分类')
         .fontColor(T.text).backgroundColor(T.white).borderRadius(14).onClick(() => AppStorage.setOrCreate('switchToTab', 1))
-      Button('我的收藏', { type: ButtonType.Normal }).layoutWeight(1).height(58).fontSize(20)
+      Button('收藏', { type: ButtonType.Normal }).layoutWeight(1).height(58).fontSize(20).padding({ left: 6, right: 6 })
+        .accessibilityText('我的收藏')
         .fontColor(T.text).backgroundColor(T.white).borderRadius(14).onClick(() => router.pushUrl({ url: 'pages/FavoritesPage' }))
-      Button('购物帮助', { type: ButtonType.Normal }).layoutWeight(1).height(58).fontSize(20)
+      Button('帮助', { type: ButtonType.Normal }).layoutWeight(1).height(58).fontSize(20).padding({ left: 6, right: 6 })
+        .accessibilityText('购物帮助')
         .fontColor(T.accent).backgroundColor(T.accentSoft).borderRadius(14).onClick(() => this.dialogController.open())
     }.width('100%')
   }
@@ -109,32 +112,24 @@ export struct HomeView {
   private featureRow() {
     Row({ space: 10 }) {
       Button({ type: ButtonType.Normal }) {
-        Row() {
-          Column({ space: 6 }) {
-            Text('生活焕新').fontSize(11).fontColor(T.heroText)
-            Text('好物，刚刚好').fontSize(18).fontWeight(FontWeight.Bold).fontColor(T.heroText)
-            Text('发现品质新选  ›').fontSize(11).fontColor(T.accent).margin({ top: 5 })
+        Row({ space: 6 }) {
+          Column({ space: 8 }) {
+            Text('生活焕新').fontSize(15).fontWeight(FontWeight.Bold).fontColor(T.heroText).maxLines(1)
+            Text('发现新品 ›').fontSize(11).fontColor(T.accent).maxLines(1)
           }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-          Image($r('app.media.orange_headphones')).width(70).height(96).objectFit(ImageFit.Contain)
-        }.padding({ left: 12, right: 2 }).width('100%').height('100%').alignItems(VerticalAlign.Center)
-      }.layoutWeight(1.5).height(112).padding(0).borderRadius(16).backgroundColor(T.hero)
+          Image($r('app.media.orange_headphones')).width(48).height(68).objectFit(ImageFit.Contain)
+        }.padding(12).width('100%').height('100%').alignItems(VerticalAlign.Center)
+      }.layoutWeight(1.15).height(96).padding(0).borderRadius(16).backgroundColor(T.hero)
         .accessibilityText('生活焕新，查看新品').onClick(() => this.openResults('new'))
       Button({ type: ButtonType.Normal }) {
-        Column({ space: 7 }) {
-          Row() {
-            Text('好价精选').fontSize(15).fontWeight(FontWeight.Bold).fontColor(T.text)
-            Blank()
-            Text('›').fontSize(20).fontColor(T.muted)
-          }.width('100%')
-          Row() {
-            Image($r('app.media.orange_apple')).width(48).height(52).objectFit(ImageFit.Contain)
-            Column({ space: 3 }) {
-              Text('日常好物').fontSize(10).fontColor(T.muted)
-              Text('轻松挑').fontSize(13).fontWeight(FontWeight.Bold).fontColor(T.accent)
-            }.layoutWeight(1)
-          }.width('100%')
-        }.width('100%').height('100%').padding(12).justifyContent(FlexAlign.Center)
-      }.layoutWeight(1).height(112).padding(0).backgroundColor(T.white).borderRadius(16)
+        Row({ space: 6 }) {
+          Column({ space: 8 }) {
+            Text('好价精选').fontSize(15).fontWeight(FontWeight.Bold).fontColor(T.text).maxLines(1)
+            Text('好物好价 ›').fontSize(11).fontColor(T.accent).maxLines(1)
+          }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+          Image($r('app.media.orange_apple')).width(40).height(60).objectFit(ImageFit.Contain)
+        }.width('100%').height('100%').padding(12).alignItems(VerticalAlign.Center)
+      }.layoutWeight(1).height(96).padding(0).backgroundColor(T.white).borderRadius(16)
         .accessibilityText('好价精选，按价格从低到高查看').onClick(() => this.openResults('asc'))
     }.width('100%')
   }

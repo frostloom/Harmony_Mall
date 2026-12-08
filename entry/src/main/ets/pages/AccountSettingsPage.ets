@@ -88,11 +88,13 @@ export struct AccountSettingsView {
                 Column({ space: 5 }) {
                   Text(this.nickname !== '未设置' ? this.nickname : this.currentUsername)
                     .fontSize(T.font(19, this.careMode)).fontWeight(FontWeight.Bold).fontColor(T.text)
+                    .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%')
                   Text('点此修改头像').fontSize(T.font(13, this.careMode)).fontColor(T.muted)
                 }.layoutWeight(1).alignItems(HorizontalAlign.Start)
                 Text('›').fontSize(24).fontColor(T.muted)
-              }.width('100%').padding(16)
-            }.width('100%').backgroundColor(T.white).borderRadius(18).onClick(() => this.handleChangeAvatar())
+              }.width('100%').height('100%').padding(16).alignItems(VerticalAlign.Center)
+            }.width('100%').height(this.careMode ? 112 : 96).padding(0)
+              .backgroundColor(T.white).borderRadius(18).onClick(() => this.handleChangeAvatar())
             this.PersonalCard()
             this.ContactCard()
             Column() {

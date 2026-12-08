@@ -10,6 +10,7 @@ import { IOrder } from '../common/utils/OrderManager';
 import { filterProfileOrders, profileCount } from '../viewmodel/ProfileDashboardModel';
 import WaterFlowComponent from '../view/WaterFlowComponent';
 import AIChatDialog from '../view/AIChatDialog';
+import ActionIcon from '../view/ActionIcon';
 
 @Component
 export struct ProfileView {
@@ -83,17 +84,11 @@ export struct ProfileView {
   @Builder
   private toolbarAction(label: string, icon: Resource, action: () => void, count: number = 0) {
     Button({ type: ButtonType.Normal }) {
-      Column({ space: 4 }) {
-        Stack({ alignContent: Alignment.TopEnd }) {
-          Image(icon).width(23).height(23).objectFit(ImageFit.Contain).align(Alignment.Center)
-          if (count > 0) {
-            Text(profileCount(count)).fontSize(10).fontColor(T.white).height(15).constraintSize({ minWidth: 15 })
-              .padding({ left: 3, right: 3 }).textAlign(TextAlign.Center).backgroundColor(T.accent).borderRadius(8)
-              .align(Alignment.TopEnd)
-          }
-        }.width(36).height(30)
-        Text(label).fontSize(this.careMode ? 16 : 10).fontColor(T.text).maxLines(1).textAlign(TextAlign.Center)
-      }.width('100%').height('100%').justifyContent(FlexAlign.Center)
+      Column({ space: 2 }) {
+        ActionIcon({ icon: icon, iconSize: this.careMode ? 26 : 22, slotWidth: 48, count: count })
+        Text(label).fontSize(this.careMode ? 16 : 10).lineHeight(this.careMode ? 22 : 14)
+          .fontColor(T.text).width('100%').maxLines(1).textAlign(TextAlign.Center)
+      }.width('100%').height('100%').justifyContent(FlexAlign.Center).alignItems(HorizontalAlign.Center)
     }.width(this.careMode ? 68 : 52).height(this.careMode ? 68 : 56).padding(0).backgroundColor(Color.Transparent).borderRadius(12)
       .accessibilityText(label + (count > 0 ? '，' + count + '条未读' : '')).onClick(action)
   }
@@ -114,23 +109,25 @@ export struct ProfileView {
   @Builder
   private metric(value: number, label: string, action: () => void) {
     Button({ type: ButtonType.Normal }) {
-      Column({ space: 7 }) {
-        Text(this.count(value)).fontSize(this.careMode ? 27 : 24).fontWeight(FontWeight.Bold).fontColor(T.text)
-        Text(label).fontSize(this.careMode ? 18 : 12).fontColor(T.muted)
-      }.height('100%').width('100%').justifyContent(FlexAlign.Center)
-    }.layoutWeight(1).height(this.careMode ? 88 : 74).padding(0).backgroundColor(Color.Transparent).borderRadius(12)
+      Column({ space: 4 }) {
+        Text(this.count(value)).fontSize(this.careMode ? 27 : 23).lineHeight(this.careMode ? 34 : 29)
+          .fontWeight(FontWeight.Bold).fontColor(T.text).width('100%').textAlign(TextAlign.Center)
+        Text(label).fontSize(this.careMode ? 18 : 12).lineHeight(this.careMode ? 25 : 18)
+          .fontColor(T.muted).width('100%').textAlign(TextAlign.Center).maxLines(1)
+      }.height('100%').width('100%').justifyContent(FlexAlign.Center).alignItems(HorizontalAlign.Center)
+    }.layoutWeight(1).height(this.careMode ? 80 : 62).padding(0).backgroundColor(Color.Transparent).borderRadius(12)
       .accessibilityText(label + '，' + this.count(value)).onClick(action)
   }
 
   @Builder
   private identityCard() {
-    Column({ space: 12 }) {
+    Column({ space: 8 }) {
       Button({ type: ButtonType.Normal }) {
         Row({ space: 13 }) {
-          Image(this.avatar || $r('app.media.orange_brand_mark')).width(this.careMode ? 70 : 62).height(this.careMode ? 70 : 62)
+          Image(this.avatar || $r('app.media.orange_brand_mark')).width(this.careMode ? 64 : 54).height(this.careMode ? 64 : 54)
             .objectFit(ImageFit.Cover).borderRadius(35).backgroundColor(T.header).padding(this.avatar ? 0 : 10)
           Column({ space: 8 }) {
-            Text(this.nickname || '欢迎来到橙白').fontSize(this.careMode ? 26 : 22).fontWeight(FontWeight.Bold).fontColor(T.text)
+            Text(this.nickname || '欢迎来到橙白').fontSize(this.careMode ? 25 : 21).fontWeight(FontWeight.Bold).fontColor(T.text)
               .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%')
             Flex({ wrap: FlexWrap.Wrap }) {
               Text('LV' + this.memberLevel + ' 会员').fontSize(this.careMode ? 16 : 11).fontColor(T.heroText)
@@ -140,7 +137,7 @@ export struct ProfileView {
           }.layoutWeight(1).alignItems(HorizontalAlign.Start)
           Text('›').fontSize(26).fontColor(T.subtle)
         }.width('100%').height('100%').alignItems(VerticalAlign.Center)
-      }.width('100%').height(this.careMode ? 104 : 84).backgroundColor(Color.Transparent).padding(0).borderRadius(12)
+      }.width('100%').height(this.careMode ? 96 : 72).backgroundColor(Color.Transparent).padding(0).borderRadius(12)
         .accessibilityText('编辑账户资料，' + this.nickname).onClick(() => this.openPage('pages/AccountSettingsPage'))
       Row() {
         this.metric(this.couponCount, '优惠券', () => this.openPage('pages/CouponListPage'))
@@ -148,45 +145,38 @@ export struct ProfileView {
         this.metric(this.footprintCount, '足迹', () => this.openPage('pages/FootprintPage'))
         this.metric(this.followCount, '关注', () => this.openPage('pages/FollowListPage'))
       }.width('100%')
-    }.width('100%').padding(16).backgroundColor(T.white).borderRadius(20)
+    }.width('100%').padding(this.careMode ? 16 : 14).backgroundColor(T.white).borderRadius(18)
   }
 
   @Builder
   private orderShortcut(label: string, icon: Resource, filter: string, count: number, showCount: boolean = true) {
     Button({ type: ButtonType.Normal }) {
-      Column({ space: 8 }) {
-        Stack({ alignContent: Alignment.TopEnd }) {
-          Image(icon).width(this.careMode ? 32 : 29).height(this.careMode ? 32 : 29)
-            .objectFit(ImageFit.Contain).align(Alignment.Center)
-          if (count > 0 && showCount) {
-            Text(profileCount(count)).fontSize(10).fontColor(T.accent).height(17).constraintSize({ minWidth: 17 })
-              .padding({ left: 3, right: 3 }).backgroundColor(T.white).border({ width: 1, color: T.accent })
-              .borderRadius(9).textAlign(TextAlign.Center).align(Alignment.TopEnd)
-          }
-        }.height(40).width(44)
-        Text(label).fontSize(this.careMode ? 18 : 12).fontColor(T.text).maxLines(1)
-      }.height('100%').width('100%').justifyContent(FlexAlign.Center)
-    }.width(this.careMode ? '50%' : '25%').height(this.careMode ? 96 : 82)
+      Column({ space: 4 }) {
+        ActionIcon({ icon: icon, iconSize: this.careMode ? 32 : 28, count: showCount ? count : 0, outlined: true })
+        Text(label).fontSize(this.careMode ? 18 : 12).lineHeight(this.careMode ? 25 : 18)
+          .fontColor(T.text).width('100%').textAlign(TextAlign.Center).maxLines(1)
+      }.height('100%').width('100%').justifyContent(FlexAlign.Center).alignItems(HorizontalAlign.Center)
+    }.width(this.careMode ? '50%' : '25%').height(this.careMode ? 94 : 78)
       .padding(0).backgroundColor(Color.Transparent).borderRadius(12)
       .accessibilityText(label + '，' + count + '笔订单').onClick(() => this.openOrders(filter))
   }
 
   @Builder
   private orderCard() {
-    Column({ space: 6 }) {
+    Column({ space: 2 }) {
       Row() {
         Text('我的订单').fontSize(this.careMode ? 24 : 17).fontWeight(FontWeight.Bold).fontColor(T.text)
         Blank()
-        Button('全部 ›', { type: ButtonType.Normal }).height(44).fontSize(this.careMode ? 17 : 12)
+        Button('全部 ›', { type: ButtonType.Normal }).height(this.careMode ? 48 : 40).fontSize(this.careMode ? 17 : 12)
           .fontColor(T.muted).backgroundColor(Color.Transparent).borderRadius(10).onClick(() => this.openOrders('all'))
-      }.width('100%')
+      }.width('100%').alignItems(VerticalAlign.Center)
       Flex({ wrap: FlexWrap.Wrap }) {
         this.orderShortcut('全部订单', $r('app.media.orange_ui_order'), 'all', this.orders.length)
         this.orderShortcut('已下单', $r('app.media.orange_ui_package'), 'active', filterProfileOrders(this.orders, 'active').length)
         this.orderShortcut('已取消', $r('app.media.orange_ui_cancel'), 'cancelled', filterProfileOrders(this.orders, 'cancelled').length)
         this.orderShortcut('再买一单', $r('app.media.orange_ui_rebuy'), 'active', filterProfileOrders(this.orders, 'active').length, false)
       }.width('100%')
-    }.width('100%').padding({ left: 14, right: 14, top: 4, bottom: 8 }).backgroundColor(T.white).borderRadius(20)
+    }.width('100%').padding({ left: 14, right: 14, top: 4, bottom: 8 }).backgroundColor(T.white).borderRadius(18)
   }
 
   @Builder
@@ -197,7 +187,7 @@ export struct ProfileView {
         Text(label).fontSize(this.careMode ? 17 : 12).fontColor(T.text).maxLines(1)
           .layoutWeight(1).textOverflow({ overflow: TextOverflow.Ellipsis })
       }.width('100%').height('100%').alignItems(VerticalAlign.Center)
-    }.width('100%').height(this.careMode ? 50 : 43).padding(0).backgroundColor(Color.Transparent).borderRadius(10).onClick(action)
+    }.width('100%').height(this.careMode ? 50 : 40).padding(0).backgroundColor(Color.Transparent).borderRadius(10).onClick(action)
   }
 
   @Builder
@@ -206,10 +196,11 @@ export struct ProfileView {
       Text('我的权益').fontSize(this.careMode ? 21 : 15).fontWeight(FontWeight.Bold).fontColor(T.text).width('100%')
       Button({ type: ButtonType.Normal }) {
         Column({ space: 5 }) {
-          Image($r('app.media.orange_ic_coupon')).width(30).height(30)
+          Image($r('app.media.orange_ic_coupon')).width(28).height(28).objectFit(ImageFit.Contain)
           Text(this.count(this.couponCount) + ' 张可用券').fontSize(this.careMode ? 19 : 12).fontWeight(FontWeight.Medium).fontColor(T.heroText)
-        }.width('100%').height('100%').justifyContent(FlexAlign.Center)
-      }.width('100%').height(this.careMode ? 100 : 86).padding(0).backgroundColor(T.header).borderRadius(12).margin({ top: 7, bottom: 4 })
+            .width('100%').textAlign(TextAlign.Center).maxLines(1)
+        }.width('100%').height('100%').justifyContent(FlexAlign.Center).alignItems(HorizontalAlign.Center)
+      }.width('100%').height(this.careMode ? 100 : 76).padding(0).backgroundColor(T.header).borderRadius(12).margin({ top: 6, bottom: 2 })
         .onClick(() => this.openPage('pages/CouponListPage'))
       this.serviceLink('我的收藏', $r('app.media.orange_heart_outline'), () => this.openPage('pages/FavoritesPage'))
       this.serviceLink('浏览足迹', $r('app.media.orange_ui_history'), () => this.openPage('pages/FootprintPage'))
@@ -222,10 +213,11 @@ export struct ProfileView {
       Text('购物服务').fontSize(this.careMode ? 21 : 15).fontWeight(FontWeight.Bold).fontColor(T.text).width('100%')
       Button({ type: ButtonType.Normal }) {
         Column({ space: 5 }) {
-          Image($r('app.media.orange_ui_headset')).width(30).height(30)
+          Image($r('app.media.orange_ui_headset')).width(28).height(28).objectFit(ImageFit.Contain)
           Text('购物帮手').fontSize(this.careMode ? 19 : 12).fontWeight(FontWeight.Medium).fontColor(T.text)
-        }.width('100%').height('100%').justifyContent(FlexAlign.Center)
-      }.width('100%').height(this.careMode ? 100 : 86).padding(0).backgroundColor(T.background).borderRadius(12).margin({ top: 7, bottom: 4 })
+            .width('100%').textAlign(TextAlign.Center).maxLines(1)
+        }.width('100%').height('100%').justifyContent(FlexAlign.Center).alignItems(HorizontalAlign.Center)
+      }.width('100%').height(this.careMode ? 100 : 76).padding(0).backgroundColor(T.background).borderRadius(12).margin({ top: 6, bottom: 2 })
         .onClick(() => this.helpDialog.open())
       this.serviceLink('我的消息', $r('app.media.orange_ui_message'), () => this.openPage('pages/MessagePage'))
       this.serviceLink('订单记录', $r('app.media.orange_ui_order'), () => this.openOrders('all'))
@@ -238,10 +230,11 @@ export struct ProfileView {
       Text('个性设置').fontSize(this.careMode ? 21 : 15).fontWeight(FontWeight.Bold).fontColor(T.text).width('100%')
       Button({ type: ButtonType.Normal }) {
         Column({ space: 5 }) {
-          Text('Aa').fontSize(30).fontWeight(FontWeight.Medium).fontColor(T.accent)
+          Text('Aa').fontSize(27).lineHeight(28).fontWeight(FontWeight.Medium).fontColor(T.accent).textAlign(TextAlign.Center)
           Text(this.careMode ? '大字关怀' : '标准浏览').fontSize(this.careMode ? 19 : 12).fontWeight(FontWeight.Medium).fontColor(T.heroText)
-        }.width('100%').height('100%').justifyContent(FlexAlign.Center)
-      }.width('100%').height(this.careMode ? 100 : 86).padding(0).backgroundColor(T.header).borderRadius(12).margin({ top: 7, bottom: 4 })
+            .width('100%').textAlign(TextAlign.Center).maxLines(1)
+        }.width('100%').height('100%').justifyContent(FlexAlign.Center).alignItems(HorizontalAlign.Center)
+      }.width('100%').height(this.careMode ? 100 : 76).padding(0).backgroundColor(T.header).borderRadius(12).margin({ top: 6, bottom: 2 })
         .onClick(() => this.openPage('pages/ExperienceSettingsPage'))
       this.serviceLink('浏览偏好', $r('app.media.orange_ui_settings'), () => this.openPage('pages/ExperienceSettingsPage'))
       this.serviceLink('账户资料', $r('app.media.orange_ui_account'), () => this.openPage('pages/AccountSettingsPage'))
@@ -264,11 +257,9 @@ export struct ProfileView {
         }.width('100%')
       }.width('100%').padding(16).backgroundColor(T.white).borderRadius(20)
     } else {
-      Row({ space: 8 }) {
+      Row({ space: 10 }) {
         Column() { this.benefitsColumn() }.layoutWeight(1)
-        Divider().vertical(true).height(190).color(T.border).strokeWidth(0.5)
         Column() { this.shoppingColumn() }.layoutWeight(1)
-        Divider().vertical(true).height(190).color(T.border).strokeWidth(0.5)
         Column() { this.preferencesColumn() }.layoutWeight(1)
       }.width('100%').padding(12).alignItems(VerticalAlign.Top).backgroundColor(T.white).borderRadius(20)
     }
@@ -276,7 +267,7 @@ export struct ProfileView {
 
   @Builder
   private profileHeader() {
-    Column({ space: 12 }) {
+    Column({ space: 10 }) {
       this.identityCard()
       this.orderCard()
       this.servicesCard()
@@ -285,9 +276,9 @@ export struct ProfileView {
           Button({ type: ButtonType.Normal }) {
             Column({ space: 7 }) {
               Text(label).fontSize(this.careMode ? 21 : 18).fontWeight(this.recommendation === index ? FontWeight.Bold : FontWeight.Normal)
-                .fontColor(this.recommendation === index ? T.text : T.muted).maxLines(1)
+                .fontColor(this.recommendation === index ? T.text : T.muted).maxLines(1).width('100%').textAlign(TextAlign.Center)
               Row().height(3).width(24).borderRadius(2).backgroundColor(this.recommendation === index ? T.accent : Color.Transparent)
-            }.width('100%').height('100%').justifyContent(FlexAlign.Center)
+            }.width('100%').height('100%').justifyContent(FlexAlign.Center).alignItems(HorizontalAlign.Center)
           }.layoutWeight(1).height(this.careMode ? 60 : 52).padding(0).backgroundColor(Color.Transparent).borderRadius(8)
             .accessibilityText(label + (this.recommendation === index ? '，已选中' : ''))
             .onClick(() => this.recommendation = index)
