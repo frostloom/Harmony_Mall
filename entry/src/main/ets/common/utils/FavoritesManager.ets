@@ -7,6 +7,7 @@ import { Context } from '@ohos.abilityAccessCtrl';
 import { SERVER_ENABLED } from '../constants/ServerConfig';
 import { FavoriteApi } from '../network/ApiService';
 import { AddFavoriteRequest } from '../network/ApiModels';
+import { getCatalogueProduct } from './ProductResources';
 
 export interface IFavorite {
   productId: string;
@@ -25,6 +26,27 @@ export class FavoritesManager {
   private static favoriteProductIds: Set<string> = new Set();
   private static cacheLoaded: boolean = false;
   private static currentCacheUser: string = '';
+  private static saving: boolean = false;
+  private static cacheRevision: number = 0;
+  private static pendingSnapshot: IFavorite[] | null = null;
+
+  private static canonicalId(id: string): string { return getCatalogueProduct(id)?.id || id; }
+  private static notify(): void {
+    AppStorage.setOrCreate('favoriteUpdateTrigger', (AppStorage.get<number>('favoriteUpdateTrigger') || 0) + 1);
+  }
+
+  private static async save(next: IFavorite[], previous: IFavorite[]): Promise<boolean> {
+    if (!FavoritesManager.preferencesInstance) return false;
+    FavoritesManager.pendingSnapshot = previous;
+    try {
+      await FavoritesManager.preferencesInstance.put(FavoritesManager.FAVORITES_KEY, JSON.stringify(next));
+      await FavoritesManager.preferencesInstance.flush();
+      return true;
+    } catch (_) {
+      try { await FavoritesManager.preferencesInstance.put(FavoritesManager.FAVORITES_KEY, JSON.stringify(previous)); } catch (_) {}
+      return false;
+    } finally { FavoritesManager.pendingSnapshot = null; }
+  }
 
   /**
    * Initialize preferences
@@ -42,6 +64,7 @@ export class FavoritesManager {
    * 加载用户收藏到内存缓存（登录后调用一次）
    */
   static async loadUserFavorites(username: string): Promise<void> {
+    const revision = ++FavoritesManager.cacheRevision;
     try {
       console.log('FavoritesManager: Loading favorites for user:', username);
       FavoritesManager.favoriteProductIds.clear();
@@ -51,11 +74,12 @@ export class FavoritesManager {
       if (SERVER_ENABLED) {
         try {
           const response = await FavoriteApi.getFavorites(1, 200);
+          if (revision !== FavoritesManager.cacheRevision) return;
           if (response.code === 200 && response.data && response.data.list) {
             for (const item of response.data.list) {
               // 转换为标准 productId 格式
               const productId = `product_${String(item.productId).padStart(3, '0')}`;
-              FavoritesManager.favoriteProductIds.add(productId);
+              if (FavoritesManager.currentCacheUser === username) FavoritesManager.favoriteProductIds.add(productId);
             }
             console.log('FavoritesManager: Loaded', FavoritesManager.favoriteProductIds.size, 'favorites from server');
           }
@@ -67,9 +91,10 @@ export class FavoritesManager {
       // 如果服务器没有数据或失败，从本地加载
       if (FavoritesManager.favoriteProductIds.size === 0) {
         const favorites = await FavoritesManager.getAllFavorites();
+        if (revision !== FavoritesManager.cacheRevision) return;
         for (const fav of favorites) {
           if (fav.username === username) {
-            FavoritesManager.favoriteProductIds.add(fav.productId);
+            FavoritesManager.favoriteProductIds.add(FavoritesManager.canonicalId(fav.productId));
           }
         }
         console.log('FavoritesManager: Loaded', FavoritesManager.favoriteProductIds.size, 'favorites from local');
@@ -77,7 +102,7 @@ export class FavoritesManager {
       
       FavoritesManager.cacheLoaded = true;
       // 通知所有监听者更新
-      AppStorage.setOrCreate('favoriteUpdateTrigger', Date.now());
+      FavoritesManager.notify();
     } catch (err) {
       console.error('FavoritesManager: Failed to load user favorites:', err);
     }
@@ -87,15 +112,18 @@ export class FavoritesManager {
    * 清除缓存（登出时调用）
    */
   static clearCache(): void {
+    FavoritesManager.cacheRevision += 1;
     FavoritesManager.favoriteProductIds.clear();
     FavoritesManager.cacheLoaded = false;
     FavoritesManager.currentCacheUser = '';
+    FavoritesManager.notify();
   }
 
   /**
    * Get all favorites
    */
   private static async getAllFavorites(): Promise<IFavorite[]> {
+    if (FavoritesManager.pendingSnapshot) return FavoritesManager.pendingSnapshot.slice();
     try {
       if (!FavoritesManager.preferencesInstance) {
         console.error('FavoritesManager: Preferences not initialized');
@@ -114,6 +142,9 @@ export class FavoritesManager {
    * Add a favorite
    */
   static async addFavorite(productId: string, productName: string, price: string, imageUrl: string, username: string): Promise<boolean> {
+    if (FavoritesManager.saving || !username || !productId) return false;
+    FavoritesManager.saving = true;
+    productId = FavoritesManager.canonicalId(productId);
     try {
       console.info('FavoritesManager: Adding favorite:', productId, 'SERVER_ENABLED:', SERVER_ENABLED);
 
@@ -160,11 +191,11 @@ export class FavoritesManager {
       const favorites = await FavoritesManager.getAllFavorites();
 
       // Check if already favorited by this user
-      const existing = favorites.find(f => f.productId === productId && f.username === username);
+      const existing = favorites.find(f => FavoritesManager.canonicalId(f.productId) === productId && f.username === username);
       if (existing) {
         console.log('FavoritesManager: Already favorited locally');
         // 更新内存缓存
-        FavoritesManager.favoriteProductIds.add(productId);
+        if (FavoritesManager.currentCacheUser === username) FavoritesManager.favoriteProductIds.add(productId);
         return true; // 服务器已成功，本地已存在也算成功
       }
 
@@ -177,29 +208,29 @@ export class FavoritesManager {
         timestamp: Date.now()
       };
 
-      favorites.push(favorite);
-
-      await FavoritesManager.preferencesInstance.put(FavoritesManager.FAVORITES_KEY, JSON.stringify(favorites));
-      await FavoritesManager.preferencesInstance.flush();
+      if (!await FavoritesManager.save([...favorites, favorite], favorites)) return false;
 
       // 更新内存缓存
-      FavoritesManager.favoriteProductIds.add(productId);
+      if (FavoritesManager.currentCacheUser === username) FavoritesManager.favoriteProductIds.add(productId);
       
       // Notify listeners
-      AppStorage.setOrCreate('favoriteUpdateTrigger', Date.now());
+      FavoritesManager.notify();
 
       console.log('FavoritesManager: Favorite added successfully');
       return true;
     } catch (err) {
       console.error('FavoritesManager: Failed to add favorite:', err);
       return false;
-    }
+    } finally { FavoritesManager.saving = false; }
   }
 
   /**
    * Remove a favorite
    */
   static async removeFavorite(productId: string, username: string): Promise<boolean> {
+    if (FavoritesManager.saving || !username || !productId) return false;
+    FavoritesManager.saving = true;
+    productId = FavoritesManager.canonicalId(productId);
     try {
       console.info('FavoritesManager: Removing favorite:', productId, 'SERVER_ENABLED:', SERVER_ENABLED);
 
@@ -233,30 +264,29 @@ export class FavoritesManager {
 
       // 服务器成功后，删除本地缓存
       const favorites = await FavoritesManager.getAllFavorites();
-      const filteredFavorites = favorites.filter(f => !(f.productId === productId && f.username === username));
+      const filteredFavorites = favorites.filter(f => !(FavoritesManager.canonicalId(f.productId) === productId && f.username === username));
 
-      await FavoritesManager.preferencesInstance.put(FavoritesManager.FAVORITES_KEY, JSON.stringify(filteredFavorites));
-      await FavoritesManager.preferencesInstance.flush();
+      if (!await FavoritesManager.save(filteredFavorites, favorites)) return false;
 
       // 更新内存缓存
-      FavoritesManager.favoriteProductIds.delete(productId);
+      if (FavoritesManager.currentCacheUser === username) FavoritesManager.favoriteProductIds.delete(productId);
       
       // Notify listeners
-      AppStorage.setOrCreate('favoriteUpdateTrigger', Date.now());
+      FavoritesManager.notify();
 
       console.log('FavoritesManager: Favorite removed successfully');
       return true;
     } catch (err) {
       console.error('FavoritesManager: Failed to remove favorite:', err);
       return false;
-    }
+    } finally { FavoritesManager.saving = false; }
   }
 
   /**
    * Check if a product is favorited by user (使用内存缓存，同步方法)
    */
   static isFavoritedSync(productId: string): boolean {
-    return FavoritesManager.favoriteProductIds.has(productId);
+    return FavoritesManager.favoriteProductIds.has(FavoritesManager.canonicalId(productId));
   }
 
   /**
@@ -266,18 +296,18 @@ export class FavoritesManager {
     try {
       // 优先使用内存缓存（如果已加载且是同一用户）
       if (FavoritesManager.cacheLoaded && FavoritesManager.currentCacheUser === username) {
-        return FavoritesManager.favoriteProductIds.has(productId);
+        return FavoritesManager.favoriteProductIds.has(FavoritesManager.canonicalId(productId));
       }
       
       // 缓存未加载，先加载
       if (!FavoritesManager.cacheLoaded || FavoritesManager.currentCacheUser !== username) {
         await FavoritesManager.loadUserFavorites(username);
-        return FavoritesManager.favoriteProductIds.has(productId);
+        return FavoritesManager.favoriteProductIds.has(FavoritesManager.canonicalId(productId));
       }
       
       // 本地模式或服务器失败时，检查本地缓存
       const favorites = await FavoritesManager.getAllFavorites();
-      return favorites.some(f => f.productId === productId && f.username === username);
+      return favorites.some(f => FavoritesManager.canonicalId(f.productId) === productId && f.username === username);
     } catch (err) {
       console.error('FavoritesManager: Failed to check favorite status:', err);
       return false;

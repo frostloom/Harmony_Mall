@@ -18,12 +18,13 @@ import { BusinessError } from '@kit.BasicServicesKit';
 import { SERVER_ENABLED } from '../constants/ServerConfig';
 import { CouponApi } from '../network/ApiService';
 import { ClaimCouponRequest } from '../network/ApiModels';
-import { CheckoutItem, CouponOffer, couponDiscountFor } from '../../viewmodel/CheckoutSummary';
+import { CheckoutItem, couponDiscountFor } from '../../viewmodel/CheckoutSummary';
+import { CouponRecord, couponState } from '../../viewmodel/CouponPresentation';
 
 /**
  * Coupon data structure
  */
-export interface ICoupon extends CouponOffer {
+export interface ICoupon extends CouponRecord {
   id: number;
   username: string; // 用户名，绑定账号
   name: string;
@@ -258,38 +259,8 @@ export async function getAllCoupons(): Promise<ICoupon[]> {
  * Get count of unused coupons for current user
  */
 export async function getUnusedCouponCount(): Promise<number> {
-  // Server mode: prioritize server fetch
-  if (SERVER_ENABLED) {
-    try {
-      const response = await CouponApi.getCount();
-      console.log('CouponManager: getCount server response', JSON.stringify(response));
-      if (response.code === 200 && response.data) {
-        const data = response.data as Record<string, Object>;
-        const count = data['count'] as number;
-        console.log('CouponManager: Server returned coupon count:', count);
-        return count || 0;
-      }
-    } catch (err) {
-      console.error('CouponManager: Failed to get count from server, falling back to local', err);
-    }
-  }
-
-  // Fallback to local database
-  if (!couponStore || !currentCouponUsername) return 0;
-
-  try {
-    const predicates = new relationalStore.RdbPredicates(TABLE_NAME);
-    predicates.equalTo('username', currentCouponUsername);
-    predicates.equalTo('isUsed', 0);
-    
-    const resultSet = await couponStore.query(predicates);
-    const count = resultSet.rowCount;
-    resultSet.close();
-    return count;
-  } catch (err) {
-    console.error('CouponManager: Failed to get coupon count', err);
-    return 0;
-  }
+  const coupons = await getAllCoupons();
+  return coupons.filter(coupon => couponState(coupon) === 'available').length;
 }
 
 /**
@@ -317,6 +288,9 @@ export async function useCoupon(couponId: number): Promise<boolean> {
     
     // 本地模式：更新本地数据库
     if (!couponStore || !currentCouponUsername) return false;
+    const username = currentCouponUsername;
+    const coupon = (await getAllCoupons()).find(item => item.id === couponId);
+    if (username !== currentCouponUsername || !coupon || couponState(coupon) !== 'available') return false;
     
     const valueBucket: relationalStore.ValuesBucket = {
       isUsed: 1
@@ -324,6 +298,7 @@ export async function useCoupon(couponId: number): Promise<boolean> {
     const predicates = new relationalStore.RdbPredicates(TABLE_NAME);
     predicates.equalTo('id', couponId);
     predicates.equalTo('username', currentCouponUsername);
+    predicates.equalTo('isUsed', 0);
 
     const affectedRows = await couponStore.update(valueBucket, predicates);
     return affectedRows > 0;

@@ -19,6 +19,11 @@ import { preferences } from '@kit.ArkData';
 
 @Component
 export default struct AIFloatingButton {
+  @Prop reservedBottom: number = 72;
+  @StorageProp('bottomRectHeight') bottomInset: number = 0;
+  @StorageProp('topRectHeight') topInset: number = 0;
+  @StorageProp('careMode') careMode: boolean = false;
+  private active: boolean = false;
   @State isPressed: boolean = false;
   @State scaleRatio: number = 1.0;
   @State shadowRadius: number = 10;
@@ -81,6 +86,7 @@ export default struct AIFloatingButton {
   @State shakeAngle: number = 0;
 
   aboutToAppear() {
+    this.active = true;
     this.updateAnimationState();
     
     try {
@@ -104,6 +110,14 @@ export default struct AIFloatingButton {
        // Keep default values: positionX=300, positionY=600
     }
   }
+
+  aboutToDisappear(): void {
+    this.active = false;
+  }
+
+  private maxY(): number {
+    return Math.max(50, this.screenHeight - this.reservedBottom - this.getUIContext().px2vp(this.bottomInset) - this.buttonSize - 12);
+  }
   
   // 加载保存的位置（绑定用户）
   async loadSavedPosition() {
@@ -121,9 +135,10 @@ export default struct AIFloatingButton {
         // 验证位置是否在有效范围内
         let validY = savedY;
         if (validY < 50) validY = 50;
-        if (validY > this.screenHeight - 150) validY = this.screenHeight - 150;
+        if (validY > this.maxY()) validY = this.maxY();
         
-        this.positionX = savedX;
+        if (!this.active) return;
+        this.positionX = savedIsLeft ? -this.buttonSize / 2 : this.screenWidth - this.buttonSize / 2;
         this.positionY = validY;
         this.isOnLeftSide = savedIsLeft;
         this.isDocked = true;
@@ -168,6 +183,7 @@ export default struct AIFloatingButton {
   }
 
   updateAnimationState() {
+     if (!this.active || this.careMode) { this.isBreathing = false; this.shakeAngle = 0; return; }
      if (this.hasCoupon) {
          this.stopBreathingAnimation();
          animateTo({
@@ -188,13 +204,13 @@ export default struct AIFloatingButton {
   @State isBreathing: boolean = false;
 
   startBreathingAnimation() {
-    if (this.isPressed || this.isExpanded || this.hasCoupon || this.isBreathing) return; 
+    if (!this.active || this.careMode || this.isPressed || this.isExpanded || this.hasCoupon || this.isBreathing) return;
     this.isBreathing = true;
     this.breatheIn();
   }
 
   private breatheIn() {
-    if (!this.isBreathing) return;
+    if (!this.active || !this.isBreathing) return;
     animateTo({
       duration: 1500,
       curve: Curve.EaseInOut,
@@ -210,7 +226,7 @@ export default struct AIFloatingButton {
   }
 
   private breatheOut() {
-    if (!this.isBreathing) return;
+    if (!this.active || !this.isBreathing) return;
     animateTo({
       duration: 1500,
       curve: Curve.EaseInOut,
@@ -382,7 +398,8 @@ export default struct AIFloatingButton {
     // Position offset: move right when on left side, move left when on right side
     .position({ 
       x: this.isExpanded ? (this.isOnLeftSide ? 10 : this.positionX - 150) : this.positionX, 
-      y: this.positionY - (this.isExpanded ? 130 : 0) 
+      y: Math.max(this.getUIContext().px2vp(this.topInset) + 12, Math.min(this.positionY, this.maxY()) -
+        (this.isExpanded ? (this.showSummarize ? 188 : 128) : 0))
     })
     .zIndex(9999)
     .gesture(
@@ -417,12 +434,13 @@ export default struct AIFloatingButton {
          
          let targetY = this.positionY;
          if (targetY < 50) targetY = 50;
-         if (targetY > this.screenHeight - 150) targetY = this.screenHeight - 150;
+         if (targetY > this.maxY()) targetY = this.maxY();
 
          animateTo({
              duration: 400,
              curve: Curve.Smooth,
              onFinish: () => {
+                 if (!this.active) return;
                  this.isDocked = true;
                  this.isOnLeftSide = isDockedLeft; // Update which side we're on
                  // 保存位置到Preferences

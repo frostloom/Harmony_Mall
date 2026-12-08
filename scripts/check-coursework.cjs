@@ -29,7 +29,7 @@ const models = path.join(root, 'entry/src/main/ets/viewmodel');
 const { waterFlowData: catalogue } = require(path.join(models, 'HomeViewModel.ets'));
 const { ProductFeed, queryProducts, refreshRecommendationOrder } = require(path.join(models, 'ProductFeed.ets'));
 const { WaterFlowDataSource } = require(path.join(models, 'WaterFlowDataSource.ets'));
-const { getCatalogueImage } = require(path.join(root, 'entry/src/main/ets/common/utils/ProductResources.ets'));
+const { getCatalogueImage, getCatalogueProduct } = require(path.join(root, 'entry/src/main/ets/common/utils/ProductResources.ets'));
 const { categoryNames, marketCategories } = require(path.join(models, 'CategoryItem.ets'));
 const { productTags, productSubtitle, needsProductOptions, hasValidProductOptions } =
   require(path.join(models, 'ProductCardPresentation.ets'));
@@ -45,6 +45,233 @@ const { checkoutTotals, couponDiscountFor, quantityFromDraft, cartOptionLabel } 
   require(path.join(models, 'CheckoutSummary.ets'));
 const { filterProfileOrders, normalizeOrderFilter, profileCount } =
   require(path.join(models, 'ProfileDashboardModel.ets'));
+const { couponState, groupCoupons, couponExpiryLabel, canClaimDigitalCoupon, hasDigitalCoupon } =
+  require(path.join(models, 'CouponPresentation.ets'));
+
+function loadUnit(relative, dependencies, globals = {}, sourceOverride) {
+  const mod = { exports: {} };
+  const source = sourceOverride ?? fs.readFileSync(path.join(root, relative), 'utf8');
+  vm.runInNewContext(ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 }
+  }).outputText, { module: mod, exports: mod.exports, require: dependencies,
+    console: { info() {}, log() {}, warn() {}, error() {} }, ...globals });
+  return mod.exports;
+}
+
+function loadController(relative, name, boundary, dependencies, globals = {}) {
+  const source = fs.readFileSync(path.join(root, relative), 'utf8');
+  const controller = source.slice(0, source.indexOf(boundary))
+    .replace(/^\s*@(Entry|Component|CustomDialog)\s*$/gm, '')
+    .replace(/@(State|StorageProp|StorageLink|Prop|Watch)(\([^\n]*?\))?\s*/g, '')
+    .replace('export default struct ' + name, 'export default class ' + name)
+    .replace('struct ' + name, 'export class ' + name) + '\n}';
+  const exports = loadUnit(relative, dependencies, globals, controller);
+  return exports[name] || exports.default;
+}
+
+test('coupon groups keep dates and used status separate and agree with checkout expiry', () => {
+  const now = new Date('2026-12-09T12:00:00').getTime();
+  const offer = { id: 1, name: '同名券', amount: 20, minSpend: 100, productCategory: '',
+    expiryDate: '2026-12-09', isUsed: false, claimedAt: '' };
+  const rows = [offer, { ...offer, id: 2 }, { ...offer, id: 3, expiryDate: '2026-12-10' },
+    { ...offer, id: 4, isUsed: true }, { ...offer, id: 5, expiryDate: '2026-12-08' },
+    { ...offer, id: 6, expiryDate: '2026-02-31' }];
+  const groups = groupCoupons(rows, now);
+  assert.equal(groups.length, 5);
+  assert.equal(groups[0].count, 2);
+  assert.equal(groups.filter(group => group.state === 'available').length, 2);
+  assert.equal(groups.filter(group => group.state === 'used')[0].count, 1);
+  assert.equal(couponState(offer, now), 'available');
+  assert.equal(couponDiscountFor(offer, [{ name: 'A', price: '¥100', quantity: 1 }], now), 20);
+  assert.equal(couponState(rows[5], now), 'invalid');
+  assert.equal(couponExpiryLabel(''), '无固定到期日');
+  assert.equal(couponExpiryLabel('bad'), '有效期异常');
+  assert.equal(getCatalogueProduct('001').id, 'product_001');
+  assert.equal(getCatalogueProduct('missing'), undefined);
+  assert.equal(canClaimDigitalCoupon({ ...catalogue[0], categoryId: 1, price: '¥3000' }), true);
+  assert.equal(canClaimDigitalCoupon({ ...catalogue[0], categoryId: 6, price: '¥6000' }), false);
+  assert.equal(canClaimDigitalCoupon({ ...catalogue[0], categoryId: 2, price: '¥2999' }), false);
+});
+
+test('favorites recover a failed flush, preserve other accounts and normalize legacy IDs', async () => {
+  const old = [{ productId: '001', productName: '手机', price: '¥100', imageUrl: '', username: 'a', timestamp: 1 },
+    { productId: 'orange_apple', productName: '苹果', price: '¥49.9', imageUrl: '', username: 'b', timestamp: 2 }];
+  let disk = JSON.stringify(old);
+  let cache = disk;
+  let fail = true;
+  let release;
+  let pending = Promise.resolve();
+  const state = new Map();
+  const prefs = { get: async () => cache, put: async (_key, value) => { cache = value; },
+    flush: async () => { await pending; if (fail) throw new Error('flush failed'); disk = cache; } };
+  const { FavoritesManager } = loadUnit('entry/src/main/ets/common/utils/FavoritesManager.ets', name => {
+    if (name === '@ohos.data.preferences') return { default: { getPreferences: async () => prefs } };
+    if (name.endsWith('/ServerConfig')) return { SERVER_ENABLED: false };
+    if (name.endsWith('/ApiService') || name.endsWith('/ApiModels')) return {};
+    if (name.endsWith('/ProductResources')) return { getCatalogueProduct };
+    throw new Error('Unexpected favorites dependency: ' + name);
+  }, { AppStorage: { get: key => state.get(key), setOrCreate: (key, value) => state.set(key, value) } });
+  await FavoritesManager.init({});
+  await FavoritesManager.loadUserFavorites('a');
+  assert.equal(FavoritesManager.isFavoritedSync('product_001'), true);
+  assert.equal(await FavoritesManager.removeFavorite('product_001', 'a'), false);
+  assert.equal(FavoritesManager.isFavoritedSync('001'), true);
+  assert.equal(cache, disk);
+  assert.equal(await FavoritesManager.addFavorite('orange_backpack', '包', '¥349', '', 'a'), false);
+  assert.equal(cache, disk);
+  fail = false;
+  pending = new Promise(resolve => { release = resolve; });
+  const removing = FavoritesManager.removeFavorite('product_001', 'a');
+  assert.equal(await FavoritesManager.addFavorite('orange_backpack', '包', '¥349', '', 'a'), false);
+  await Promise.resolve(); await Promise.resolve();
+  assert.equal((await FavoritesManager.getFavoritesByUsername('a')).length, 1, 'unflushed removals stay invisible');
+  release();
+  assert.equal(await removing, true);
+  assert.equal(JSON.parse(disk).length, 1);
+  assert.equal(JSON.parse(disk)[0].username, 'b');
+  assert.equal(FavoritesManager.isFavoritedSync('001'), false);
+  pending = Promise.resolve();
+  await FavoritesManager.addFavorite('orange_backpack', '包', '¥349', '', 'a');
+  const revision = state.get('favoriteUpdateTrigger');
+  FavoritesManager.clearCache();
+  assert.ok(state.get('favoriteUpdateTrigger') > revision);
+  assert.equal(FavoritesManager.isFavoritedSync('orange_backpack'), false);
+});
+
+test('coupon count excludes expired records and concurrent use consumes a coupon once', async () => {
+  const rows = [
+    { id: 1, username: 'a', name: '可用券', amount: 20, minSpend: 0, productCategory: '', expiryDate: '2099-12-31', isUsed: 0, claimedAt: '' },
+    { id: 2, username: 'a', name: '过期券', amount: 20, minSpend: 0, productCategory: '', expiryDate: '2020-01-01', isUsed: 0, claimedAt: '' },
+    { id: 3, username: 'a', name: '已用券', amount: 20, minSpend: 0, productCategory: '', expiryDate: '2099-12-31', isUsed: 1, claimedAt: '' },
+    { id: 4, username: 'b', name: '其他账号券', amount: 20, minSpend: 0, productCategory: '', expiryDate: '2099-12-31', isUsed: 0, claimedAt: '' }
+  ];
+  class Predicates {
+    constructor() { this.conditions = []; }
+    equalTo(key, value) { this.conditions.push([key, value]); return this; }
+    orderByDesc() { return this; }
+    matches(row) { return this.conditions.every(([key, value]) => row[key] === value); }
+  }
+  const store = { executeSql: async () => {},
+    query: async predicates => {
+      const selected = rows.filter(row => predicates.matches(row)).map(row => ({ ...row }));
+      let index = -1;
+      return { goToNextRow: () => ++index < selected.length, getColumnIndex: key => key,
+        getString: key => selected[index][key], getLong: key => selected[index][key], close() {} };
+    },
+    update: async (values, predicates) => {
+      const selected = rows.filter(row => predicates.matches(row));
+      selected.forEach(row => Object.assign(row, values)); return selected.length;
+    }
+  };
+  const service = loadUnit('entry/src/main/ets/common/utils/CouponManager.ets', name => {
+    if (name === '@kit.ArkData') return { relationalStore: { SecurityLevel: { S1: 1 }, RdbPredicates: Predicates, getRdbStore: async () => store } };
+    if (name.endsWith('/ServerConfig')) return { SERVER_ENABLED: false };
+    if (name.endsWith('/ApiService') || name.endsWith('/ApiModels')) return {};
+    if (name.endsWith('/CheckoutSummary')) return require(path.join(models, 'CheckoutSummary.ets'));
+    if (name.endsWith('/CouponPresentation')) return require(path.join(models, 'CouponPresentation.ets'));
+    throw new Error('Unexpected coupon dependency: ' + name);
+  });
+  await service.initializeCouponManager({});
+  service.setCurrentCouponUser('a');
+  assert.equal(await service.getUnusedCouponCount(), 1);
+  assert.equal(await service.useCoupon(2), false);
+  assert.equal(await service.useCoupon(4), false);
+  const uses = await Promise.all([service.useCoupon(1), service.useCoupon(1)]);
+  assert.equal(uses.filter(Boolean).length, 1);
+  assert.equal(await service.getUnusedCouponCount(), 0);
+  assert.equal(await service.restoreCoupon(1), true);
+  assert.equal(await service.getUnusedCouponCount(), 1);
+});
+
+test('detail claims only after saving and purchase sends original price once', async () => {
+  let coupons = [];
+  let savingSucceeds = false;
+  let claims = 0;
+  const routes = [];
+  const notices = [];
+  let release;
+  let pending = Promise.resolve();
+  const Page = loadController('entry/src/main/ets/pages/ProductDetailPage.ets', 'ProductDetailPage', '  @Builder', name => {
+    if (name === '@ohos.router') return { default: { pushUrl: async params => { routes.push(params); await pending; } } };
+    if (name === '@ohos.promptAction') return { default: { showToast: value => notices.push(value.message) } };
+    if (name.endsWith('/CouponManager')) return { getAllCoupons: async () => coupons,
+      addCoupon: async value => { claims++; if (savingSucceeds) coupons.push({ ...value, id: 1, isUsed: false, claimedAt: '' }); return savingSucceeds; } };
+    if (name.endsWith('/ProductCardPresentation')) return { hasValidProductOptions };
+    if (name.endsWith('/CheckoutSummary')) return require(path.join(models, 'CheckoutSummary.ets'));
+    if (name.endsWith('/CouponPresentation')) return require(path.join(models, 'CouponPresentation.ets'));
+    if (name.endsWith('/CouponDialog') || name.endsWith('/AIChatDialog')) return { default: () => ({}) };
+    if (name.endsWith('/FavoritesManager')) return { FavoritesManager: {} };
+    if (name.endsWith('/CartManager')) return { CartManager: {} };
+    if (name.endsWith('/UserManager') || name.endsWith('/CommentManager') || name.endsWith('/FootprintManager') ||
+      name.endsWith('/Comment') || name === '@ohos.inputMethod') return {};
+    throw new Error('Unexpected detail dependency: ' + name);
+  }, { CustomDialogController: class { close() {} }, DialogAlignment: { Bottom: 1 }, Scroller: class {} });
+  const page = new Page();
+  page.currentUsername = 'a';
+  page.product = { ...catalogue.find(item => item.id === 'product_001'), price: '¥4000' };
+  await page.checkCoupon();
+  assert.equal(page.hasCoupon, true);
+  assert.equal(await page.claimCoupon(), false);
+  assert.equal(page.isCouponClaimed, false);
+  assert.equal(notices.length, 0, 'failed persistence cannot toast success');
+  savingSucceeds = true;
+  assert.equal(await page.claimCoupon(), true);
+  assert.equal(page.isCouponClaimed, true);
+  assert.equal(await page.claimCoupon(), true);
+  assert.equal(claims, 2, 'existing available coupon is not inserted again');
+  page.buyQuantity = 2;
+  pending = new Promise(resolve => { release = resolve; });
+  const buying = page.purchase(true);
+  await page.purchase(true);
+  assert.equal(routes.length, 1);
+  assert.equal(routes[0].params.baseTotal, 8000);
+  assert.equal(routes[0].params.items[0].price, '¥4000');
+  assert.equal(routes[0].params.appliedDiscount, 0);
+  release(); await buying;
+});
+
+test('coupon dialog stays open on failure and ignores repeated taps during save', async () => {
+  const Dialog = loadController('entry/src/main/ets/view/CouponDialog.ets', 'CouponDialog', '  build()', () => ({}));
+  const dialog = new Dialog();
+  let closed = 0;
+  let calls = 0;
+  let resolve;
+  dialog.controller = { close: () => closed++ };
+  dialog.onReceive = async () => { calls++; return await new Promise(done => { resolve = done; }); };
+  const first = dialog.receive();
+  await dialog.receive();
+  assert.equal(calls, 1);
+  resolve(false); await first;
+  assert.equal(closed, 0);
+  assert.ok(dialog.error);
+  dialog.onReceive = async () => true;
+  await dialog.receive();
+  assert.equal(closed, 1);
+  assert.equal(dialog.receiving, false);
+});
+
+test('cancelled order reports failed coupon return honestly and never restores twice', async () => {
+  const order = { orderId: 1, isCancelled: false, couponUsed: true, usedCouponId: 7 };
+  let returned = 0;
+  const notices = [];
+  const Page = loadController('entry/src/main/ets/pages/OrderListPage.ets', 'OrderListPage', '  build()', name => {
+    if (name.endsWith('/OrderManager')) return { OrderManager: { getOrders: () => [order], cancelOrder: async () => { order.isCancelled = true; return true; } } };
+    if (name.endsWith('/CouponManager')) return { restoreCoupon: async () => { returned++; return false; } };
+    if (name === '@ohos.promptAction') return { default: { showToast: value => notices.push(value.message) } };
+    if (name.endsWith('/ProductResources')) return { getCatalogueImage };
+    if (name.endsWith('/ProfileDashboardModel')) return { filterProfileOrders, normalizeOrderFilter };
+    if (name.endsWith('/Theme')) return { Theme: { accent: '#CF461C' } };
+    if (name === '@ohos.router' || name.endsWith('/CartManager')) return {};
+    throw new Error('Unexpected order-list dependency: ' + name);
+  });
+  const page = new Page();
+  await page.cancel(1);
+  assert.equal(returned, 1);
+  assert.ok(notices[0].includes('未退回'));
+  assert.equal(page.cancelling, false);
+  await page.cancel(1);
+  assert.equal(returned, 1, 'repeated cancel cannot revive a coupon already returned and reused');
+});
 
 test('profile order shortcuts filter actual placed and cancelled orders without inventing delivery states', () => {
   const orders = [

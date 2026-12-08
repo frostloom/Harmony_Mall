@@ -14,6 +14,7 @@ export default struct FlowItemComponent {
   onOpen: () => void = () => {};
   @State isFavorited: boolean = false;
   @State private adding: boolean = false;
+  @State private favoriteSaving: boolean = false;
   @StorageProp('careMode') careMode: boolean = false;
   @State private added: boolean = false;
   private addedTimer: number = -1;
@@ -37,19 +38,24 @@ export default struct FlowItemComponent {
   }
 
   async toggleFavorite(): Promise<void> {
-    const user = await UserManager.getCurrentUser();
-    if (!user?.username || !this.item.id) {
-      this.getUIContext().getPromptAction().showToast({ message: '登录后可收藏好物' });
-      return;
-    }
-    const success = this.isFavorited ?
-      await FavoritesManager.removeFavorite(this.item.id, user.username) :
-      await FavoritesManager.addFavorite(this.item.id, this.item.name, this.item.price,
-        JSON.stringify(this.item.image_url), user.username);
-    if (success) {
-      this.checkStatus();
-      this.getUIContext().getPromptAction().showToast({ message: this.isFavorited ? '已收藏，可在我的收藏查看' : '已取消收藏' });
-    } else this.getUIContext().getPromptAction().showToast({ message: '收藏保存失败，请重试' });
+    if (this.favoriteSaving) return;
+    this.favoriteSaving = true;
+    try {
+      const user = await UserManager.getCurrentUser();
+      if (!user?.username || !this.item.id) {
+        this.getUIContext().getPromptAction().showToast({ message: '登录后可收藏好物' });
+        return;
+      }
+      const success = this.isFavorited ?
+        await FavoritesManager.removeFavorite(this.item.id, user.username) :
+        await FavoritesManager.addFavorite(this.item.id, this.item.name, this.item.price,
+          JSON.stringify(this.item.image_url), user.username);
+      if (success) {
+        this.checkStatus();
+        this.getUIContext().getPromptAction().showToast({ message: this.isFavorited ? '已收藏，可在我的收藏查看' : '已取消收藏' });
+      } else this.getUIContext().getPromptAction().showToast({ message: '收藏保存失败，请重试' });
+    } catch (_) { this.getUIContext().getPromptAction().showToast({ message: '收藏保存失败，请重试' }); }
+    finally { this.favoriteSaving = false; }
   }
 
   private async quickAdd(): Promise<void> {

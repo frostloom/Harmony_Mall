@@ -15,8 +15,34 @@ struct OrderListPage {
   @StorageProp('careMode') careMode: boolean = false;
   @StorageLink('orders_list') orderList: IOrder[] = [];
   @StorageLink('topRectHeight') topRectHeight: number = 0;
+  @StorageProp('bottomRectHeight') bottomInset: number = 0;
   @State filter: string = 'all';
   @State rebuying: boolean = false;
+  @State cancelling: boolean = false;
+
+  private confirmCancel(order: IOrder): void {
+    if (this.cancelling || this.rebuying || order.isCancelled) return;
+    this.getUIContext().showAlertDialog({ title: '取消这笔订单？', message: '确认后订单将标记为已取消。',
+      primaryButton: { value: '保留订单', action: () => {} },
+      secondaryButton: { value: '取消订单', fontColor: T.accent, action: () => { this.cancel(order.orderId); } } });
+  }
+
+  private async cancel(id: number): Promise<void> {
+    if (this.cancelling || this.rebuying) return;
+    const order = OrderManager.getOrders().find(item => item.orderId === id);
+    if (!order || order.isCancelled) return;
+    this.cancelling = true;
+    try {
+      if (!await OrderManager.cancelOrder(id)) {
+        promptAction.showToast({ message: '订单未取消，请重试' }); return;
+      }
+      let returned = true;
+      if (order.couponUsed && order.usedCouponId !== undefined) returned = await restoreCoupon(order.usedCouponId);
+      promptAction.showToast({ message: !returned ? '订单已取消，优惠券未退回，请检查领券中心' :
+        (order.couponUsed && order.usedCouponId !== undefined ? '订单已取消，优惠券已退回' : '订单已取消') });
+    } catch (_) { promptAction.showToast({ message: '操作未完成，请查看订单和优惠券状态' }); }
+    finally { this.cancelling = false; }
+  }
 
   aboutToAppear() {
     // 确保初始化时有数据结构
@@ -61,7 +87,7 @@ struct OrderListPage {
   }
 
   private async handleRebuy(order: IOrder) {
-    if (this.rebuying) return;
+    if (this.rebuying || this.cancelling) return;
     if (!order || !order.items || order.items.length === 0) {
       promptAction.showToast({ message: '暂无可重购的商品' });
       return;
@@ -102,13 +128,12 @@ struct OrderListPage {
       Column() {
         Blank().height(this.getSafeTop() + 4)
         Row() {
-          Text('←')
-            .fontSize(T.font(26, this.careMode))
+          Button('‹', { type: ButtonType.Normal })
+            .fontSize(32).padding(0).backgroundColor(Color.Transparent).accessibilityText('返回')
             .fontWeight(FontWeight.Bold)
             .fontColor(T.text)
-            .width(40)
-            .height(this.careMode ? 48 : 40)
-            .textAlign(TextAlign.Center)
+            .width(44)
+            .height(48)
             .onClick(() => {
               router.back();
             })
@@ -168,11 +193,10 @@ struct OrderListPage {
           ForEach(filterProfileOrders(this.orderList, this.filter), (order: IOrder) => {
             ListItem() {
               Column({ space: 8 }) {
-                Row() {
+                Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween, alignItems: ItemAlign.Center }) {
                   Text(`订单号：${order.orderId}`)
                     .fontSize(T.font(14, this.careMode))
                     .fontWeight(FontWeight.Medium)
-                  Blank()
                   Text(this.paymentLabel(order.paymentMethod))
                     .fontSize(T.font(13, this.careMode))
                     .fontColor(T.muted)
@@ -248,7 +272,7 @@ struct OrderListPage {
                 }
                 .margin({ top: 8, bottom: 8 })
 
-                Row() {
+                Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween, alignItems: ItemAlign.Center }) {
                   if (order.couponUsed && order.couponAmount > 0) {
                     Text(`已用券减¥${order.couponAmount.toFixed(2)}`)
                       .fontSize(T.font(12, this.careMode))
@@ -261,7 +285,6 @@ struct OrderListPage {
                       .fontColor(T.muted)
                       .padding({ right: 10 })
                   }
-                  Blank()
                   Text(`实付：¥${order.finalTotal.toFixed(2)}`)
                     .fontSize(T.font(16, this.careMode))
                     .fontWeight(FontWeight.Bold)
@@ -269,85 +292,46 @@ struct OrderListPage {
                     .decoration(order.isCancelled ? { type: TextDecorationType.LineThrough } : undefined)
                 }
 
-                // 操作按钮：取消订单、查看物流、再买一单
-                if (!order.isCancelled) {
-                  Row({ space: 10 }) {
-                    Button('取消订单')
-                      .fontSize(T.font(13, this.careMode))
-                      .height(34)
-                      .padding({ left: 12, right: 12 })
-                      .backgroundColor('#FFEFF5')
-                      .fontColor(T.accent)
-                      .borderRadius(16)
-                      .onClick(async () => {
-                        // 取消订单
-                        const success = await OrderManager.cancelOrder(order.orderId);
-                        if (success) {
-                          // 如果使用了优惠券，退回优惠券
-                          if (order.couponUsed && order.usedCouponId) {
-                            await restoreCoupon(order.usedCouponId);
-                            promptAction.showToast({ message: '订单已取消，优惠券已退回' });
-                          } else {
-                            promptAction.showToast({ message: '订单已取消' });
-                          }
-                          // 刷新订单列表
-                          const updatedOrders = OrderManager.getOrders();
-                          AppStorage.setOrCreate('orders_list', updatedOrders);
-                        } else {
-                          promptAction.showToast({ message: '取消订单失败，请重试' });
-                        }
-                      })
-
-                    Button('查看物流')
-                    .fontSize(T.font(13, this.careMode))
-                    .height(34)
-                    .padding({ left: 12, right: 12 })
-                    .backgroundColor('#F3F7FF')
-                    .fontColor('#4A7BFF')
-                    .borderRadius(16)
-                    .onClick(() => {
-                      promptAction.showToast({ message: '物流信息待接入' });
-                    })
-
-                  Button('再买一单')
-                    .fontSize(T.font(13, this.careMode))
-                    .height(34)
-                    .padding({ left: 12, right: 12 })
-                    .backgroundColor(T.accent)
-                    .fontColor(Color.White)
-                    .borderRadius(16)
-                    .onClick(() => {
-                      this.handleRebuy(order);
-                    })
+                Row({ space: 10 }) {
+                  if (!order.isCancelled) {
+                    Button(this.cancelling ? '处理中…' : '取消订单').height(this.careMode ? 50 : 44)
+                      .fontSize(this.careMode ? 18 : 14).padding({ left: 12, right: 12 })
+                      .fontColor(T.muted).backgroundColor(T.background).borderRadius(14)
+                      .enabled(!this.cancelling && !this.rebuying).onClick(() => this.confirmCancel(order))
                   }
-                  .width(Const.FULL_WIDTH)
-                  .justifyContent(FlexAlign.End)
-                  .padding({ right: 12 })
-                }
+                  Button(this.rebuying ? '正在加入…' : '再买一单').height(this.careMode ? 50 : 44)
+                    .fontSize(this.careMode ? 18 : 14).padding({ left: 12, right: 12 })
+                    .fontColor(T.white).backgroundColor(T.accent).borderRadius(14)
+                    .enabled(!this.cancelling && !this.rebuying).onClick(() => this.handleRebuy(order))
+                }.width('100%').justifyContent(FlexAlign.End)
+
               }
               .width(Const.FULL_WIDTH)
               .padding({ left: 16, right: 16, top: 14, bottom: 14 })
               .backgroundColor(Color.White)
               .borderRadius(16)
               .shadow({ color: T.shadow, radius: 10, offsetY: 6 })
-              .margin({ bottom: 14, left: 16, right: 16 })
+              .margin({ bottom: 14 })
             }
           }, (order: IOrder) => `${order.orderId}_${order.isCancelled}`)
         }
         .width(Const.FULL_WIDTH)
         .layoutWeight(1)
+        .padding({ left: 16, right: 16, bottom: 16 })
         .margin({ top: 12 })
       }
     }
     .width(Const.FULL_WIDTH)
     .height(Const.FULL_HEIGHT)
     .backgroundColor(T.background)
+    .padding({ bottom: this.getUIContext().px2vp(this.bottomInset) })
   }
 
   @Builder
   private filterTab(label: string, value: string) {
     Button(label + ' ' + filterProfileOrders(this.orderList, value).length, { type: ButtonType.Normal })
       .layoutWeight(1).height(this.careMode ? 52 : 44).fontSize(this.careMode ? 18 : 14)
+      .padding({ left: 4, right: 4 })
       .fontColor(this.filter === value ? T.accent : T.muted)
       .backgroundColor(this.filter === value ? T.accentSoft : T.white).borderRadius(12)
       .accessibilityText(label + (this.filter === value ? '，已选中' : '')).onClick(() => this.filter = value)

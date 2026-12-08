@@ -26,6 +26,17 @@ export interface CouponOffer {
   isUsed: boolean;
 }
 
+/** A calendar-only expiry includes that whole local day; blank means no expiry. */
+export function couponExpiryTime(value: string): number {
+  const text = (value || '').trim();
+  if (!text) return Number.POSITIVE_INFINITY;
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(text);
+  const date = new Date(dateOnly ? text + 'T23:59:59.999' : text);
+  if (dateOnly && (date.getFullYear() !== Number(text.slice(0, 4)) ||
+    date.getMonth() + 1 !== Number(text.slice(5, 7)) || date.getDate() !== Number(text.slice(8, 10)))) return NaN;
+  return date.getTime();
+}
+
 /** Use integer cents so the total and its breakdown always agree. */
 export function priceCents(value: string): number {
   const amount = Number(value.replace(/[¥￥,\s]/g, ''));
@@ -63,12 +74,8 @@ function itemMatchesCategory(item: CheckoutItem, category: string): boolean {
 export function couponDiscountFor(coupon: CouponOffer, items: CheckoutItem[], now: number = Date.now()): number {
   if (coupon.isUsed || !Number.isFinite(coupon.amount) || coupon.amount <= 0 ||
     !Number.isFinite(coupon.minSpend) || coupon.minSpend < 0) return 0;
-  const expiryText = (coupon.expiryDate || '').trim();
-  if (expiryText) {
-    const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(expiryText);
-    const expiry = new Date(dateOnly ? expiryText + 'T23:59:59.999' : expiryText).getTime();
-    if (!Number.isFinite(expiry) || expiry < now) return 0;
-  }
+  const expiry = couponExpiryTime(coupon.expiryDate);
+  if (Number.isNaN(expiry) || expiry < now) return 0;
   const category = (coupon.productCategory || '').trim().toLowerCase();
   const subtotal = checkoutTotals(items.filter(item => itemMatchesCategory(item, category))).subtotal;
   if (Math.round(subtotal * 100) < Math.round(coupon.minSpend * 100)) return 0;

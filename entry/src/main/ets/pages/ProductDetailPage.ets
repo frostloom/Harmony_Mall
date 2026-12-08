@@ -17,7 +17,10 @@ import { Theme as T } from '../common/constants/Theme';
 import router from '@ohos.router';
 import inputMethod from '@ohos.inputMethod';
 import { CommonConstants as Const } from '../common/constants/CommonConstants';
-import ProductItem from '../viewmodel/ProductItem';
+import ProductItem, { ProductTag } from '../viewmodel/ProductItem';
+import { productTags, hasValidProductOptions } from '../viewmodel/ProductCardPresentation';
+import { checkoutTotals } from '../viewmodel/CheckoutSummary';
+import { canClaimDigitalCoupon, hasDigitalCoupon } from '../viewmodel/CouponPresentation';
 import { CommentManager } from '../common/utils/CommentManager';
 import { UserManager } from '../common/utils/UserManager';
 import Comment, { IComment, IReply, copyComment, copyReply } from '../common/bean/Comment';
@@ -29,7 +32,7 @@ import { CartManager } from '../common/utils/CartManager';
 import { FavoritesManager } from '../common/utils/FavoritesManager';
 import { FootprintManager } from '../common/utils/FootprintManager';
 import CouponDialog from '../view/CouponDialog';
-import { addCoupon, getAllCoupons, ICoupon } from '../common/utils/CouponManager';
+import { addCoupon, getAllCoupons } from '../common/utils/CouponManager';
 import { IOrderItem, IPaymentPageParams } from '../common/utils/OrderManager';
 
 @Entry
@@ -44,6 +47,11 @@ struct ProductDetailPage {
   @State selectedColorIndex: number = 0;
   @State selectedCapacityIndex: number = 0;
   @State buyQuantity: number = 1;
+  @State actionBusy: boolean = false;
+  @State favoriteSaving: boolean = false;
+  @State claiming: boolean = false;
+  @State pageActive: boolean = true;
+  @StorageProp('bottomRectHeight') bottomInset: number = 0;
 
   // New State for Favorite
   @State isFavorite: boolean = false;
@@ -53,30 +61,9 @@ struct ProductDetailPage {
   @State isCouponClaimed: boolean = false; // Track if claimed
 
   couponDialogController: CustomDialogController = new CustomDialogController({
-    builder: CouponDialog({
-      onReceive: () => {
-        promptAction.showToast({ message: '领取成功！已保存至我的优惠券' });
-        this.hasCoupon = false; // Stop dog animation
-        this.isCouponClaimed = true; // Activate discount
-        
-        // Save coupon to CouponManager
-        const expiryDate = new Date();
-        expiryDate.setDate(expiryDate.getDate() + 7); // Valid for 7 days
-        
-        addCoupon({
-          name: '数码产品专属优惠券',
-          amount: 200,
-          minSpend: 3000,
-          productCategory: '数码产品',
-          expiryDate: expiryDate.toISOString()
-        });
-      }
-    }),
-    autoCancel: true,
-    customStyle: true
+    builder: CouponDialog({ onReceive: () => this.claimCoupon() }),
+    autoCancel: false, customStyle: true
   });
-
-
 
   // Reply states
   @State replyingToCommentId: string = '';
@@ -96,9 +83,6 @@ struct ProductDetailPage {
     if (params && params.product) {
       this.product = params.product as ProductItem;
       await this.loadComments();
-      
-      // Coupon Hunter Logic: Price > 3000
-      this.checkCoupon();
     }
 
     // Get current user
@@ -124,84 +108,96 @@ struct ProductDetailPage {
          );
       }
     }
+    await this.checkCoupon();
   }
 
-  // 解析价格字符串为数字
-  private parsePrice(priceText: string): number {
-    const digits = priceText.replace(/[^0-9.]/g, '');
-    const num = parseFloat(digits);
-    return isNaN(num) ? 0 : num;
-  }
-
-  checkCoupon() {
-    if (this.product && this.product.price && this.product.id) {
-       // Check if coupon was already shown for this product
-       const shownProductsJson: string = AppStorage.get('couponShownProducts') as string || '[]';
-       let shownProducts: string[] = [];
-       try {
-         shownProducts = JSON.parse(shownProductsJson) as string[];
-       } catch (e) {
-         shownProducts = [];
-       }
-       
-       // If already shown for this product, don't show again
-       if (shownProducts.includes(this.product.id)) {
-         this.hasCoupon = false;
-         return;
-       }
-       
-       // Parse price "¥4488" -> 4488
-       const price = this.parsePrice(this.product.price);
-       if (price > 3000) {
-         this.hasCoupon = true;
-         // Mark this product as shown
-         shownProducts.push(this.product.id);
-         AppStorage.setOrCreate('couponShownProducts', JSON.stringify(shownProducts));
-       }
+  onPageShow(): void {
+    this.pageActive = true;
+    if (this.product?.id && this.currentUsername) {
+      this.isFavorite = FavoritesManager.isFavoritedSync(this.product.id);
+      this.checkCoupon();
     }
+  }
+
+  onPageHide(): void {
+    this.pageActive = false;
+    this.couponDialogController.close();
+    this.dialogController.close();
+  }
+
+  async checkCoupon(): Promise<void> {
+    if (!this.product || !this.currentUsername) return;
+    const username = this.currentUsername;
+    const claimed = hasDigitalCoupon(await getAllCoupons());
+    if (username !== this.currentUsername) return;
+    this.isCouponClaimed = claimed && canClaimDigitalCoupon(this.product);
+    this.hasCoupon = !claimed && canClaimDigitalCoupon(this.product);
+  }
+
+  private async claimCoupon(): Promise<boolean> {
+    if (this.claiming || !this.product || !this.currentUsername || !canClaimDigitalCoupon(this.product)) return false;
+    this.claiming = true;
+    try {
+      if (!hasDigitalCoupon(await getAllCoupons())) {
+        const expiry = new Date();
+        expiry.setDate(expiry.getDate() + 7);
+        const saved = await addCoupon({ name: '数码产品专属优惠券', amount: 200, minSpend: 3000,
+          productCategory: '数码产品', expiryDate: expiry.toISOString() });
+        if (!saved) return false;
+      }
+      this.hasCoupon = false;
+      this.isCouponClaimed = true;
+      promptAction.showToast({ message: '优惠券已保存，结算时可选择使用' });
+      return true;
+    } finally { this.claiming = false; }
   }
 
   async toggleFavorite(): Promise<void> {
-    console.info('ProductDetailPage: toggleFavorite clicked, productId:', this.product?.id, 'username:', this.currentUsername);
-    if (!this.currentUsername) {
-      promptAction.showToast({ message: '请先登录' });
-      return;
-    }
-    
-    if (!this.product || !this.product.id) {
-      console.info('ProductDetailPage: No product or product id');
-      return;
-    }
+    if (this.favoriteSaving) return;
+    if (!this.currentUsername) { promptAction.showToast({ message: '登录后可收藏好物' }); return; }
+    if (!this.product?.id) return;
+    this.favoriteSaving = true;
+    try {
+      const success = this.isFavorite ? await FavoritesManager.removeFavorite(this.product.id, this.currentUsername) :
+        await FavoritesManager.addFavorite(this.product.id, this.product.name, this.product.price,
+          JSON.stringify(this.product.image_url), this.currentUsername);
+      if (success) this.isFavorite = FavoritesManager.isFavoritedSync(this.product.id);
+      promptAction.showToast({ message: success ? (this.isFavorite ? '已收藏' : '已取消收藏') : '收藏未保存，请重试' });
+    } catch (_) { promptAction.showToast({ message: '收藏未保存，请重试' }); }
+    finally { this.favoriteSaving = false; }
+  }
 
-    console.info('ProductDetailPage: isFavorite:', this.isFavorite);
+  private async openPage(page: string): Promise<void> {
+    if (this.actionBusy) return;
+    this.actionBusy = true;
+    try { await router.pushUrl({ url: page }); }
+    catch (_) { promptAction.showToast({ message: '页面暂未打开，请重试' }); }
+    finally { this.actionBusy = false; }
+  }
 
-    if (this.isFavorite) {
-       console.info('ProductDetailPage: Calling removeFavorite...');
-       const success = await FavoritesManager.removeFavorite(this.product.id, this.currentUsername);
-       console.info('ProductDetailPage: removeFavorite result:', success);
-       if (success) {
-         this.isFavorite = false;
-         promptAction.showToast({ message: '已取消收藏' });
-       }
-    } else {
-       const imageUrl = typeof this.product.image_url === 'string' 
-          ? this.product.image_url 
-          : JSON.stringify(this.product.image_url); // Simple resource handling or need real string path? 
-       
-       console.info('ProductDetailPage: Calling addFavorite...');
-       const success = await FavoritesManager.addFavorite(
-         this.product.id,
-         this.product.name,
-         this.product.price,
-         imageUrl,
-         this.currentUsername
-       );
-       console.info('ProductDetailPage: addFavorite result:', success);
-       if (success) {
-         this.isFavorite = true;
-         promptAction.showToast({ message: '收藏成功' });
-       }
+  private async purchase(buyNow: boolean): Promise<void> {
+    if (this.actionBusy || !this.product) return;
+    if (!this.currentUsername) { promptAction.showToast({ message: '登录后可购买好物' }); return; }
+    const product = this.product;
+    const color = product.colors?.[this.selectedColorIndex] || '默认';
+    const capacity = product.capacities?.[this.selectedCapacityIndex] || '默认';
+    if (!hasValidProductOptions(product, color, capacity) || !Number.isInteger(this.buyQuantity) || this.buyQuantity < 1 || this.buyQuantity > 99) {
+      promptAction.showToast({ message: '请确认商品规格和数量' }); return;
     }
+    this.actionBusy = true;
+    try {
+      if (!buyNow) {
+        const saved = await CartManager.addToCart(product, this.buyQuantity, color, capacity);
+        promptAction.showToast({ message: saved ? '已加入购物车' : '加入失败，请确认数量后重试' });
+      } else {
+        const item: IOrderItem = { id: product.id, categoryId: product.categoryId, name: product.name, price: product.price,
+          quantity: this.buyQuantity, selectedColor: color, selectedCapacity: capacity };
+        const params: IPaymentPageParams = { items: [item], baseTotal: checkoutTotals([item]).subtotal,
+          appliedDiscount: 0, fromCart: false, paymentMethod: 'wechat' };
+        await router.pushUrl({ url: 'pages/PaymentPage', params: params });
+      }
+    } catch (_) { promptAction.showToast({ message: buyNow ? '结算页暂未打开，请重试' : '加入失败，请重试' }); }
+    finally { this.actionBusy = false; }
   }
 
   async loadComments(): Promise<void> {
@@ -454,6 +450,52 @@ struct ProductDetailPage {
     autoCancel: true
   });
 
+  @Builder
+  private shortcut(label: string, icon: Resource, action: () => void) {
+    Button({ type: ButtonType.Normal }) {
+      Column({ space: 3 }) {
+        Image(icon).width(24).height(24).objectFit(ImageFit.Contain)
+        Text(label).fontSize(this.careMode ? 18 : 11).fontColor(T.text).maxLines(1)
+      }.width('100%').height('100%').justifyContent(FlexAlign.Center).alignItems(HorizontalAlign.Center)
+    }.width(this.careMode ? 100 : 52).height(this.careMode ? 54 : 52).padding(0)
+      .backgroundColor(Color.Transparent).borderRadius(12).enabled(!this.actionBusy && !this.favoriteSaving)
+      .accessibilityText(label).onClick(action)
+  }
+
+  @Builder
+  private purchaseButtons() {
+    Row({ space: 8 }) {
+      Button('加入购物车').layoutWeight(1).height(this.careMode ? 52 : 48).fontSize(this.careMode ? 20 : 14)
+        .padding({ left: 4, right: 4 }).fontColor(T.accent).backgroundColor(T.accentSoft)
+        .enabled(!!this.product && !this.actionBusy).onClick(() => this.purchase(false))
+      Button('立即购买').layoutWeight(1).height(this.careMode ? 52 : 48).fontSize(this.careMode ? 20 : 14)
+        .padding({ left: 4, right: 4 }).fontColor(T.white).backgroundColor(T.accent)
+        .enabled(!!this.product && !this.actionBusy).onClick(() => this.purchase(true))
+    }.layoutWeight(1)
+  }
+
+  @Builder
+  private purchaseBar() {
+    Column({ space: 8 }) {
+      if (this.careMode) {
+        Row() {
+          this.shortcut('购物车', $r('app.media.orange_nav_cart'), () => this.openPage('pages/CartPage'))
+          this.shortcut(this.isFavorite ? '已收藏' : '收藏', this.isFavorite ? $r('app.media.orange_heart_filled') :
+            $r('app.media.orange_heart_outline'), () => this.toggleFavorite())
+        }.width('100%').justifyContent(FlexAlign.SpaceEvenly)
+        Row() { this.purchaseButtons() }.width('100%').height(52)
+      } else {
+        Row({ space: 4 }) {
+          this.shortcut('购物车', $r('app.media.orange_nav_cart'), () => this.openPage('pages/CartPage'))
+          this.shortcut(this.isFavorite ? '已收藏' : '收藏', this.isFavorite ? $r('app.media.orange_heart_filled') :
+            $r('app.media.orange_heart_outline'), () => this.toggleFavorite())
+          this.purchaseButtons()
+        }.width('100%').height(52)
+      }
+    }.width('100%').padding({ left: 12, right: 12, top: 8, bottom: this.getUIContext().px2vp(this.bottomInset) + 10 })
+      .backgroundColor(T.white).border({ width: { top: 0.5 }, color: T.border })
+  }
+
   build() {
     Stack({ alignContent: Alignment.BottomEnd }) {
        // ... (keep existing Column content) ...
@@ -462,13 +504,12 @@ struct ProductDetailPage {
         Column() {
           Blank().height(this.getSafeTop() + 4) // safe padding for notch devices
           Row() {
-            Text('←')
-              .fontSize(T.font(24, this.careMode))
+            Button('‹', { type: ButtonType.Normal })
+              .fontSize(32).padding(0).backgroundColor(Color.Transparent).accessibilityText('返回')
               .fontWeight(FontWeight.Bold)
               .fontColor(T.text)
-              .width(40)
-              .height(this.careMode ? 48 : 40)
-              .textAlign(TextAlign.Center)
+              .width(44)
+              .height(48)
               .onClick(() => {
                 router.back();
               })
@@ -515,37 +556,17 @@ struct ProductDetailPage {
               .shadow({ color: T.shadow, radius: 12, offsetY: 6 })
   
               Column() {
-                // Price Display Logic
-                if (this.isCouponClaimed) {
-                  Row() {
-                     Text('¥' + (this.parsePrice(this.product.price) - 200).toFixed(2))
-                      .fontSize(T.font(26, this.careMode))
-                      .fontColor(T.accent)
-                      .fontWeight(FontWeight.Bold)
-                     
-                     Text(this.product.price)
-                      .fontSize(T.font(13, this.careMode))
-                      .fontColor(T.muted)
-                      .decoration({ type: TextDecorationType.LineThrough })
-                      .margin({ left: 8, bottom: 4 })
-                      
-                     Text('已领券 -¥200')
-                      .fontSize(T.font(12, this.careMode))
-                      .fontColor(T.accent)
-                      .border({ width: 1, color: T.accent, radius: 6 })
-                      .padding({ left: 6, right: 6, top: 2, bottom: 2 })
-                      .margin({ left: 8, bottom: 4 })
-                  }
-                  .alignItems(VerticalAlign.Bottom)
-                  .margin({ top: 16 })
-                } else {
-                  Text(this.product.price)
-                    .fontSize(T.font(26, this.careMode))
-                    .fontColor(T.accent)
-                    .fontWeight(FontWeight.Bold)
-                    .margin({ top: 16 })
+                Text(this.product.price).fontSize(T.font(28, this.careMode)).fontColor(T.accent)
+                  .fontWeight(FontWeight.Bold).margin({ top: 16 })
+                if (this.hasCoupon || this.isCouponClaimed) {
+                  Button(this.isCouponClaimed ? '已领满3000减200券 · 查看' : '可领满3000减200券', { type: ButtonType.Normal })
+                    .height(this.careMode ? 52 : 44).fontSize(this.careMode ? 18 : 14).padding({ left: 12, right: 12 })
+                    .fontColor(T.accent).backgroundColor(T.accentSoft).borderRadius(12).margin({ top: 10 })
+                    .enabled(!this.actionBusy && !this.claiming)
+                    .onClick(() => { if (this.isCouponClaimed) this.openPage('pages/CouponListPage'); else this.couponDialogController.open(); })
+                  Text('手机、数码商品满足门槛后，结算时用券抵扣').fontSize(this.careMode ? 17 : 12).fontColor(T.muted).margin({ top: 6 })
                 }
-  
+
                 Text(this.product.name)
                   .fontSize(T.font(18, this.careMode))
                   .fontColor(Color.Black)
@@ -575,7 +596,7 @@ struct ProductDetailPage {
                     .margin({ bottom: 8 })
                   Flex({ wrap: FlexWrap.Wrap }) {
                     ForEach(this.product.colors, (color: string, index: number) => {
-                      Text(color)
+                      Button(color, { type: ButtonType.Normal }).constraintSize({ minHeight: 44 }).enabled(!this.actionBusy)
                         .fontSize(T.font(14, this.careMode))
                         .padding({ left: 16, right: 16, top: this.careMode ? 14 : 10, bottom: this.careMode ? 14 : 10 })
                         .backgroundColor(this.selectedColorIndex === index ? T.accentSoft : T.photo)
@@ -592,14 +613,14 @@ struct ProductDetailPage {
 
                 // 2. Capacity Selection
                 if (this.product.capacities && this.product.capacities.length > 0) {
-                  Text('选择版本')
+                  Text(this.product.categoryId === 8 ? '选择尺码' : '选择规格')
                     .fontSize(T.font(15, this.careMode))
                     .fontWeight(FontWeight.Bold)
                     .fontColor(T.text)
                     .margin({ bottom: 8 })
                   Flex({ wrap: FlexWrap.Wrap }) {
                     ForEach(this.product.capacities, (server: string, index: number) => {
-                      Text(server)
+                      Button(server, { type: ButtonType.Normal }).constraintSize({ minHeight: 44 }).enabled(!this.actionBusy)
                         .fontSize(T.font(14, this.careMode))
                         .padding({ left: 16, right: 16, top: this.careMode ? 14 : 10, bottom: this.careMode ? 14 : 10 })
                         .backgroundColor(this.selectedCapacityIndex === index ? T.accentSoft : T.photo)
@@ -624,11 +645,11 @@ struct ProductDetailPage {
                   Blank()
                   
                   Row() {
-                    Text('−')
+                    Button('−', { type: ButtonType.Normal }).padding(0)
+                      .enabled(this.buyQuantity > 1 && !this.actionBusy).accessibilityText('减少购买数量')
                       .fontSize(T.font(16, this.careMode))
-                      .width(this.careMode ? 48 : 32)
-                      .height(this.careMode ? 48 : 32)
-                      .textAlign(TextAlign.Center)
+                      .width(this.careMode ? 48 : 44)
+                      .height(this.careMode ? 48 : 44)
                       .backgroundColor(T.photo)
                       .onClick(() => {
                         if (this.buyQuantity > 1) this.buyQuantity--;
@@ -642,11 +663,11 @@ struct ProductDetailPage {
                       .backgroundColor(T.accentSoft)
                       .margin({ left: 1, right: 1 })
                       
-                    Text('+')
+                    Button('+', { type: ButtonType.Normal }).padding(0)
+                      .enabled(this.buyQuantity < 99 && !this.actionBusy).accessibilityText('增加购买数量')
                       .fontSize(T.font(16, this.careMode))
-                      .width(this.careMode ? 48 : 32)
-                      .height(this.careMode ? 48 : 32)
-                      .textAlign(TextAlign.Center)
+                      .width(this.careMode ? 48 : 44)
+                      .height(this.careMode ? 48 : 44)
                       .backgroundColor(T.photo)
                       .onClick(() => {
                         if (this.buyQuantity < 99) this.buyQuantity++;
@@ -659,27 +680,14 @@ struct ProductDetailPage {
                 .width('100%')
                 .alignItems(VerticalAlign.Center)
   
-                // Tags (Keep existing if any)
-                if (this.product.discount || this.product.promotion) {
-                   Row({ space: 8 }) {
-                      if (this.product.discount) {
-                        Text(this.product.discount)
-                          .fontSize(T.font(12, this.careMode))
-                          .fontColor(Color.Red)
-                          .padding({ left: 4, right: 4 })
-                          .border({ width: 1, color: Color.Red, radius: 2 })
-                      }
-                      if (this.product.promotion) {
-                         Text(this.product.promotion)
-                          .fontSize(T.font(12, this.careMode))
-                          .fontColor(Color.Blue)
-                          .padding({ left: 4, right: 4 })
-                          .border({ width: 1, color: Color.Blue, radius: 2 })
-                      }
-                   }
-                   .margin({ top: 16 })
-                }
-  
+                Flex({ wrap: FlexWrap.Wrap }) {
+                  ForEach(productTags(this.product), (tag: ProductTag) => {
+                    Text(tag.text).fontSize(this.careMode ? 17 : 12).fontColor(T.accent)
+                      .padding({ left: 8, right: 8, top: 5, bottom: 5 }).backgroundColor(T.accentSoft)
+                      .borderRadius(6).margin({ right: 8, bottom: 6 })
+                  }, (tag: ProductTag) => tag.text)
+                }.width('100%').margin({ top: 12 })
+
                 if (this.product.bonus_points) {
                    Text(this.product.bonus_points)
                     .fontSize(T.font(14, this.careMode))
@@ -1128,12 +1136,12 @@ struct ProductDetailPage {
             }
             .width(Const.FULL_WIDTH)
             // Add padding bottom to avoid hiding behind bottom bar and floating button
-            .padding({ bottom: 100 })
+            .padding({ bottom: 24 })
           }
           .layoutWeight(1)
           .scrollBar(BarState.Auto)
         } else {
-          Text('No Product Data')
+          Text('商品信息暂不可用，请返回重试')
             .fontSize(T.font(20, this.careMode))
             .fontColor(Color.Gray)
             .margin({ top: 100 })
@@ -1141,141 +1149,14 @@ struct ProductDetailPage {
       }
       .width(Const.FULL_WIDTH)
       .height(Const.FULL_HEIGHT)
+      .padding({ bottom: (this.careMode ? 132 : 72) + this.getUIContext().px2vp(this.bottomInset) })
 
-      // FIXED BOTTOM BAR (Keep as is)
-      Row() {
-         // ... (keep bottom bar content) ...
-         Column() {
-            Image($r('app.media.ic_tab_cart')) // Cart icon
-              .width(24).height(24)
-            Text('购物车').fontSize(T.font(10, this.careMode))
-         }
-         .width(50)
-         .alignItems(HorizontalAlign.Center)
-         .onClick(() => {
-            router.pushUrl({ url: 'pages/CartPage' });
-         })
-         
-         Column() {
-            // Dynamic Favorite Icon
-            Image(this.isFavorite ? $r('app.media.ic_favorite') : $r('app.media.ic_favorite_gray')) 
-              .width(24).height(24)
-            Text('收藏').fontSize(T.font(10, this.careMode))
-              .fontColor(this.isFavorite ? '#FFB800' : Color.Black)
-         }
-         .width(50)
-         .alignItems(HorizontalAlign.Center)
-         .onClick(() => {
-            this.toggleFavorite();
-         })
-         .width(50)
-         .alignItems(HorizontalAlign.Center)
-         
-        Button('加入购物车')
-           .backgroundColor(T.accentSoft)
-           .fontColor(T.accent)
-           .fontSize(this.careMode ? 18 : 14)
-           .layoutWeight(1)
-           .height(this.careMode ? 48 : 40)
-           .margin({ left: 8, right: 4 })
-           .onClick(async () => {
-              if (this.product) {
-                 // Ensure specs selected
-                 const color = (this.product.colors && this.product.colors.length > 0) ? this.product.colors[this.selectedColorIndex] : '默认';
-                 const capacity = (this.product.capacities && this.product.capacities.length > 0) ? this.product.capacities[this.selectedCapacityIndex] : '默认';
-                 
-                 // 加入购物车时使用原价，优惠券折扣在结算时计算
-                 const saved = await CartManager.addToCart(this.product, this.buyQuantity, color, capacity);
-                 promptAction.showToast({ message: saved ? '已加入购物车' : '加入失败，请重试' });
-              }
-           })
-           
-         Button('立即购买')
-           .backgroundColor(T.accent)
-           .fontSize(this.careMode ? 18 : 14)
-           .fontColor(Color.White)
-           .layoutWeight(1)
-           .height(this.careMode ? 48 : 40)
-           .margin({ left: 4, right: 8 })
-           .onClick(async () => {
-             if (!this.product) {
-               promptAction.showToast({ message: '请选择商品' });
-               return;
-             }
-
-             const color = (this.product.colors && this.product.colors.length > 0) ? this.product.colors[this.selectedColorIndex] : '默认';
-             const capacity = (this.product.capacities && this.product.capacities.length > 0) ? this.product.capacities[this.selectedCapacityIndex] : '默认';
-
-             // 计算原始价格
-             const originalPrice = this.parsePrice(this.product.price);
-             const totalPrice = originalPrice * this.buyQuantity;
-
-             // 查询可用优惠券（从CouponManager获取）
-             let suggestedCoupon = 0;
-             try {
-               const coupons = await getAllCoupons();
-               // 找到最大可用优惠券金额（满足门槛且未过期的）
-               const now = new Date();
-               for (const coupon of coupons) {
-                 // 检查是否已使用
-                 if (coupon.isUsed) {
-                   continue;
-                 }
-                 // 检查是否过期
-                 if (coupon.expiryDate) {
-                   const expiry = new Date(coupon.expiryDate);
-                   if (expiry < now) {
-                     continue;
-                   }
-                 }
-                 // 检查是否满足门槛
-                 if (totalPrice >= coupon.minSpend) {
-                   if (coupon.amount > suggestedCoupon) {
-                     suggestedCoupon = coupon.amount;
-                   }
-                 }
-               }
-             } catch (e) {
-               console.error('获取优惠券失败:', JSON.stringify(e));
-             }
-
-             // 如果在当前商品页领取了优惠券，也考虑进去
-             if (this.isCouponClaimed && 200 > suggestedCoupon) {
-               suggestedCoupon = 200;
-             }
-
-             const item: IOrderItem = {
-               id: this.product.id,
-               name: this.product.name,
-               price: this.product.price, // 传递原价，让支付页面计算折扣
-               quantity: this.buyQuantity,
-               selectedColor: color,
-               selectedCapacity: capacity
-             };
-
-             const paymentParams: IPaymentPageParams = {
-               items: [item],
-               baseTotal: totalPrice,
-               appliedDiscount: 0, // 不预先扣除，让支付页面根据用户选择决定
-               suggestedCouponAmount: suggestedCoupon,
-               fromCart: false,
-               paymentMethod: 'wechat'
-             };
-
-             router.pushUrl({
-               url: 'pages/PaymentPage',
-               params: paymentParams
-             });
-           })
-      }
-      .width('100%')
-      .height(this.careMode ? 72 : 60)
-      .backgroundColor(Color.White)
-      .shadow({ radius: 10, color: '#10000000', offsetY: -2 })
-      .alignItems(VerticalAlign.Center)
+      this.purchaseBar()
 
       // AI Floating Panel
+      if (this.pageActive && this.product) {
       AIFloatingButton({
+        reservedBottom: this.careMode ? 132 : 72,
         showSummarize: true,
         hasCoupon: this.hasCoupon,
         onCouponAction: () => {
@@ -1309,6 +1190,7 @@ struct ProductDetailPage {
           });
         }
       })
+      }
 
     }
     .width(Const.FULL_WIDTH)
