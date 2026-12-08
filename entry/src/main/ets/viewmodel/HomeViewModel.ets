@@ -37,7 +37,7 @@ const swiperImage: Resource[] = [
 const waterFlowData: IProductItem[] = [
   // Orange-market handoff selections use the existing product model and checkout path.
   {
-    id: 'orange_backpack', image_url: $r('app.media.orange_backpack'), cardAspectRatio: 0.86,
+    id: 'orange_backpack', image_url: $r('app.media.orange_backpack'), cardAspectRatio: 0.78,
     name: '轻便通勤双肩包', discount: '简洁线条 · 从容出行', price: '¥239',
     promotion: '新品', bonus_points: '', categoryId: 4,
     cardTags: [{ text: '轻便收纳', kind: 'feature' }],
@@ -45,14 +45,14 @@ const waterFlowData: IProductItem[] = [
     colors: ['暖白'], capacities: ['标准款']
   },
   {
-    id: 'orange_speaker', image_url: $r('app.media.orange_speaker'), cardAspectRatio: 1.1,
+    id: 'orange_speaker', image_url: $r('app.media.orange_speaker'), cardAspectRatio: 1.26,
     name: '桌面迷你音箱', discount: '小巧机身 · 随心聆听', price: '¥249',
     promotion: '桌面好物', bonus_points: '', categoryId: 2,
     description: '圆润小巧的桌面音箱，让日常多一点好声音。',
     colors: ['深空灰'], capacities: ['标准款']
   },
   {
-    id: 'orange_headphones', image_url: $r('app.media.orange_headphones'), cardAspectRatio: 1,
+    id: 'orange_headphones', image_url: $r('app.media.orange_headphones'), cardAspectRatio: 1.08,
     name: '银色头戴式耳机', discount: '金属质感 · 沉浸聆听', price: '¥1299',
     promotion: '新品', bonus_points: '', categoryId: 2,
     cardTags: [{ text: '柔软耳垫', kind: 'feature' }],
@@ -60,7 +60,7 @@ const waterFlowData: IProductItem[] = [
     colors: ['银色'], capacities: ['标准款']
   },
   {
-    id: 'orange_watch', image_url: $r('app.media.orange_watch'), cardAspectRatio: 0.96,
+    id: 'orange_watch', image_url: $r('app.media.orange_watch'), cardAspectRatio: 0.90,
     name: '玫瑰金智能腕表', discount: '轻盈随行 · 腕间风格', price: '¥899',
     promotion: '新品', bonus_points: '', categoryId: 2,
     description: '简洁表盘搭配柔软表带，轻松记录日常生活。',
@@ -74,14 +74,14 @@ const waterFlowData: IProductItem[] = [
     capacities: ['单盆装']
   },
   {
-    id: 'orange_apple', image_url: $r('app.media.orange_apple'), cardAspectRatio: 1.08,
+    id: 'orange_apple', image_url: $r('app.media.orange_apple'), cardAspectRatio: 1.24,
     name: '当季脆甜红苹果', discount: '清甜多汁 · 6个装', price: '¥49.9',
     promotion: '今日好价', bonus_points: '', categoryId: 5,
     description: '当季果蔬，清甜爽脆。商品图片和价格为课程演示数据。',
     capacities: ['6个装']
   },
   {
-    id: 'orange_sneaker', image_url: $r('app.media.orange_sneaker'), cardAspectRatio: 1.12,
+    id: 'orange_sneaker', image_url: $r('app.media.orange_sneaker'), cardAspectRatio: 1.26,
     name: '白红拼色休闲鞋', discount: '经典配色 · 城市漫步', price: '¥399',
     promotion: '新品', bonus_points: '', categoryId: 8,
     cardTags: [{ text: '轻盈鞋底', kind: 'feature' }],
@@ -89,14 +89,14 @@ const waterFlowData: IProductItem[] = [
     colors: ['白红'], capacities: ['38', '39', '40', '41', '42']
   },
   {
-    id: 'orange_sofa', image_url: $r('app.media.orange_sofa'), cardAspectRatio: 1.18,
+    id: 'orange_sofa', image_url: $r('app.media.orange_sofa'), cardAspectRatio: 1.36,
     name: '柔软织物休闲沙发', discount: '给家一点新鲜感', price: '¥2499',
     promotion: '居家精选', bonus_points: '', categoryId: 6,
     description: '温暖材质与舒适坐感，为居家生活留出惬意角落。',
     colors: ['浅米色'], capacities: ['双人位']
   },
   {
-    id: 'orange_perfume', image_url: $r('app.media.orange_perfume'), cardAspectRatio: 0.94,
+    id: 'orange_perfume', image_url: $r('app.media.orange_perfume'), cardAspectRatio: 0.82,
     name: '花果香调香水', discount: '轻盈香气 · 细腻日常', price: '¥299',
     promotion: '新品', bonus_points: '', categoryId: 7,
     description: '清新的花果香调，装点日常时光。', capacities: ['50ml']
