@@ -12,6 +12,7 @@
     "pages/FootprintPage",
     "pages/CartPage",
     "pages/MainPage",
+    "pages/CategoryPage",
     "pages/MessagePage",
     "pages/CouponListPage",
     "pages/ChatPage",

@@ -1,3 +1,4 @@
+import { Theme as T } from '../common/constants/Theme';
 /*
  * Copyright (c) 2023 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -51,9 +52,12 @@ struct SearchResultPage {
   });
 
   aboutToAppear() {
-    const params = router.getParams() as Record<string, Object>;
+    const params = router.getParams() as Record<string, string | number>;
     if (params && params.keyword) {
       this.searchKeyword = params.keyword as string;
+    }
+    if (params && params.categoryIndex !== undefined) {
+      this.selectedCategoryIndex = params.categoryIndex as number;
     }
   }
 
@@ -81,11 +85,11 @@ struct SearchResultPage {
            titleIndex: $selectedCategoryIndex,
            scroller: this.waterFlowScroller,
            sortOrder: this.sortOrder // Pass sort order
-         })
+         }).layoutWeight(1)
       }
       .width('100%')
       .height('100%')
-      .backgroundColor('#F5F5F5')
+      .backgroundColor(T.background)
 
       // AI Floating Button
       AIFloatingButton({
@@ -113,14 +117,14 @@ struct SearchResultPage {
       this.SortTab('综合', this.sortOrder === '', () => {
          this.sortOrder = '';
       })
-      this.SortTab('销量', false, () => {})
+      this.SortTab('新品', this.sortOrder === 'new', () => { this.sortOrder = 'new'; })
       
       // Price Tab with special logic
       Row() {
         Text('价格')
           .fontSize(14)
-          .fontWeight(this.sortOrder !== '' ? FontWeight.Bold : FontWeight.Normal)
-          .fontColor(this.sortOrder !== '' ? '#FF6B9D' : '#333333')
+          .fontWeight(this.sortOrder === 'asc' || this.sortOrder === 'desc' ? FontWeight.Bold : FontWeight.Normal)
+          .fontColor(this.sortOrder === 'asc' || this.sortOrder === 'desc' ? T.accent : T.text)
           .margin({ right: 4 })
         
         // Optional: indicate sort direction icon if desired, but user didn't explicitly ask for icon changes
@@ -148,13 +152,13 @@ struct SearchResultPage {
       Row() {
         Text('筛选')
           .fontSize(14)
-          .fontColor(this.selectedCategoryIndex > 0 ? '#FF6B9D' : '#333333')
+          .fontColor(this.selectedCategoryIndex > 0 ? T.accent : T.text)
         
         Image($r('app.media.ic_public_filter'))
           .width(16)
           .height(16)
           .margin({ left: 4 })
-          .fillColor(this.selectedCategoryIndex > 0 ? '#FF6B9D' : '#333333')
+          .fillColor(this.selectedCategoryIndex > 0 ? T.accent : T.text)
       }
       .onClick(() => {
         this.filterDialogController.open();
@@ -173,7 +177,7 @@ struct SearchResultPage {
       // Option: Low to High
       Text('价格从低到高')
         .fontSize(14)
-        .fontColor(this.sortOrder === 'asc' ? '#FF6B9D' : '#333333')
+        .fontColor(this.sortOrder === 'asc' ? T.accent : T.text)
         .width('100%')
         .padding({ top: 12, bottom: 12, left: 16, right: 16 })
         .onClick(() => {
@@ -181,12 +185,12 @@ struct SearchResultPage {
           this.showPricePopup = false;
         })
 
-      Divider().color('#F5F5F5')
+      Divider().color(T.background)
 
       // Option: High to Low
       Text('价格从高到低')
         .fontSize(14)
-        .fontColor(this.sortOrder === 'desc' ? '#FF6B9D' : '#333333')
+        .fontColor(this.sortOrder === 'desc' ? T.accent : T.text)
         .width('100%')
         .padding({ top: 12, bottom: 12, left: 16, right: 16 })
         .onClick(() => {
@@ -205,7 +209,7 @@ struct SearchResultPage {
     Text(text)
       .fontSize(14)
       .fontWeight(isSelected ? FontWeight.Bold : FontWeight.Normal)
-      .fontColor(isSelected ? '#FF6B9D' : '#333333')
+      .fontColor(isSelected ? T.accent : T.text)
       .margin({ right: 24 })
       .onClick(onClick)
   }

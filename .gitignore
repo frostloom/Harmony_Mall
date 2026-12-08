@@ -16,3 +16,7 @@ yarn-error.log
 # System
 .DS_Store
 Thumbs.db
+
+# Local build logs, extracted assignment and verification scratch files
+tmp/
+hs_err_pid*.log

@@ -1,0 +1,387 @@
+{
+  "source": "DummyJSON public demo product catalog",
+  "catalogUrl": "https://dummyjson.com/products?limit=0",
+  "retrievedAt": "2026-12-07T16:31:46.793907+00:00",
+  "usageNote": "Downloaded from the public DummyJSON demo catalog solely for this local storefront demonstration. This source record does not establish a license for commercial redistribution.",
+  "processing": "Original images[0] only. Existing transparency preserved, fully transparent margins cropped, maximum side limited to 800 pixels without upscaling, encoded as WebP. No generated or synthesized image content.",
+  "assets": [
+    {
+      "file": "/images/orange-display/headphones.webp",
+      "productId": 101,
+      "productName": "Apple AirPods Max Silver",
+      "photoUrl": "https://cdn.dummyjson.com/product-images/mobile-accessories/apple-airpods-max-silver/1.webp",
+      "sourceFormat": "WEBP",
+      "sourceMode": "RGBA",
+      "sourceDimensions": {
+        "width": 1000,
+        "height": 1000
+      },
+      "cropBox": [
+        76,
+        164,
+        917,
+        970
+      ],
+      "dimensions": {
+        "width": 800,
+        "height": 767
+      },
+      "hasTransparency": true,
+      "alphaRange": [
+        0,
+        255
+      ],
+      "bytes": 95498,
+      "suitableAsTransparentDisplayObject": true
+    },
+    {
+      "file": "/images/orange-display/watch.webp",
+      "productId": 106,
+      "productName": "Apple Watch Series 4 Gold",
+      "photoUrl": "https://cdn.dummyjson.com/product-images/mobile-accessories/apple-watch-series-4-gold/1.webp",
+      "sourceFormat": "WEBP",
+      "sourceMode": "RGBA",
+      "sourceDimensions": {
+        "width": 1000,
+        "height": 1000
+      },
+      "cropBox": [
+        28,
+        181,
+        934,
+        995
+      ],
+      "dimensions": {
+        "width": 800,
+        "height": 719
+      },
+      "hasTransparency": true,
+      "alphaRange": [
+        0,
+        255
+      ],
+      "bytes": 71922,
+      "suitableAsTransparentDisplayObject": true
+    },
+    {
+      "file": "/images/orange-display/lamp.webp",
+      "productId": 47,
+      "productName": "Table Lamp",
+      "photoUrl": "https://cdn.dummyjson.com/product-images/home-decoration/table-lamp/1.webp",
+      "sourceFormat": "WEBP",
+      "sourceMode": "RGBA",
+      "sourceDimensions": {
+        "width": 1000,
+        "height": 1000
+      },
+      "cropBox": [
+        201,
+        86,
+        775,
+        1000
+      ],
+      "dimensions": {
+        "width": 502,
+        "height": 800
+      },
+      "hasTransparency": true,
+      "alphaRange": [
+        0,
+        255
+      ],
+      "bytes": 54602,
+      "suitableAsTransparentDisplayObject": true
+    },
+    {
+      "file": "/images/orange-display/plant.webp",
+      "productId": 45,
+      "productName": "House Showpiece Plant",
+      "photoUrl": "https://cdn.dummyjson.com/product-images/home-decoration/house-showpiece-plant/1.webp",
+      "sourceFormat": "WEBP",
+      "sourceMode": "RGBA",
+      "sourceDimensions": {
+        "width": 1000,
+        "height": 1000
+      },
+      "cropBox": [
+        129,
+        112,
+        846,
+        1000
+      ],
+      "dimensions": {
+        "width": 646,
+        "height": 800
+      },
+      "hasTransparency": true,
+      "alphaRange": [
+        0,
+        255
+      ],
+      "bytes": 95802,
+      "suitableAsTransparentDisplayObject": true
+    },
+    {
+      "file": "/images/orange-display/sofa.webp",
+      "productId": 12,
+      "productName": "Annibale Colombo Sofa",
+      "photoUrl": "https://cdn.dummyjson.com/product-images/furniture/annibale-colombo-sofa/1.webp",
+      "sourceFormat": "WEBP",
+      "sourceMode": "RGBA",
+      "sourceDimensions": {
+        "width": 1000,
+        "height": 1000
+      },
+      "cropBox": [
+        0,
+        310,
+        1000,
+        826
+      ],
+      "dimensions": {
+        "width": 800,
+        "height": 413
+      },
+      "hasTransparency": true,
+      "alphaRange": [
+        0,
+        255
+      ],
+      "bytes": 53762,
+      "suitableAsTransparentDisplayObject": true
+    },
+    {
+      "file": "/images/orange-display/apple.webp",
+      "productId": 16,
+      "productName": "Apple",
+      "photoUrl": "https://cdn.dummyjson.com/product-images/groceries/apple/1.webp",
+      "sourceFormat": "WEBP",
+      "sourceMode": "RGBA",
+      "sourceDimensions": {
+        "width": 1000,
+        "height": 1000
+      },
+      "cropBox": [
+        134,
+        283,
+        925,
+        861
+      ],
+      "dimensions": {
+        "width": 791,
+        "height": 578
+      },
+      "hasTransparency": true,
+      "alphaRange": [
+        0,
+        255
+      ],
+      "bytes": 74724,
+      "suitableAsTransparentDisplayObject": true
+    },
+    {
+      "file": "/images/orange-display/shirt.webp",
+      "productId": 86,
+      "productName": "Man Short Sleeve Shirt",
+      "photoUrl": "https://cdn.dummyjson.com/product-images/mens-shirts/man-short-sleeve-shirt/1.webp",
+      "sourceFormat": "WEBP",
+      "sourceMode": "RGBA",
+      "sourceDimensions": {
+        "width": 1000,
+        "height": 1000
+      },
+      "cropBox": [
+        95,
+        157,
+        914,
+        1000
+      ],
+      "dimensions": {
+        "width": 777,
+        "height": 800
+      },
+      "hasTransparency": true,
+      "alphaRange": [
+        0,
+        255
+      ],
+      "bytes": 160806,
+      "suitableAsTransparentDisplayObject": true
+    },
+    {
+      "file": "/images/orange-display/sneaker.webp",
+      "productId": 91,
+      "productName": "Sports Sneakers Off White & Red",
+      "photoUrl": "https://cdn.dummyjson.com/product-images/mens-shoes/sports-sneakers-off-white-&-red/1.webp",
+      "sourceFormat": "WEBP",
+      "sourceMode": "RGBA",
+      "sourceDimensions": {
+        "width": 1000,
+        "height": 1000
+      },
+      "cropBox": [
+        49,
+        323,
+        979,
+        729
+      ],
+      "dimensions": {
+        "width": 800,
+        "height": 349
+      },
+      "hasTransparency": true,
+      "alphaRange": [
+        0,
+        255
+      ],
+      "bytes": 39900,
+      "suitableAsTransparentDisplayObject": true
+    },
+    {
+      "file": "/images/orange-display/perfume.webp",
+      "productId": 9,
+      "productName": "Dolce Shine Eau de",
+      "photoUrl": "https://cdn.dummyjson.com/product-images/fragrances/dolce-shine-eau-de/1.webp",
+      "sourceFormat": "WEBP",
+      "sourceMode": "RGBA",
+      "sourceDimensions": {
+        "width": 1000,
+        "height": 1000
+      },
+      "cropBox": [
+        317,
+        158,
+        675,
+        834
+      ],
+      "dimensions": {
+        "width": 358,
+        "height": 676
+      },
+      "hasTransparency": true,
+      "alphaRange": [
+        0,
+        255
+      ],
+      "bytes": 33918,
+      "suitableAsTransparentDisplayObject": true
+    },
+    {
+      "file": "/images/orange-display/honey.webp",
+      "productId": 27,
+      "productName": "Honey Jar",
+      "photoUrl": "https://cdn.dummyjson.com/product-images/groceries/honey-jar/1.webp",
+      "sourceFormat": "WEBP",
+      "sourceMode": "RGBA",
+      "sourceDimensions": {
+        "width": 1000,
+        "height": 1000
+      },
+      "cropBox": [
+        63,
+        108,
+        941,
+        1000
+      ],
+      "dimensions": {
+        "width": 787,
+        "height": 800
+      },
+      "hasTransparency": true,
+      "alphaRange": [
+        0,
+        255
+      ],
+      "bytes": 83124,
+      "suitableAsTransparentDisplayObject": true
+    },
+    {
+      "file": "/images/orange-display/ball.webp",
+      "productId": 140,
+      "productName": "Basketball",
+      "photoUrl": "https://cdn.dummyjson.com/product-images/sports-accessories/basketball/1.webp",
+      "sourceFormat": "WEBP",
+      "sourceMode": "RGBA",
+      "sourceDimensions": {
+        "width": 1000,
+        "height": 1000
+      },
+      "cropBox": [
+        75,
+        230,
+        923,
+        882
+      ],
+      "dimensions": {
+        "width": 800,
+        "height": 615
+      },
+      "hasTransparency": true,
+      "alphaRange": [
+        0,
+        255
+      ],
+      "bytes": 108552,
+      "suitableAsTransparentDisplayObject": true
+    },
+    {
+      "file": "/images/orange-display/backpack.webp",
+      "productId": 175,
+      "productName": "White Faux Leather Backpack",
+      "photoUrl": "https://cdn.dummyjson.com/product-images/womens-bags/white-faux-leather-backpack/1.webp",
+      "sourceFormat": "WEBP",
+      "sourceMode": "RGBA",
+      "sourceDimensions": {
+        "width": 1000,
+        "height": 1000
+      },
+      "cropBox": [
+        113,
+        181,
+        900,
+        999
+      ],
+      "dimensions": {
+        "width": 770,
+        "height": 800
+      },
+      "hasTransparency": true,
+      "alphaRange": [
+        0,
+        255
+      ],
+      "bytes": 49778,
+      "suitableAsTransparentDisplayObject": true
+    },
+    {
+      "file": "/images/orange-display/speaker.webp",
+      "productId": 103,
+      "productName": "Apple HomePod Mini Cosmic Grey",
+      "photoUrl": "https://cdn.dummyjson.com/product-images/mobile-accessories/apple-homepod-mini-cosmic-grey/1.webp",
+      "sourceFormat": "WEBP",
+      "sourceMode": "RGBA",
+      "sourceDimensions": {
+        "width": 1000,
+        "height": 1000
+      },
+      "cropBox": [
+        87,
+        211,
+        914,
+        1000
+      ],
+      "dimensions": {
+        "width": 800,
+        "height": 763
+      },
+      "hasTransparency": true,
+      "alphaRange": [
+        0,
+        255
+      ],
+      "bytes": 124056,
+      "suitableAsTransparentDisplayObject": true
+    }
+  ],
+  "updatedAt": "2026-12-07T16:38:42.298321+00:00"
+}

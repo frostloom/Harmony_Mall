@@ -1,3 +1,4 @@
+import { Theme as T } from '../common/constants/Theme';
 /*
  * Copyright (c) 2023 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -280,7 +281,7 @@ export default struct AIFloatingButton {
         
         Text(text)
           .fontSize(14)
-          .fontColor('#333333')
+          .fontColor(T.text)
           .fontWeight(FontWeight.Medium)
           .padding({ left: 12, right: 12, top: 8, bottom: 8 })
           .backgroundColor(Color.White)
@@ -291,7 +292,7 @@ export default struct AIFloatingButton {
         // Right side: Text first, then icon
         Text(text)
           .fontSize(14)
-          .fontColor('#333333')
+          .fontColor(T.text)
           .fontWeight(FontWeight.Medium)
           .padding({ left: 12, right: 12, top: 8, bottom: 8 })
           .backgroundColor(Color.White)

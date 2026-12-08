@@ -10,15 +10,15 @@
     },
     {
       "name": "EntryAbility_label",
-      "value": "鸿蒙商城离线测试"
+      "value": "橙白商城"
     },
     {
       "name": "app_name",
-      "value": "鸿蒙商城离线测试"
+      "value": "橙白商城"
     },
     {
       "name": "title_bar_homepage",
-      "value": "Home"
+      "value": "精选"
     },
     {
       "name": "title_bar_phone",
@@ -34,7 +34,7 @@
     },
     {
       "name": "title_bar_men_wear",
-      "value": "Menswear"
+      "value": "服饰"
     },
     {
       "name": "title_bar_fresh",
@@ -42,7 +42,7 @@
     },
     {
       "name": "title_bar_furniture_kitchenware",
-      "value": "Furniture"
+      "value": "家居"
     },
     {
       "name": "title_bar_classification",
@@ -50,11 +50,11 @@
     },
     {
       "name": "search_text",
-      "value": "Children's dining chair"
+      "value": "搜你喜欢的好物"
     },
     {
       "name": "footer_text",
-      "value": "It's been to the end."
+      "value": "已经到底了"
     },
     {
       "name": "username_label",
@@ -171,6 +171,18 @@
     {
       "name": "cancel",
       "value": "取消"
+    },
+    {
+      "name": "title_bar_beauty",
+      "value": "美妆"
+    },
+    {
+      "name": "title_bar_shoes",
+      "value": "鞋靴"
+    },
+    {
+      "name": "title_bar_kids",
+      "value": "亲子"
     }
   ]
 }

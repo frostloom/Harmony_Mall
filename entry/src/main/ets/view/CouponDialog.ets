@@ -1,3 +1,4 @@
+import { Theme as T } from '../common/constants/Theme';
 /*
  * Copyright (c) 2023 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -23,7 +24,7 @@ export default struct CouponDialog {
       Text('恭喜发现隐藏优惠！')
         .fontSize(20)
         .fontWeight(FontWeight.Bold)
-        .fontColor('#D94838')
+        .fontColor(T.accent)
         .margin({ top: 24 })
       
       Image($r('app.media.ic_red_packet'))
@@ -34,7 +35,7 @@ export default struct CouponDialog {
       Text('¥200')
         .fontSize(40)
         .fontWeight(FontWeight.Bold)
-        .fontColor('#D94838')
+        .fontColor(T.accent)
       
       Text('数码产品专属优惠券')
         .fontSize(14)
@@ -42,7 +43,7 @@ export default struct CouponDialog {
         .margin({ bottom: 24 })
         
       Button('立即领取')
-        .backgroundColor('#D94838')
+        .backgroundColor(T.accent)
         .width('80%')
         .height(44)
         .fontSize(16)

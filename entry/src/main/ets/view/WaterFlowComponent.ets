@@ -1,117 +1,149 @@
-/*
- * Copyright (c) 2023 Huawei Device Co., Ltd.
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
-
 import ProductItem from '../viewmodel/ProductItem';
-import router from '@ohos.router';
+import { ProductRow } from '../viewmodel/ProductRow';
+import { ProductFeed, queryProducts } from '../viewmodel/ProductFeed';
 import { WaterFlowDataSource } from '../viewmodel/WaterFlowDataSource';
-import { CommonConstants as Const } from '../common/constants/CommonConstants';
 import { waterFlowData } from '../viewmodel/HomeViewModel';
-import FlowItemComponent from '../view/FlowItemComponent';
+import FlowItemComponent from './FlowItemComponent';
+import { Theme as T } from '../common/constants/Theme';
 
-/**
- * Water flow component.
- *
- * Usage: Directly reference WaterFlowComponent().
- */
+@Builder function EmptyListHeader(): void {}
+
+/** Shared two-column lazy List. The historic filename is kept for existing callers. */
 @Component
 export default struct WaterFlowComponent {
-  @StorageLink('bottomRectHeight') bottomRectHeight: number = 0;
   @Link @Watch('onSearchUpdated') searchKeyword: string;
   @Link @Watch('onSearchUpdated') titleIndex: number;
   @Prop @Watch('onSearchUpdated') sortOrder: string = '';
-  private datasource: WaterFlowDataSource = new WaterFlowDataSource();
-  
-  // Optional scroller for external control (e.g., scroll to top)
+  @Prop @Watch('onSearchUpdated') channelIndex: number = 0;
+  @Prop showHeader: boolean = false;
+  @BuilderParam headerContent: () => void = EmptyListHeader;
   scroller: Scroller = new Scroller();
+  private datasource: WaterFlowDataSource = new WaterFlowDataSource();
+  private feed: ProductFeed = new ProductFeed();
+  private generation: number = 0;
+  private refreshTimer: number = -1;
+  private loadTimer: number = -1;
+  private refreshInFlight: boolean = false;
+  @State private isRefreshing: boolean = false;
+  @State private isLoadingMore: boolean = false;
+  @State private hasMore: boolean = false;
+  @State private resultCount: number = 0;
+  @State private refreshLabel: string = '下拉刷新好物';
 
-  onSearchUpdated() {
-    let filteredData = waterFlowData;
-    // 1. Filter by Keyword
-    if (this.searchKeyword) {
-      const keyword = this.searchKeyword.toLowerCase();
-      filteredData = filteredData.filter((item) => {
-        return item.name.toLowerCase().includes(keyword);
-      });
-    }
-    
-    // 2. Filter by Category (Real)
-    // Index 0 is "All", other indexes show subset based on categoryId
-    if (this.titleIndex > 0) {
-       filteredData = filteredData.filter((item) => {
-          return item.categoryId === this.titleIndex; 
-       });
-    }
+  aboutToAppear(): void { this.resetData(); }
 
-    // 3. Sort by Price
-    if (this.sortOrder) {
-      filteredData.sort((a, b) => {
-        const priceA = parseFloat(a.price.replace('¥', ''));
-        const priceB = parseFloat(b.price.replace('¥', ''));
-        if (this.sortOrder === 'asc') {
-          return priceA - priceB;
-        } else {
-          return priceB - priceA;
-        }
-      });
-    }
+  aboutToDisappear(): void {
+    this.cancelPending();
+  }
 
-    // 无匹配时显示空列表
-    this.datasource.setDataArray(filteredData);
+  private cancelPending(): void {
+    this.generation += 1;
+    if (this.refreshTimer >= 0) clearTimeout(this.refreshTimer);
+    if (this.loadTimer >= 0) clearTimeout(this.loadTimer);
+    this.refreshTimer = -1;
+    this.loadTimer = -1;
+    this.refreshInFlight = false;
+    this.isRefreshing = false;
+    this.isLoadingMore = false;
+  }
+
+  onSearchUpdated(): void {
+    this.resetData();
+    if (!this.showHeader) this.scroller.scrollTo({ xOffset: 0, yOffset: 0 });
+  }
+
+  private resetData(): void {
+    this.cancelPending();
+    const products = queryProducts(waterFlowData, {
+      keyword: this.searchKeyword, category: this.titleIndex, sort: this.sortOrder, channel: this.channelIndex
+    });
+    this.datasource.setDataArray(this.feed.reset(products));
+    this.resultCount = this.feed.totalCount();
+    this.hasMore = this.feed.hasMore();
     this.datasource.notifyDataReload();
   }
-  aboutToAppear() {
-    this.onSearchUpdated();
+
+  private refreshData(): void {
+    if (this.refreshInFlight) return;
+    if (this.loadTimer >= 0) clearTimeout(this.loadTimer);
+    this.isLoadingMore = false;
+    this.refreshInFlight = true;
+    this.isRefreshing = true;
+    const refreshGeneration = ++this.generation;
+    this.refreshTimer = setTimeout(() => {
+      if (refreshGeneration !== this.generation) return;
+      this.resetData();
+      this.refreshLabel = '已更新，继续发现好物';
+    }, 500);
+  }
+
+  private loadNextPage(): void {
+    if (this.isRefreshing || this.isLoadingMore || !this.hasMore) return;
+    this.isLoadingMore = true;
+    const loadGeneration = this.generation;
+    this.loadTimer = setTimeout(() => {
+      if (loadGeneration !== this.generation) return;
+      this.datasource.appendData(this.feed.nextPage());
+      this.datasource.notifyDataReload();
+      this.hasMore = this.feed.hasMore();
+      this.isLoadingMore = false;
+      this.loadTimer = -1;
+    }, 250);
+  }
+
+  private openProduct(item: ProductItem): void {
+    this.getUIContext().getRouter().pushUrl({ url: 'pages/ProductDetailPage', params: { product: item } });
   }
 
   build() {
-    WaterFlow({ scroller: this.scroller, footer: (): void => this.itemFoot() }) {
-      LazyForEach(this.datasource, (item: ProductItem) => {
-        FlowItem() {
-          FlowItemComponent({ item: item })
-            .onClick(() => {
-              router.pushUrl({
-                url: 'pages/ProductDetailPage',
-                params: {
-                  product: item
-                }
-              });
-            })
-
+    Refresh({ refreshing: $$this.isRefreshing, promptText: this.refreshLabel }) {
+      List({ scroller: this.scroller }) {
+        if (this.showHeader) {
+          ListItem() {
+            Column() { this.headerContent() }.width('100%')
+          }.width('100%')
         }
-      }, (item: ProductItem) => JSON.stringify(item))
+        LazyForEach(this.datasource, (row: ProductRow) => {
+          ListItem() {
+            Row({ space: 10 }) {
+              FlowItemComponent({ item: row.first }).layoutWeight(1)
+                .onClick(() => this.openProduct(row.first))
+              if (row.second) {
+                FlowItemComponent({ item: row.second }).layoutWeight(1)
+                  .onClick(() => this.openProduct(row.second as ProductItem))
+              } else {
+                Blank().layoutWeight(1)
+              }
+            }.width('100%').alignItems(VerticalAlign.Top)
+          }.width('100%').padding({ left: 12, right: 12, bottom: 10 })
+        }, (row: ProductRow) => row.key)
+        ListItem() { this.itemFoot() }.width('100%')
+      }
+      .width('100%').height('100%').scrollBar(BarState.Off).cachedCount(2)
+      .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
+      .onReachEnd(() => this.loadNextPage())
     }
-    .layoutWeight(Const.WATER_FLOW_LAYOUT_WEIGHT)
-    .layoutDirection(FlexDirection.Column)
-    .columnsTemplate(Const.WATER_FLOW_COLUMNS_TEMPLATE)
-    .columnsGap($r('app.float.water_flow_columns_gap'))
-    .rowsGap($r('app.float.water_flow_row_gap'))
+    .width('100%').height('100%').backgroundColor(T.background)
+    .onRefreshing(() => this.refreshData())
   }
 
   @Builder
   itemFoot() {
     Column() {
-      Text($r('app.string.footer_text'))
-        .fontColor(Color.Gray)
-        .fontSize($r('app.float.footer_text_size'))
-        .width(Const.FULL_WIDTH)
-        .height($r('app.float.footer_text_height'))
-        .textAlign(TextAlign.Center)
-    }
-    .margin({
-      top: $r('app.float.water_flow_row_gap'),
-      bottom: this.getUIContext().px2vp(this.bottomRectHeight)
-    })
+      if (this.resultCount === 0) {
+        Text('没有找到相关商品').fontSize(13).fontColor(T.muted).height(84)
+      } else if (this.isLoadingMore) {
+        Row({ space: 8 }) {
+          LoadingProgress().width(16).height(16).color(T.accent)
+          Text('正在加载更多好物').fontSize(12).fontColor(T.muted)
+        }.height(48).justifyContent(FlexAlign.Center)
+      } else if (this.hasMore) {
+        Text('上拉加载更多').fontSize(12).fontColor(T.subtle).height(48)
+          .textAlign(TextAlign.Center).onClick(() => this.loadNextPage())
+      } else {
+        Text('已经到底了').fontSize(12).fontColor(T.subtle).height(48)
+          .textAlign(TextAlign.Center)
+      }
+    }.width('100%').padding({ bottom: 12 })
   }
 }

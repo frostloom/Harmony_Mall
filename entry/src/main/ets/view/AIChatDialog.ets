@@ -1,3 +1,4 @@
+import { Theme as T } from '../common/constants/Theme';
 /*
  * Copyright (c) 2023 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -120,8 +121,8 @@ export default struct AIChatDialog {
         }
         .width('100%')
         .padding(16)
-        .border({ width: { bottom: 1 }, color: '#FFE4EC' })
-        .backgroundColor('#FFF0F5')
+        .border({ width: { bottom: 1 }, color: T.accentSoft })
+        .backgroundColor(T.accentSoft)
         .borderRadius({ topLeft: 16, topRight: 16 })
 
         // Chat List
@@ -134,8 +135,8 @@ export default struct AIChatDialog {
                   Row() {
                     Blank()
                     Text(msg.content)
-                      .backgroundColor('#FFB6C1')
-                      .fontColor('#5D3A4A')
+                      .backgroundColor(T.accentSoft)
+                      .fontColor(T.text)
                       .padding(12)
                       .borderRadius({ topLeft: 16, topRight: 0, bottomLeft: 16, bottomRight: 16 })
                       .margin({ bottom: 8 })
@@ -150,7 +151,7 @@ export default struct AIChatDialog {
                         .height(32)
                         .borderRadius(16)
                         .margin({ right: 8 })
-                        .backgroundColor('#F0F0F0')
+                        .backgroundColor(T.border)
 
                       Text(msg.content)
                         .backgroundColor('#E8F5E9')
@@ -192,15 +193,15 @@ export default struct AIChatDialog {
                                  if (item.promotion) {
                                    Text(item.promotion)
                                      .fontSize(10)
-                                     .fontColor('#999999')
-                                     .backgroundColor('#F5F5F5')
+                                     .fontColor(T.subtle)
+                                     .backgroundColor(T.background)
                                      .padding({ left: 4, right: 4, top: 2, bottom: 2 })
                                      .borderRadius(4)
                                  }
                                  Text('现货') // Example static tag
                                    .fontSize(10)
-                                   .fontColor('#999999')
-                                   .backgroundColor('#F5F5F5')
+                                   .fontColor(T.subtle)
+                                   .backgroundColor(T.background)
                                    .padding({ left: 4, right: 4, top: 2, bottom: 2 })
                                    .borderRadius(4)
                                }
@@ -261,12 +262,12 @@ export default struct AIChatDialog {
                    .height(32)
                    .borderRadius(16)
                    .margin({ right: 8 })
-                   .backgroundColor('#F0F0F0')
+                   .backgroundColor(T.border)
                  
                  Text('AI 正在思考中...')
                    .fontSize(14)
                    .fontColor(Color.Gray)
-                   .backgroundColor('#F1F3F5')
+                   .backgroundColor(T.background)
                    .padding(12)
                    .borderRadius({ topLeft: 0, topRight: 16, bottomLeft: 16, bottomRight: 16 })
                }
@@ -285,7 +286,7 @@ export default struct AIChatDialog {
           TextInput({ text: this.inputText, placeholder: '想买点什么？(试试 "推荐手机")' })
             .layoutWeight(1)
             .height(40)
-            .backgroundColor('#F5F5F5')
+            .backgroundColor(T.background)
             .borderRadius(20)
             .padding({ left: 16 })
             .onChange((value) => {
@@ -298,7 +299,7 @@ export default struct AIChatDialog {
           Button('发送')
             .height(36)
             .fontSize(14)
-            .backgroundColor('#FF9CAD')
+            .backgroundColor(T.accent)
             .borderRadius(18)
             .margin({ left: 8 })
             .onClick(() => {
@@ -308,7 +309,7 @@ export default struct AIChatDialog {
         .width('100%')
         .padding({ left: 16, right: 16, top: 8, bottom: 8 })
         .backgroundColor(Color.White)
-        .border({ width: { top: 1 }, color: '#F1F3F5' })
+        .border({ width: { top: 1 }, color: T.background })
 
       }
       .width('90%')

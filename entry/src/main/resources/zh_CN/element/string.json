@@ -10,11 +10,11 @@
     },
     {
       "name": "EntryAbility_label",
-      "value": "鸿蒙商城离线测试"
+      "value": "橙白商城"
     },
     {
       "name": "title_bar_homepage",
-      "value": "首页"
+      "value": "精选"
     },
     {
       "name": "title_bar_phone",
@@ -30,7 +30,7 @@
     },
     {
       "name": "title_bar_men_wear",
-      "value": "男装"
+      "value": "服饰"
     },
     {
       "name": "title_bar_fresh",
@@ -38,7 +38,7 @@
     },
     {
       "name": "title_bar_furniture_kitchenware",
-      "value": "家具厨具"
+      "value": "家居"
     },
     {
       "name": "title_bar_classification",
@@ -46,11 +46,23 @@
     },
     {
       "name": "search_text",
-      "value": "儿童餐椅"
+      "value": "搜你喜欢的好物"
     },
     {
       "name": "footer_text",
       "value": "已经到底了"
+    },
+    {
+      "name": "title_bar_beauty",
+      "value": "美妆"
+    },
+    {
+      "name": "title_bar_shoes",
+      "value": "鞋靴"
+    },
+    {
+      "name": "title_bar_kids",
+      "value": "亲子"
     }
   ]
 }

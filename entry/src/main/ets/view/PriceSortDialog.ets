@@ -1,3 +1,4 @@
+import { Theme as T } from '../common/constants/Theme';
 /*
  * Copyright (c) 2023 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -23,7 +24,7 @@ export default struct PriceSortDialog {
       // Option: Low to High
       Text('价格从低到高')
         .fontSize(16)
-        .fontColor(this.sortOrder === 'asc' ? '#FF6B9D' : '#333333')
+        .fontColor(this.sortOrder === 'asc' ? T.accent : T.text)
         .width('100%')
         .textAlign(TextAlign.Center)
         .padding({ top: 16, bottom: 16 })
@@ -32,12 +33,12 @@ export default struct PriceSortDialog {
           this.controller.close();
         })
 
-      Divider().color('#F5F5F5')
+      Divider().color(T.background)
 
       // Option: High to Low
       Text('价格从高到低')
         .fontSize(16)
-        .fontColor(this.sortOrder === 'desc' ? '#FF6B9D' : '#333333')
+        .fontColor(this.sortOrder === 'desc' ? T.accent : T.text)
         .width('100%')
         .textAlign(TextAlign.Center)
         .padding({ top: 16, bottom: 16 })
@@ -46,12 +47,12 @@ export default struct PriceSortDialog {
           this.controller.close();
         })
         
-      Divider().color('#F5F5F5')
+      Divider().color(T.background)
         
       // Cancel / Close
       Text('取消')
         .fontSize(16)
-        .fontColor('#999999')
+        .fontColor(T.subtle)
         .width('100%')
         .textAlign(TextAlign.Center)
         .padding({ top: 16, bottom: 16 })

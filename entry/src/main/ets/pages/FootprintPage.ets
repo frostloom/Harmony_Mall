@@ -1,3 +1,4 @@
+import { Theme as T } from '../common/constants/Theme';
 /*
  * Footprint Page - Display user's browsing history
  */
@@ -107,7 +108,7 @@ struct FootprintPage {
         Text('←')
           .fontSize(26)
           .fontWeight(FontWeight.Bold)
-          .fontColor('#5A3E5E')
+          .fontColor(T.text)
           .width(40)
           .height(40)
           .textAlign(TextAlign.Center)
@@ -119,13 +120,13 @@ struct FootprintPage {
         Text('我的足迹')
           .fontSize(20)
           .fontWeight(FontWeight.Bold)
-          .fontColor('#5A3E5E')
+          .fontColor(T.text)
           .layoutWeight(1)
           .margin({ left: 8 })
 
         Text('清空')
           .fontSize(14)
-          .fontColor('#FF6B9D')
+          .fontColor(T.accent)
           .padding({ left: 12, right: 16 })
           .onClick(() => {
             this.clearAll();
@@ -140,8 +141,8 @@ struct FootprintPage {
     .linearGradient({
       angle: 135,
       colors: [
-        ['#FFE5F1', 0],
-        ['#FFF6E6', 1]
+        [T.background, 0],
+        [T.background, 1]
       ]
     })
     .borderRadius({ bottomLeft: 24, bottomRight: 24 })
@@ -157,7 +158,7 @@ struct FootprintPage {
 
       Text('暂无足迹')
         .fontSize(16)
-        .fontColor('#888888')
+        .fontColor(T.subtle)
         .margin({ bottom: 8 })
 
       Text('去逛逛，发现好物吧～')
@@ -183,25 +184,25 @@ struct FootprintPage {
           .height(90)
           .objectFit(ImageFit.Contain)
           .borderRadius(8)
-          .backgroundColor('#F6F6F6')
+          .backgroundColor(T.background)
 
         Column() {
           Text(this.getProduct(item.productId)?.name || item.productName)
             .fontSize(15)
             .fontWeight(FontWeight.Bold)
-            .fontColor('#333333')
+            .fontColor(T.text)
             .maxLines(2)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
 
           Text(this.getProduct(item.productId)?.price || item.price)
             .fontSize(18)
-            .fontColor('#FF6B9D')
+            .fontColor(T.accent)
             .fontWeight(FontWeight.Bold)
             .margin({ top: 8 })
 
           Text(`浏览于 ${this.getTimeText(item.timestamp)}`)
             .fontSize(12)
-            .fontColor('#999999')
+            .fontColor(T.subtle)
             .margin({ top: 6 })
         }
         .layoutWeight(1)
@@ -216,9 +217,9 @@ struct FootprintPage {
       Row() {
         Text('删除记录')
           .fontSize(13)
-          .fontColor('#FF6B9D')
+          .fontColor(T.accent)
           .padding({ left: 12, right: 12, top: 6, bottom: 6 })
-          .backgroundColor('#FFE7F1')
+          .backgroundColor(T.accentSoft)
           .borderRadius(12)
           .onClick(() => {
             this.deleteItem(item.productId);
@@ -258,6 +259,6 @@ struct FootprintPage {
     }
     .width(Const.FULL_WIDTH)
     .height(Const.FULL_HEIGHT)
-    .backgroundColor('#F7F8FA')
+    .backgroundColor(T.background)
   }
 }

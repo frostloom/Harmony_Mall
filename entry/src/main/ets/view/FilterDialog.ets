@@ -1,3 +1,4 @@
+import { Theme as T } from '../common/constants/Theme';
 /*
  * Copyright (c) 2023 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -32,7 +33,7 @@ export default struct FilterDialog {
         Text('全部筛选')
           .fontSize(18)
           .fontWeight(FontWeight.Bold)
-          .fontColor('#333333')
+          .fontColor(T.text)
         Blank()
         Image($r('app.media.ic_public_cancel'))
           .width(20)
@@ -51,7 +52,7 @@ export default struct FilterDialog {
           Text('分类')
             .fontSize(16)
             .fontWeight(FontWeight.Bold)
-            .fontColor('#333333')
+            .fontColor(T.text)
             .width('100%')
             .margin({ top: 12, bottom: 12 })
 
@@ -66,8 +67,8 @@ export default struct FilterDialog {
               if (index > 0) {
                 Text(item)
                   .fontSize(14)
-                  .fontColor(this.tempSelectedIndex === index ? '#FF6B9D' : '#666666')
-                  .backgroundColor(this.tempSelectedIndex === index ? '#FFF0F5' : '#F5F5F5')
+                  .fontColor(this.tempSelectedIndex === index ? T.accent : T.muted)
+                  .backgroundColor(this.tempSelectedIndex === index ? T.accentSoft : T.background)
                   .padding({ top: 8, bottom: 8, left: 16, right: 16 })
                   .borderRadius(16)
                   .margin({ right: 12, bottom: 12 })
@@ -78,7 +79,7 @@ export default struct FilterDialog {
                        this.tempSelectedIndex = index;
                     }
                   })
-                  .border({ width: 1, color: this.tempSelectedIndex === index ? '#FF6B9D' : 'transparent' })
+                  .border({ width: 1, color: this.tempSelectedIndex === index ? T.accent : 'transparent' })
               }
             }, (item: Resource) => JSON.stringify(item))
           }
@@ -91,8 +92,8 @@ export default struct FilterDialog {
       Row() {
         Button('清空筛选')
           .type(ButtonType.Normal)
-          .backgroundColor('#F5F5F5')
-          .fontColor('#666666')
+          .backgroundColor(T.background)
+          .fontColor(T.muted)
           .fontSize(16)
           .layoutWeight(1)
           .height(44)
@@ -104,7 +105,7 @@ export default struct FilterDialog {
 
         Button('确定')
           .type(ButtonType.Normal)
-          .backgroundColor('#FF6600') // Orange-ish
+          .backgroundColor(T.accent) // Orange-ish
           .fontColor(Color.White)
           .fontSize(16)
           .layoutWeight(1)

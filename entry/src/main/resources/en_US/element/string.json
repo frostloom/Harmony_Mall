@@ -11,9 +11,10 @@
     {
       "name": "EntryAbility_label",
       "value": "WaterFlow Offline Test"
-    },  {
+    },
+    {
       "name": "title_bar_homepage",
-      "value": "Home"
+      "value": "Featured"
     },
     {
       "name": "title_bar_phone",
@@ -29,7 +30,7 @@
     },
     {
       "name": "title_bar_men_wear",
-      "value": "Menswear"
+      "value": "Fashion"
     },
     {
       "name": "title_bar_fresh",
@@ -45,11 +46,23 @@
     },
     {
       "name": "search_text",
-      "value": "Children's dining chair"
+      "value": "Search your everyday favorites"
     },
     {
       "name": "footer_text",
       "value": "It's been to the end."
+    },
+    {
+      "name": "title_bar_beauty",
+      "value": "美妆"
+    },
+    {
+      "name": "title_bar_shoes",
+      "value": "鞋靴"
+    },
+    {
+      "name": "title_bar_kids",
+      "value": "亲子"
     }
   ]
 }

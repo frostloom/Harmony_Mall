@@ -1,3 +1,4 @@
+import { Theme as T } from '../common/constants/Theme';
 /**
  * User profile page - View other user's profile information.
  * Redesigned with cute macaron style matching ProfilePage.
@@ -386,7 +387,7 @@ export struct UserProfilePage {
         Text('←')
           .fontSize(28)
           .fontWeight(FontWeight.Bold)
-          .fontColor('#333333')
+          .fontColor(T.text)
           .width(40)
           .height(40)
           .textAlign(TextAlign.Center)
@@ -395,7 +396,7 @@ export struct UserProfilePage {
         Text(this.isOwnProfile ? '个人中心' : `${this.nickname !== '未设置' ? this.nickname : this.targetUsername}的主页`)
           .fontSize(18)
           .fontWeight(FontWeight.Bold)
-          .fontColor('#333333')
+          .fontColor(T.text)
           .layoutWeight(1)
           .textAlign(TextAlign.Center)
           .margin({ right: 40 })
@@ -441,7 +442,7 @@ export struct UserProfilePage {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor('#F7F8FA')
+    .backgroundColor(T.background)
   }
 
   @Builder
@@ -471,19 +472,19 @@ export struct UserProfilePage {
         Text(this.nickname !== '未设置' ? this.nickname : this.targetUsername)
           .fontSize(22)
           .fontWeight(FontWeight.Bold)
-          .fontColor('#222222')
+          .fontColor(T.text)
           .margin({ top: 12 })
 
         if (this.nickname !== '未设置' && this.nickname !== this.targetUsername) {
           Text(`@${this.targetUsername}`)
             .fontSize(13)
-            .fontColor('#666666')
+            .fontColor(T.muted)
             .margin({ top: 4 })
         }
 
         // Tag Pills
         Row() {
-          this.TagPill(`LV${this.memberLevel}`, '#FFE7F1', '#FF5A99')
+          this.TagPill(`LV${this.memberLevel}`, T.accentSoft, T.accent)
           this.TagPill(`积分 ${this.points}`, '#D8F6FF', '#38B0E8')
         }
         .margin({ top: 10 })
@@ -519,15 +520,15 @@ export struct UserProfilePage {
         Text(`${this.followerCount}`)
           .fontSize(19)
           .fontWeight(FontWeight.Bold)
-          .fontColor('#333333')
+          .fontColor(T.text)
         Text('粉丝')
           .fontSize(12)
-          .fontColor('#777777')
+          .fontColor(T.muted)
           .margin({ top: 4 })
       }
       .width('28%')
       .padding({ top: 14, bottom: 14 })
-      .backgroundColor('#FFF3F8')
+      .backgroundColor(T.background)
       .borderRadius(14)
       .shadow({ color: 'rgba(0,0,0,0.05)', radius: 12, offsetY: 6 })
       .justifyContent(FlexAlign.Center)
@@ -538,10 +539,10 @@ export struct UserProfilePage {
         Text(`${this.allComments.length}`)
           .fontSize(19)
           .fontWeight(FontWeight.Bold)
-          .fontColor('#333333')
+          .fontColor(T.text)
         Text('评论')
           .fontSize(12)
-          .fontColor('#777777')
+          .fontColor(T.muted)
           .margin({ top: 4 })
       }
       .width('28%')
@@ -557,15 +558,15 @@ export struct UserProfilePage {
         Text(`${this.allFavorites.length}`)
           .fontSize(19)
           .fontWeight(FontWeight.Bold)
-          .fontColor('#333333')
+          .fontColor(T.text)
         Text('收藏')
           .fontSize(12)
-          .fontColor('#777777')
+          .fontColor(T.muted)
           .margin({ top: 4 })
       }
       .width('28%')
       .padding({ top: 14, bottom: 14 })
-      .backgroundColor('#FFF6E5')
+      .backgroundColor(T.hero)
       .borderRadius(14)
 
       .shadow({ color: 'rgba(0,0,0,0.05)', radius: 12, offsetY: 6 })
@@ -584,10 +585,10 @@ export struct UserProfilePage {
       Text(value)
         .fontSize(19)
         .fontWeight(FontWeight.Bold)
-        .fontColor('#333333')
+        .fontColor(T.text)
       Text(label)
         .fontSize(12)
-        .fontColor('#777777')
+        .fontColor(T.muted)
         .margin({ top: 4 })
     }
     .width('28%')
@@ -605,7 +606,7 @@ export struct UserProfilePage {
       Button('发送消息')
         .layoutWeight(1)
         .height(42)
-        .backgroundColor('#FF6B9D')
+        .backgroundColor(T.accent)
         .fontColor(Color.White)
         .fontSize(14)
         .fontWeight(FontWeight.Medium)
@@ -616,12 +617,12 @@ export struct UserProfilePage {
       Button(this.isFollowing ? '已关注' : '+ 关注')
         .layoutWeight(1)
         .height(42)
-        .backgroundColor(this.isFollowing ? '#E8E8E8' : Color.White)
-        .fontColor(this.isFollowing ? '#666666' : '#FF6B9D')
+        .backgroundColor(this.isFollowing ? T.border : Color.White)
+        .fontColor(this.isFollowing ? T.muted : T.accent)
         .fontSize(14)
         .fontWeight(FontWeight.Medium)
         .borderRadius(12)
-        .border({ width: this.isFollowing ? 0 : 1, color: '#FF6B9D' })
+        .border({ width: this.isFollowing ? 0 : 1, color: T.accent })
         .margin({ left: 12 })
         .onClick(() => this.handleFollowUser())
     }
@@ -635,7 +636,7 @@ export struct UserProfilePage {
       Text('基本资料')
         .fontSize(16)
         .fontWeight(FontWeight.Bold)
-        .fontColor('#333333')
+        .fontColor(T.text)
         .width('100%')
         .padding({ left: 16, top: 14, bottom: 10 })
 
@@ -656,11 +657,11 @@ export struct UserProfilePage {
     Row() {
       Text(label)
         .fontSize(14)
-        .fontColor('#666666')
+        .fontColor(T.muted)
         .layoutWeight(1)
       Text(value)
         .fontSize(14)
-        .fontColor('#333333')
+        .fontColor(T.text)
         .fontWeight(FontWeight.Medium)
     }
     .width('100%')
@@ -673,7 +674,7 @@ export struct UserProfilePage {
       Text('会员信息')
         .fontSize(16)
         .fontWeight(FontWeight.Bold)
-        .fontColor('#333333')
+        .fontColor(T.text)
         .width('100%')
         .padding({ left: 16, top: 14, bottom: 10 })
 
@@ -685,7 +686,7 @@ export struct UserProfilePage {
             .fontColor('#BA68C8')
           Text('等级')
             .fontSize(12)
-            .fontColor('#999999')
+            .fontColor(T.subtle)
             .margin({ top: 4 })
         }
         .layoutWeight(1)
@@ -698,7 +699,7 @@ export struct UserProfilePage {
             .fontColor('#BA68C8')
           Text('积分')
             .fontSize(12)
-            .fontColor('#999999')
+            .fontColor(T.subtle)
             .margin({ top: 4 })
         }
         .layoutWeight(1)
@@ -711,7 +712,7 @@ export struct UserProfilePage {
             .fontColor('#BA68C8')
           Text('粉丝')
             .fontSize(12)
-            .fontColor('#999999')
+            .fontColor(T.subtle)
             .margin({ top: 4 })
         }
         .layoutWeight(1)
@@ -734,9 +735,9 @@ export struct UserProfilePage {
         Text('评论')
           .fontSize(14)
           .fontWeight(FontWeight.Medium)
-          .fontColor(this.selectedTab === 1 ? Color.White : '#333333')
+          .fontColor(this.selectedTab === 1 ? Color.White : T.text)
           .padding({ left: 24, right: 24, top: 10, bottom: 10 })
-          .backgroundColor(this.selectedTab === 1 ? '#FF6B9D' : '#F0F0F0')
+          .backgroundColor(this.selectedTab === 1 ? T.accent : T.border)
           .borderRadius(20)
           .onClick(() => {
             this.selectedTab = 1;
@@ -746,9 +747,9 @@ export struct UserProfilePage {
         Text('收藏')
           .fontSize(14)
           .fontWeight(FontWeight.Medium)
-          .fontColor(this.selectedTab === 2 ? Color.White : '#333333')
+          .fontColor(this.selectedTab === 2 ? Color.White : T.text)
           .padding({ left: 24, right: 24, top: 10, bottom: 10 })
-          .backgroundColor(this.selectedTab === 2 ? '#FF6B9D' : '#F0F0F0')
+          .backgroundColor(this.selectedTab === 2 ? T.accent : T.border)
           .borderRadius(20)
           .margin({ left: 12 })
           .onClick(() => {
@@ -784,7 +785,7 @@ export struct UserProfilePage {
     } else if (this.allComments.length === 0) {
       Text('暂无评论')
         .fontSize(14)
-        .fontColor('#999999')
+        .fontColor(T.subtle)
         .margin({ top: 20, bottom: 20 })
         .width('100%')
         .textAlign(TextAlign.Center)
@@ -796,11 +797,11 @@ export struct UserProfilePage {
               Text(comment.nickname || comment.username)
                 .fontSize(13)
                 .fontWeight(FontWeight.Medium)
-                .fontColor('#333333')
+                .fontColor(T.text)
               
               Text(new Date(comment.timestamp ?? 0).toLocaleDateString())
                 .fontSize(12)
-                .fontColor('#999999')
+                .fontColor(T.subtle)
                 .layoutWeight(1)
                 .textAlign(TextAlign.End)
             }
@@ -809,26 +810,26 @@ export struct UserProfilePage {
 
             Text(comment.content)
               .fontSize(13)
-              .fontColor('#666666')
+              .fontColor(T.muted)
               .lineHeight(20)
               .width('100%')
 
             Row() {
               Text(`👍 ${comment.likes ?? 0}`)
                 .fontSize(12)
-                .fontColor('#999999')
+                .fontColor(T.subtle)
                 .margin({ right: 12 })
 
               Text(`💬 ${(comment.replies?.length ?? 0)}`)
                 .fontSize(12)
-                .fontColor('#999999')
+                .fontColor(T.subtle)
             }
             .width('100%')
             .margin({ top: 8 })
           }
           .width('100%')
           .padding(16)
-          .backgroundColor('#FAFAFA')
+          .backgroundColor(T.background)
           .borderRadius(12)
           .margin({ bottom: 8 })
           .onClick(() => {
@@ -847,7 +848,7 @@ export struct UserProfilePage {
             }
             Text(this.loadingMoreComments ? '加载中...' : `加载更多 (${this.allComments.length - this.commentsLoaded})`)
               .fontSize(13)
-              .fontColor('#FF6B9D')
+              .fontColor(T.accent)
           }
           .width('100%')
           .justifyContent(FlexAlign.Center)
@@ -858,7 +859,7 @@ export struct UserProfilePage {
         } else if (this.userComments.length > 0) {
           Text('已加载全部评论')
             .fontSize(12)
-            .fontColor('#CCCCCC')
+            .fontColor(T.border)
             .width('100%')
             .textAlign(TextAlign.Center)
             .padding({ top: 12, bottom: 16 })
@@ -879,7 +880,7 @@ export struct UserProfilePage {
     } else if (this.allFavorites.length === 0) {
       Text('暂无收藏')
         .fontSize(14)
-        .fontColor('#999999')
+        .fontColor(T.subtle)
         .margin({ top: 20, bottom: 20 })
         .width('100%')
         .textAlign(TextAlign.Center)
@@ -893,24 +894,24 @@ export struct UserProfilePage {
               .borderRadius(8)
               .objectFit(ImageFit.Contain)
               .margin({ right: 12 })
-              .backgroundColor('#F5F5F5')
+              .backgroundColor(T.background)
 
             Column() {
               Text(this.getProduct(favorite.productId)?.name || favorite.productName)
                 .fontSize(13)
                 .fontWeight(FontWeight.Medium)
-                .fontColor('#333333')
+                .fontColor(T.text)
                 .maxLines(2)
 
               Text(this.getProduct(favorite.productId)?.price || favorite.price)
                 .fontSize(14)
-                .fontColor('#FF6B9D')
+                .fontColor(T.accent)
                 .fontWeight(FontWeight.Bold)
                 .margin({ top: 4 })
 
               Text(new Date(favorite.timestamp).toLocaleDateString())
                 .fontSize(11)
-                .fontColor('#999999')
+                .fontColor(T.subtle)
                 .margin({ top: 4 })
             }
             .layoutWeight(1)
@@ -918,7 +919,7 @@ export struct UserProfilePage {
           }
           .width('100%')
           .padding(12)
-          .backgroundColor('#FAFAFA')
+          .backgroundColor(T.background)
           .borderRadius(12)
           .margin({ bottom: 8 })
           .onClick(() => {
@@ -937,7 +938,7 @@ export struct UserProfilePage {
             }
             Text(this.loadingMoreFavorites ? '加载中...' : `加载更多 (${this.allFavorites.length - this.favoritesLoaded})`)
               .fontSize(13)
-              .fontColor('#FF6B9D')
+              .fontColor(T.accent)
           }
           .width('100%')
           .justifyContent(FlexAlign.Center)
@@ -948,7 +949,7 @@ export struct UserProfilePage {
         } else if (this.userFavorites.length > 0) {
           Text('已加载全部收藏')
             .fontSize(12)
-            .fontColor('#CCCCCC')
+            .fontColor(T.border)
             .width('100%')
             .textAlign(TextAlign.Center)
             .padding({ top: 12, bottom: 16 })

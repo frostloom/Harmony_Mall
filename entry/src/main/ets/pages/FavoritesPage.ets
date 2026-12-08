@@ -1,3 +1,4 @@
+import { Theme as T } from '../common/constants/Theme';
 /*
  * Favorites Page - Display user's favorite products
  */
@@ -80,7 +81,7 @@ struct FavoritesPage {
           Text('←')
             .fontSize(26)
             .fontWeight(FontWeight.Bold)
-            .fontColor('#5A3E5E')
+            .fontColor(T.text)
             .width(40)
             .height(40)
             .textAlign(TextAlign.Center)
@@ -92,7 +93,7 @@ struct FavoritesPage {
           Text('我的收藏')
             .fontSize(20)
             .fontWeight(FontWeight.Bold)
-            .fontColor('#5A3E5E')
+            .fontColor(T.text)
             .margin({ left: 8 })
         }
         .width(Const.FULL_WIDTH)
@@ -104,8 +105,8 @@ struct FavoritesPage {
       .linearGradient({
         angle: 135,
         colors: [
-          ['#FFE5F1', 0],
-          ['#FFF6E6', 1]
+          [T.background, 0],
+          [T.background, 1]
         ]
       })
       .borderRadius({ bottomLeft: 24, bottomRight: 24 })
@@ -123,19 +124,19 @@ struct FavoritesPage {
                     .height(90)
                     .objectFit(ImageFit.Contain)
                     .borderRadius(8)
-                    .backgroundColor('#F6F6F6')
+                    .backgroundColor(T.background)
 
                   Column() {
                     Text(this.getProduct(favorite.productId)?.name || favorite.productName)
                       .fontSize(15)
                       .fontWeight(FontWeight.Bold)
-                      .fontColor('#333333')
+                      .fontColor(T.text)
                       .maxLines(2)
                       .textOverflow({ overflow: TextOverflow.Ellipsis })
 
                     Text(this.getProduct(favorite.productId)?.price || favorite.price)
                       .fontSize(18)
-                      .fontColor('#FF6B9D')
+                      .fontColor(T.accent)
                       .fontWeight(FontWeight.Bold)
                       .margin({ top: 8 })
                   }
@@ -152,9 +153,9 @@ struct FavoritesPage {
                 Row() {
                   Text('取消收藏')
                     .fontSize(13)
-                    .fontColor('#FF6B9D')
+                    .fontColor(T.accent)
                     .padding({ left: 12, right: 12, top: 6, bottom: 6 })
-                    .backgroundColor('#FFE7F1')
+                    .backgroundColor(T.accentSoft)
                     .borderRadius(12)
                     .onClick(() => {
                       this.handleRemoveFavorite(favorite.productId);
@@ -182,13 +183,13 @@ struct FavoritesPage {
           Image($r('app.media.ic_favorite'))
             .width(90)
             .height(90)
-            .fillColor('#FF6B9D')
+            .fillColor(T.accent)
             .opacity(0.2)
             .margin({ bottom: 16 })
 
           Text('暂无收藏')
             .fontSize(16)
-            .fontColor('#888888')
+            .fontColor(T.subtle)
             .margin({ bottom: 8 })
 
           Text('去逛逛，收藏心动好物吧～')
@@ -203,6 +204,6 @@ struct FavoritesPage {
     }
     .width(Const.FULL_WIDTH)
     .height(Const.FULL_HEIGHT)
-    .backgroundColor('#F7F8FA')
+    .backgroundColor(T.background)
   }
 }

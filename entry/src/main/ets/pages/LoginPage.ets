@@ -1,3 +1,4 @@
+import { Theme as T } from '../common/constants/Theme';
 /*
  * Copyright (c) 2023 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -47,8 +48,8 @@ struct LoginPage {
       .linearGradient({
         angle: 135,
         colors: [
-          ['#FFE5F1', 0],
-          ['#FFF6E6', 1]
+          [T.background, 0],
+          [T.background, 1]
         ]
       })
       .borderRadius({ bottomLeft: 24, bottomRight: 24 })
@@ -61,15 +62,15 @@ struct LoginPage {
           .margin({ top: 40, bottom: 20 })
           .borderRadius(20)
 
-        Text('鸿蒙商城')
+        Text('橙白商城')
           .fontSize(28)
           .fontWeight(FontWeight.Bold)
-          .fontColor('#5A3E5E')
+          .fontColor(T.text)
           .margin({ bottom: 10 })
 
-        Text('欢迎使用')
+        Text('好物与日常，刚刚好')
           .fontSize(16)
-          .fontColor('#999999')
+          .fontColor(T.subtle)
       }
 
       // Login Form
@@ -142,7 +143,7 @@ struct LoginPage {
         Column() {
           Text('提示：首次使用请先注册账号')
             .fontSize(12)
-            .fontColor('#999999')
+            .fontColor(T.subtle)
             .margin({ top: 40 })
         }
       }

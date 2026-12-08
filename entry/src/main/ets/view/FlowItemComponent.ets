@@ -1,175 +1,67 @@
-/*
- * Copyright (c) 2023 Huawei Device Co., Ltd.
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
-
-import { CommonConstants as Const } from '../common/constants/CommonConstants';
 import ProductItem from '../viewmodel/ProductItem';
 import { waterFlowData } from '../viewmodel/HomeViewModel';
 import { FavoritesManager } from '../common/utils/FavoritesManager';
 import { UserManager } from '../common/utils/UserManager';
+import { Theme as T } from '../common/constants/Theme';
 
-/**
- * Flow item component.
- * Usage: This component is used in FlowItem.
- */
 @Component
 export default struct FlowItemComponent {
   item: ProductItem = waterFlowData[0];
   @State isFavorited: boolean = false;
   @State currentUsername: string = '';
-  
-  // Watch for global updates
-  @StorageProp('favoriteUpdateTrigger') @Watch('onFavoriteChange') trigger: number = 0;
+  @StorageProp('favoriteUpdateTrigger') @Watch('checkStatus') trigger: number = 0;
 
   async aboutToAppear(): Promise<void> {
     const user = await UserManager.getCurrentUser();
-    if (user) {
-      this.currentUsername = user.username;
-      this.checkStatus();
-    }
-  }
-
-  onFavoriteChange() {
+    this.currentUsername = user?.username || '';
     this.checkStatus();
   }
 
-  checkStatus() {
-    if (this.item.id) {
-       // 使用同步方法从内存缓存检查
-       this.isFavorited = FavoritesManager.isFavoritedSync(this.item.id);
-    }
+  checkStatus(): void {
+    this.isFavorited = this.item.id ? FavoritesManager.isFavoritedSync(this.item.id) : false;
   }
 
   async toggleFavorite(): Promise<void> {
-    console.info('FlowItemComponent: toggleFavorite clicked, itemId:', this.item?.id, 'username:', this.currentUsername);
     if (!this.currentUsername || !this.item.id) {
-      console.info('FlowItemComponent: User not logged in or product has no ID, username:', this.currentUsername, 'itemId:', this.item?.id);
+      this.getUIContext().getPromptAction().showToast({ message: '登录后可收藏好物' });
       return;
     }
-
-    // Convert Resource to string for storage
-    const imageUrl = JSON.stringify(this.item.image_url);
-    console.info('FlowItemComponent: isFavorited:', this.isFavorited);
-
-    if (this.isFavorited) {
-      console.info('FlowItemComponent: Calling removeFavorite...');
-      const success = await FavoritesManager.removeFavorite(this.item.id, this.currentUsername);
-      console.info('FlowItemComponent: removeFavorite result:', success);
-      if (success) {
-        this.isFavorited = false;
-        console.info('FlowItemComponent: Removed from favorites');
-      }
-    } else {
-      console.info('FlowItemComponent: Calling addFavorite...');
-      const success = await FavoritesManager.addFavorite(
-        this.item.id,
-        this.item.name,
-        this.item.price,
-        imageUrl,
-        this.currentUsername
-      );
-      console.info('FlowItemComponent: addFavorite result:', success);
-      if (success) {
-        this.isFavorited = true;
-        console.info('FlowItemComponent: Added to favorites');
-      }
+    const success = this.isFavorited ?
+      await FavoritesManager.removeFavorite(this.item.id, this.currentUsername) :
+      await FavoritesManager.addFavorite(this.item.id, this.item.name, this.item.price,
+        JSON.stringify(this.item.image_url), this.currentUsername);
+    if (success) {
+      this.checkStatus();
     }
   }
 
   build() {
     Column() {
       Stack({ alignContent: Alignment.TopEnd }) {
-        Image(this.item?.image_url)
-          .width($r('app.float.product_image_size'))
-          .height($r('app.float.product_image_size'))
-          .objectFit(ImageFit.Contain)
-          .margin({
-            top: $r('app.float.water_flow_image_top'),
-            bottom: $r('app.float.water_flow_image_bottom')
-          })
-
-        // Favorite star icon
-        Text(this.isFavorited ? '★' : '☆')
-          .fontSize(24)
-          .fontColor(this.isFavorited ? '#FFD700' : '#CCCCCC')
-          .margin({ top: 8, right: 8 })
-          .onClick(() => {
-            this.toggleFavorite();
-          })
-      }
-      .width($r('app.float.product_image_size'))
-      Text(this.item?.name)
-        .fontSize($r('app.float.small_font_size'))
-        .fontColor(Color.Black)
-        .fontWeight(FontWeight.Normal)
-        .alignSelf(ItemAlign.Start)
-      Text(this.item?.discount)
-        .fontSize($r('app.float.smaller_font_size'))
-        .fontColor(Color.Black)
-        .fontWeight(FontWeight.Normal)
-        .opacity(Const.SIXTY_OPACITY)
-        .alignSelf(ItemAlign.Start)
-        .margin({
-          bottom: $r('app.float.discount_text_bottom')
-        })
-      Text(this.item?.price)
-        .fontSize($r('app.float.middle_font_size'))
-        .fontColor($r('app.color.focus_color'))
-        .fontWeight(FontWeight.Normal)
-        .alignSelf(ItemAlign.Start)
-        .lineHeight($r('app.float.piece_line_height'))
-      Row() {
-        if (this.item?.promotion) {
-          Text(`${this.item?.promotion}`)
-            .height($r('app.float.promotion_text_height'))
-            .fontSize($r('app.float.promotion_font_size'))
-            .fontColor(Color.White)
-            .borderRadius($r('app.float.promotion_radius'))
-            .backgroundColor($r('app.color.focus_color'))
-            .padding({
-              left: $r('app.float.promotion_padding_left'),
-              right: $r('app.float.promotion_padding_right')
-            })
-            .margin({
-              top: $r('app.float.promotion_margin_top'),
-              right: $r('app.float.promotion_margin_right')
-            })
-        }
-        if (this.item?.bonus_points) {
-          Text(`${this.item?.bonus_points}`)
-            .height($r('app.float.promotion_text_height'))
-            .fontSize($r('app.float.promotion_font_size'))
-            .fontColor($r('app.color.focus_color'))
-            .borderRadius($r('app.float.promotion_radius'))
-            .borderWidth($r('app.float.bonus_points_radius_width'))
-            .borderColor($r('app.color.focus_color'))
-            .padding({
-              left: $r('app.float.bonus_points_padding_left'),
-              right: $r('app.float.bonus_points_padding_right')
-            })
-            .margin({ top: $r('app.float.bonus_points_margin_top') })
-        }
-      }
-      .width(Const.FULL_WIDTH)
-      .justifyContent(FlexAlign.Start)
-    }
-    .borderRadius($r('app.float.product_layout_radius'))
-    .backgroundColor(Color.White)
-    .padding({
-      left: $r('app.float.product_layout_margin_left'),
-      right: $r('app.float.product_layout_margin_right'),
-      bottom: $r('app.float.product_layout_margin_bottom')
-    })
+        Image(this.item.image_url).width('100%').aspectRatio(1).objectFit(ImageFit.Contain).padding(16)
+        Image(this.isFavorited ? $r('app.media.ic_favorite') : $r('app.media.orange_ic_favorite'))
+          .width(32).height(32).padding(7).backgroundColor(T.white).borderRadius(18)
+          .fillColor(this.isFavorited ? T.accent : T.subtle).margin(8)
+          .accessibilityText(this.isFavorited ? '取消收藏' : '收藏商品')
+          .onClick(() => this.toggleFavorite())
+      }.width('100%').backgroundColor(T.photo)
+      Column({ space: 5 }) {
+        Text(this.item.name).fontSize(14).fontWeight(FontWeight.Medium).fontColor(T.text)
+          .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%').height(40)
+        Text(this.item.discount || '精选好物 · 品质日常').fontSize(11).fontColor(T.muted)
+          .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%')
+        Row({ space: 4 }) {
+          if (this.item.promotion) {
+            Text(this.item.promotion).fontSize(10).fontColor(T.accent).backgroundColor(T.accentSoft)
+              .padding({ left: 5, right: 5, top: 2, bottom: 2 }).borderRadius(3).maxLines(1)
+          }
+          Text('精选').fontSize(10).fontColor(T.muted)
+        }.width('100%').height(20)
+        Row({ space: 1 }) {
+          Text('¥').fontSize(14).fontWeight(FontWeight.Bold).fontColor(T.accent)
+          Text(this.item.price.replace('¥', '')).fontSize(25).fontWeight(FontWeight.Bold).fontColor(T.accent)
+        }.alignItems(VerticalAlign.Bottom).width('100%').height(30)
+      }.padding(10).width('100%').alignItems(HorizontalAlign.Start)
+    }.width('100%').borderRadius(12).backgroundColor(T.white).clip(true)
   }
 }
