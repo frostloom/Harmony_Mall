@@ -33,7 +33,6 @@ const { categoryNames, marketCategories } = require(path.join(models, 'CategoryI
 const query = (overrides = {}) => queryProducts(catalogue, { keyword: '', category: 0, sort: '', channel: 0, ...overrides });
 const ids = (products) => products.map((item) => item.id);
 const price = (item) => Number(item.price.replace('¥', ''));
-const flatten = (rows) => rows.flatMap((row) => row.second ? [row.first, row.second] : [row.first]);
 
 test('catalogue has unique stable IDs, valid decimal prices and existing local images', () => {
   assert.ok(catalogue.length > 8);
@@ -91,16 +90,16 @@ test('quality, new and good-price channels apply their declared rules', () => {
   assert.deepEqual(ids(query({ channel: 3 })), ids(query({ sort: 'asc' })));
 });
 
-test('pagination delivers every product once in order and ends with no extra rows', () => {
+test('pagination delivers every product once in order and ends with no extra items', () => {
   const feed = new ProductFeed();
-  const rows = feed.reset(catalogue);
+  const products = feed.reset(catalogue);
   assert.equal(feed.loadedCount(), 8);
-  assert.equal(flatten(rows).length, 8);
+  assert.equal(products.length, 8);
   assert.equal(feed.totalCount(), catalogue.length);
-  while (feed.hasMore()) rows.push(...feed.nextPage());
+  while (feed.hasMore()) products.push(...feed.nextPage());
   assert.equal(feed.loadedCount(), catalogue.length);
-  assert.deepEqual(ids(flatten(rows)), ids(catalogue));
-  assert.equal(new Set(rows.map((row) => row.key)).size, rows.length);
+  assert.deepEqual(ids(products), ids(catalogue));
+  assert.equal(new Set(ids(products)).size, products.length);
   assert.deepEqual(feed.nextPage(), []);
 });
 
@@ -109,9 +108,8 @@ test('odd final product is preserved and empty/reset feeds discard the previous 
   feed.reset(catalogue);
   feed.nextPage();
   const odd = feed.reset(catalogue.slice(0, 3));
-  assert.equal(odd.length, 2);
-  assert.equal(odd[1].second, undefined);
-  assert.deepEqual(ids(flatten(odd)), ids(catalogue.slice(0, 3)));
+  assert.equal(odd.length, 3);
+  assert.deepEqual(ids(odd), ids(catalogue.slice(0, 3)));
   assert.equal(feed.hasMore(), false);
   assert.deepEqual(feed.reset([]), []);
   assert.equal(feed.totalCount(), 0);
@@ -122,11 +120,11 @@ test('odd final product is preserved and empty/reset feeds discard the previous 
 test('refresh resets to the first page and isolates its source array', () => {
   const feed = new ProductFeed();
   const source = catalogue.slice();
-  const initialKeys = feed.reset(source).map((row) => row.key);
+  const initialKeys = ids(feed.reset(source));
   source.length = 0;
   assert.equal(feed.totalCount(), catalogue.length);
   feed.nextPage();
-  assert.deepEqual(feed.reset(catalogue).map((row) => row.key), initialKeys);
+  assert.deepEqual(ids(feed.reset(catalogue)), initialKeys);
   assert.equal(feed.loadedCount(), 8);
 });
 
@@ -139,7 +137,7 @@ test('new and persisted legacy IDs resolve to the same catalogue images', () => 
   assert.deepEqual(getCatalogueImage('missing-product'), phone.image_url);
 });
 
-test('lazy data source appends rows and notifies each registered listener once', () => {
+test('lazy data source appends products and notifies each registered listener once', () => {
   const dataSource = new WaterFlowDataSource();
   const feed = new ProductFeed();
   let notifications = 0;
@@ -152,7 +150,7 @@ test('lazy data source appends rows and notifies each registered listener once',
   dataSource.appendData(next);
   dataSource.notifyDataReload();
   assert.equal(dataSource.totalCount(), initial.length + next.length);
-  assert.equal(dataSource.getData(initial.length).key, next[0].key);
+  assert.equal(dataSource.getData(initial.length).id, next[0].id);
   assert.equal(notifications, 1);
   dataSource.unregisterDataChangeListener(listener);
   dataSource.notifyDataReload();

@@ -7,6 +7,7 @@ import { Theme as T } from '../common/constants/Theme';
 @Component
 export default struct FlowItemComponent {
   item: ProductItem = waterFlowData[0];
+  @Prop compact: boolean = false;
   @State isFavorited: boolean = false;
   @State currentUsername: string = '';
   @StorageProp('favoriteUpdateTrigger') @Watch('checkStatus') trigger: number = 0;
@@ -35,33 +36,68 @@ export default struct FlowItemComponent {
     }
   }
 
-  build() {
-    Column() {
-      Stack({ alignContent: Alignment.TopEnd }) {
-        Image(this.item.image_url).width('100%').aspectRatio(1).objectFit(ImageFit.Contain).padding(16)
-        Image(this.isFavorited ? $r('app.media.ic_favorite') : $r('app.media.orange_ic_favorite'))
-          .width(32).height(32).padding(7).backgroundColor(T.white).borderRadius(18)
-          .fillColor(this.isFavorited ? T.accent : T.subtle).margin(8)
-          .accessibilityText(this.isFavorited ? '取消收藏' : '收藏商品')
-          .onClick(() => this.toggleFavorite())
-      }.width('100%').backgroundColor(T.photo)
-      Column({ space: 5 }) {
-        Text(this.item.name).fontSize(14).fontWeight(FontWeight.Medium).fontColor(T.text)
-          .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%').height(40)
-        Text(this.item.discount || '精选好物 · 品质日常').fontSize(11).fontColor(T.muted)
+  private priceWhole(): string { return this.item.price.replace('¥', '').split('.')[0]; }
+
+  private priceFraction(): string {
+    const parts = this.item.price.replace('¥', '').split('.');
+    return parts.length > 1 ? '.' + parts[1] : '';
+  }
+
+  @Builder
+  private favoriteButton() {
+    Image(this.isFavorited ? $r('app.media.orange_heart_filled') : $r('app.media.orange_heart_outline'))
+      .width(28).height(28).padding(6).backgroundColor(T.white).borderRadius(14)
+      .accessibilityText(this.isFavorited ? '取消收藏' : '收藏商品')
+      .onClick(() => this.toggleFavorite())
+  }
+
+  @Builder
+  private productInfo() {
+    Column({ space: 4 }) {
+      Text(this.item.name).fontSize(14).fontWeight(FontWeight.Medium).fontColor(T.text).lineHeight(20)
+        .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%')
+      if (this.item.discount) {
+        Text(this.item.discount).fontSize(11).fontColor(T.muted).lineHeight(16)
           .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%')
-        Row({ space: 4 }) {
-          if (this.item.promotion) {
-            Text(this.item.promotion).fontSize(10).fontColor(T.accent).backgroundColor(T.accentSoft)
-              .padding({ left: 5, right: 5, top: 2, bottom: 2 }).borderRadius(3).maxLines(1)
-          }
-          Text('精选').fontSize(10).fontColor(T.muted)
-        }.width('100%').height(20)
-        Row({ space: 1 }) {
-          Text('¥').fontSize(14).fontWeight(FontWeight.Bold).fontColor(T.accent)
-          Text(this.item.price.replace('¥', '')).fontSize(25).fontWeight(FontWeight.Bold).fontColor(T.accent)
-        }.alignItems(VerticalAlign.Bottom).width('100%').height(30)
-      }.padding(10).width('100%').alignItems(HorizontalAlign.Start)
-    }.width('100%').borderRadius(12).backgroundColor(T.white).clip(true)
+      }
+      if (this.item.promotion) {
+        Text(this.item.promotion).fontSize(10).fontColor(T.accent).backgroundColor(T.accentSoft)
+          .padding({ left: 4, right: 4, top: 2, bottom: 2 }).borderRadius(3)
+          .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+      }
+      Row({ space: 5 }) {
+        Text() {
+          Span('¥').fontSize(12)
+          Span(this.priceWhole()).fontSize(23)
+          Span(this.priceFraction()).fontSize(15)
+        }.fontWeight(FontWeight.Bold).fontColor(T.accent)
+        if (this.item.originalPrice &&
+          parseFloat(this.item.originalPrice.replace('¥', '')) > parseFloat(this.item.price.replace('¥', ''))) {
+          Text(this.item.originalPrice).fontSize(10).fontColor(T.subtle)
+            .decoration({ type: TextDecorationType.LineThrough }).maxLines(1)
+        }
+      }.width('100%').alignItems(VerticalAlign.Bottom).margin({ top: 3 })
+    }.width('100%').alignItems(HorizontalAlign.Start)
+  }
+
+  build() {
+    if (this.compact) {
+      Row({ space: 11 }) {
+        Image(this.item.image_url).width(102).height(116).objectFit(ImageFit.Contain).padding(8)
+          .backgroundColor(T.photo).borderRadius(8)
+        Column() { this.productInfo() }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+        this.favoriteButton()
+      }.width('100%').padding(10).alignItems(VerticalAlign.Top)
+        .borderRadius(10).backgroundColor(T.white)
+    } else {
+      Column() {
+        Stack({ alignContent: Alignment.TopEnd }) {
+          Image(this.item.image_url).width('100%').aspectRatio(this.item.cardAspectRatio || 1)
+            .objectFit(ImageFit.Contain).padding(8)
+          Row() { this.favoriteButton() }.margin(7)
+        }.width('100%').backgroundColor(T.photo)
+        Column() { this.productInfo() }.padding({ left: 9, right: 9, top: 9, bottom: 10 }).width('100%')
+      }.width('100%').borderRadius(10).backgroundColor(T.white).clip(true)
+    }
   }
 }

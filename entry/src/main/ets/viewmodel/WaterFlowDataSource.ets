@@ -1,22 +1,22 @@
-import { ProductRow } from './ProductRow';
+import ProductItem from './ProductItem';
 
 export class WaterFlowDataSource implements IDataSource {
-  private dataArray: ProductRow[] = [];
+  private dataArray: ProductItem[] = [];
   private listeners: DataChangeListener[] = [];
 
-  public setDataArray(rows: ProductRow[]): void {
-    this.dataArray = rows;
+  public setDataArray(products: ProductItem[]): void {
+    this.dataArray = products;
   }
 
-  public appendData(rows: ProductRow[]): void {
-    this.dataArray = [...this.dataArray, ...rows];
+  public appendData(products: ProductItem[]): void {
+    this.dataArray = [...this.dataArray, ...products];
   }
 
   public totalCount(): number {
     return this.dataArray.length;
   }
 
-  public getData(index: number): ProductRow {
+  public getData(index: number): ProductItem {
     return this.dataArray[index];
   }
 

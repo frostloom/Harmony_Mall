@@ -1,5 +1,4 @@
 import ProductItem from './ProductItem';
-import { ProductRow } from './ProductRow';
 
 export interface ProductQuery {
   keyword: string;
@@ -33,13 +32,13 @@ export function queryProducts(catalogue: ProductItem[], query: ProductQuery): Pr
   return result;
 }
 
-/** Pagination is independent of UI timers and always emits complete two-column rows. */
+/** Flat product pages work with both masonry and compact list layouts. */
 export class ProductFeed {
   private products: ProductItem[] = [];
   private loaded: number = 0;
   private readonly pageSize: number = 8;
 
-  public reset(products: ProductItem[]): ProductRow[] {
+  public reset(products: ProductItem[]): ProductItem[] {
     this.products = products.slice();
     this.loaded = 0;
     return this.nextPage();
@@ -49,15 +48,9 @@ export class ProductFeed {
   public loadedCount(): number { return this.loaded; }
   public hasMore(): boolean { return this.loaded < this.products.length; }
 
-  public nextPage(): ProductRow[] {
+  public nextPage(): ProductItem[] {
     const page = this.products.slice(this.loaded, this.loaded + this.pageSize);
     this.loaded += page.length;
-    const rows: ProductRow[] = [];
-    for (let index = 0; index < page.length; index += 2) {
-      const first = page[index];
-      const second = page[index + 1];
-      rows.push({ first, second, key: first.id + ':' + (second?.id || 'empty') });
-    }
-    return rows;
+    return page;
   }
 }

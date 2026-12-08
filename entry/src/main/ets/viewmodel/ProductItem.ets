@@ -77,6 +77,8 @@ export interface IProductItem {
   capacities?: string[];
 
   originalPrice?: string;
+  /** Optional editorial image width/height ratio; text keeps its natural height. */
+  cardAspectRatio?: number;
 }
 
 /**
@@ -95,6 +97,7 @@ export default class ProductItem implements IProductItem {
   colors?: string[];
   capacities?: string[];
   originalPrice?: string; // Added for Cart Discount
+  cardAspectRatio?: number;
 
   constructor(props: IProductItem) {
     this.id = props.id;
@@ -109,5 +112,6 @@ export default class ProductItem implements IProductItem {
     this.colors = props.colors;
     this.capacities = props.capacities;
     this.originalPrice = props.originalPrice;
+    this.cardAspectRatio = props.cardAspectRatio;
   }
 }

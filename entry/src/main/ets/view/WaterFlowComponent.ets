@@ -1,5 +1,4 @@
 import ProductItem from '../viewmodel/ProductItem';
-import { ProductRow } from '../viewmodel/ProductRow';
 import { ProductFeed, queryProducts } from '../viewmodel/ProductFeed';
 import { WaterFlowDataSource } from '../viewmodel/WaterFlowDataSource';
 import { waterFlowData } from '../viewmodel/HomeViewModel';
@@ -8,7 +7,7 @@ import { Theme as T } from '../common/constants/Theme';
 
 @Builder function EmptyListHeader(): void {}
 
-/** Shared two-column lazy List. The historic filename is kept for existing callers. */
+/** One paged catalogue, with native masonry and compact list presentations. */
 @Component
 export default struct WaterFlowComponent {
   @Link @Watch('onSearchUpdated') searchKeyword: string;
@@ -16,9 +15,11 @@ export default struct WaterFlowComponent {
   @Prop @Watch('onSearchUpdated') sortOrder: string = '';
   @Prop @Watch('onSearchUpdated') channelIndex: number = 0;
   @Prop showHeader: boolean = false;
+  @Prop @Watch('onLayoutUpdated') compactList: boolean = false;
   @BuilderParam headerContent: () => void = EmptyListHeader;
   scroller: Scroller = new Scroller();
   private datasource: WaterFlowDataSource = new WaterFlowDataSource();
+  @State private sections: WaterFlowSections = new WaterFlowSections();
   private feed: ProductFeed = new ProductFeed();
   private generation: number = 0;
   private refreshTimer: number = -1;
@@ -52,6 +53,21 @@ export default struct WaterFlowComponent {
     if (!this.showHeader) this.scroller.scrollTo({ xOffset: 0, yOffset: 0 });
   }
 
+  onLayoutUpdated(): void {
+    this.resetData();
+  }
+
+  private updateSections(): void {
+    const groups: SectionOptions[] = [];
+    if (this.showHeader) groups.push({ itemsCount: 1, crossCount: 1 });
+    if (this.datasource.totalCount() > 0) {
+      groups.push({ itemsCount: this.datasource.totalCount(), crossCount: 2,
+        columnsGap: 8, rowsGap: 8, margin: { left: 12, right: 12 } });
+    }
+    groups.push({ itemsCount: 1, crossCount: 1 });
+    this.sections.splice(0, this.sections.length(), groups);
+  }
+
   private resetData(): void {
     this.cancelPending();
     const products = queryProducts(waterFlowData, {
@@ -60,6 +76,7 @@ export default struct WaterFlowComponent {
     this.datasource.setDataArray(this.feed.reset(products));
     this.resultCount = this.feed.totalCount();
     this.hasMore = this.feed.hasMore();
+    this.updateSections();
     this.datasource.notifyDataReload();
   }
 
@@ -84,6 +101,7 @@ export default struct WaterFlowComponent {
     this.loadTimer = setTimeout(() => {
       if (loadGeneration !== this.generation) return;
       this.datasource.appendData(this.feed.nextPage());
+      this.updateSections();
       this.datasource.notifyDataReload();
       this.hasMore = this.feed.hasMore();
       this.isLoadingMore = false;
@@ -97,31 +115,37 @@ export default struct WaterFlowComponent {
 
   build() {
     Refresh({ refreshing: $$this.isRefreshing, promptText: this.refreshLabel }) {
-      List({ scroller: this.scroller }) {
-        if (this.showHeader) {
-          ListItem() {
-            Column() { this.headerContent() }.width('100%')
-          }.width('100%')
+      if (this.compactList) {
+        List({ scroller: this.scroller, space: 8 }) {
+          if (this.showHeader) {
+            ListItem() { Column() { this.headerContent() }.width('100%') }
+          }
+          LazyForEach(this.datasource, (item: ProductItem) => {
+            ListItem() {
+              FlowItemComponent({ item: item, compact: true }).onClick(() => this.openProduct(item))
+            }.width('100%').padding({ left: 12, right: 12 })
+          }, (item: ProductItem) => 'list:' + item.id)
+          ListItem() { this.itemFoot() }.width('100%')
         }
-        LazyForEach(this.datasource, (row: ProductRow) => {
-          ListItem() {
-            Row({ space: 10 }) {
-              FlowItemComponent({ item: row.first }).layoutWeight(1)
-                .onClick(() => this.openProduct(row.first))
-              if (row.second) {
-                FlowItemComponent({ item: row.second }).layoutWeight(1)
-                  .onClick(() => this.openProduct(row.second as ProductItem))
-              } else {
-                Blank().layoutWeight(1)
-              }
-            }.width('100%').alignItems(VerticalAlign.Top)
-          }.width('100%').padding({ left: 12, right: 12, bottom: 10 })
-        }, (row: ProductRow) => row.key)
-        ListItem() { this.itemFoot() }.width('100%')
+        .width('100%').height('100%').scrollBar(BarState.Off).cachedCount(4)
+        .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
+        .onReachEnd(() => this.loadNextPage())
+      } else {
+        WaterFlow({ scroller: this.scroller, sections: this.sections }) {
+          if (this.showHeader) {
+            FlowItem() { Column() { this.headerContent() }.width('100%') }
+          }
+          LazyForEach(this.datasource, (item: ProductItem) => {
+            FlowItem() {
+              FlowItemComponent({ item: item }).onClick(() => this.openProduct(item))
+            }.width('100%')
+          }, (item: ProductItem) => 'waterfall:' + item.id)
+          FlowItem() { this.itemFoot() }.width('100%')
+        }
+        .width('100%').height('100%').scrollBar(BarState.Off).cachedCount(4)
+        .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
+        .onReachEnd(() => this.loadNextPage())
       }
-      .width('100%').height('100%').scrollBar(BarState.Off).cachedCount(2)
-      .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
-      .onReachEnd(() => this.loadNextPage())
     }
     .width('100%').height('100%').backgroundColor(T.background)
     .onRefreshing(() => this.refreshData())
