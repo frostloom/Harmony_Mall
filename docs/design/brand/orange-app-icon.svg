@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>橙白 · 橙瓣购物袋</title>
+  <rect width="1024" height="1024" rx="232" fill="#CF461C"/>
+  <path d="M405 378V309C405 248 451 211 512 211S619 248 619 309V378" fill="none" stroke="#FFF9F2" stroke-width="44" stroke-linecap="round"/>
+  <path d="M595 224C619 164 670 158 696 167C697 220 646 252 595 224Z" fill="#FFD2A0"/>
+  <path d="M340 350H684C705 350 721 366 724 388L754 686C760 741 722 776 670 776H354C302 776 264 741 270 686L300 388C303 366 319 350 340 350Z" fill="#FFF9F2"/>
+  <path d="M387 516H637C637 589 581 647 512 647S387 589 387 516Z" fill="#CF461C"/>
+  <path d="M512 518V629M512 518L433 597M512 518L591 597" fill="none" stroke="#FFF9F2" stroke-width="13" stroke-linecap="round"/>
+</svg>

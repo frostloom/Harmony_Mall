@@ -79,6 +79,8 @@ export struct HomeView {
   private homeHeader() {
     Column({ space: 11 }) {
       Row({ space: 8 }) {
+        Image($r('app.media.orange_brand_mark')).width(30).height(30).objectFit(ImageFit.Contain)
+          .accessibilityText('橙白商城标志')
         Text('橙白').fontSize(26).fontWeight(FontWeight.Bold).fontColor(T.text).letterSpacing(-1)
         Text('日常好物，慢慢挑').fontSize(11).fontColor(T.muted)
         Blank()
