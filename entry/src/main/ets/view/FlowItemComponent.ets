@@ -87,19 +87,19 @@ export default struct FlowItemComponent {
     Button({ type: ButtonType.Circle }) {
       Image(this.isFavorited ? $r('app.media.orange_heart_filled') : $r('app.media.orange_heart_outline'))
         .width(18).height(18)
-    }.width(34).height(34).backgroundColor(T.white)
+    }.width(30).height(30).backgroundColor(T.white)
       .accessibilityText((this.isFavorited ? '取消收藏 ' : '收藏商品 ') + this.item.name)
       .onClick(() => this.toggleFavorite())
   }
 
   @Builder
   private productInfo() {
-    Column({ space: 5 }) {
-      Column({ space: 5 }) {
-        Text(this.item.name).fontSize(14).fontWeight(FontWeight.Medium).fontColor(T.text).lineHeight(20)
+    Column({ space: 3 }) {
+      Column({ space: 3 }) {
+        Text(this.item.name).fontSize(13).fontWeight(FontWeight.Medium).fontColor(T.text).lineHeight(18)
           .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%')
         if (productSubtitle(this.item)) {
-          Text(productSubtitle(this.item)).fontSize(11).fontColor(T.muted).lineHeight(16)
+          Text(productSubtitle(this.item)).fontSize(11).fontColor(T.muted).lineHeight(15)
             .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%')
         }
         if (productTags(this.item).length > 0) {
@@ -118,7 +118,7 @@ export default struct FlowItemComponent {
         Column({ space: 1 }) {
           Text() {
             Span('¥').fontSize(12)
-            Span(this.priceWhole()).fontSize(23)
+            Span(this.priceWhole()).fontSize(22)
             Span(this.priceFraction()).fontSize(15)
           }.fontWeight(FontWeight.Bold).fontColor(T.accent).maxLines(1)
           if (this.item.originalPrice &&
@@ -133,7 +133,7 @@ export default struct FlowItemComponent {
           } else {
             Text('+').fontSize(25).fontWeight(FontWeight.Normal).fontColor(T.accent)
           }
-        }.width(36).height(36).backgroundColor(T.accentSoft)
+        }.width(32).height(32).backgroundColor(T.accentSoft)
           .accessibilityText('加入购物车 ' + this.item.name).enabled(!this.adding).onClick(() => this.quickAdd())
       }.width('100%').alignItems(VerticalAlign.Center).margin({ top: 1 })
     }.width('100%').alignItems(HorizontalAlign.Start)
@@ -143,21 +143,21 @@ export default struct FlowItemComponent {
     if (this.compact) {
       Row({ space: 11 }) {
         Stack({ alignContent: Alignment.TopEnd }) {
-          Image(this.item.image_url).width(102).height(128).objectFit(ImageFit.Contain).padding(8)
+          Image(this.item.image_url).width(88).height(104).objectFit(ImageFit.Contain).padding(8)
             .backgroundColor(T.photo).borderRadius(8).onClick(() => this.onOpen())
           this.favoriteButton()
-        }.width(102)
+        }.width(88)
         Column() { this.productInfo() }.layoutWeight(1).alignItems(HorizontalAlign.Start)
       }.width('100%').padding(10).alignItems(VerticalAlign.Top)
         .borderRadius(10).backgroundColor(T.white)
     } else {
       Column() {
         Stack({ alignContent: Alignment.TopEnd }) {
-          Image(this.item.image_url).width('100%').aspectRatio(this.item.cardAspectRatio || 1)
-            .objectFit(ImageFit.Contain).padding(8).onClick(() => this.onOpen())
-          Row() { this.favoriteButton() }.margin(6)
+          Image(this.item.image_url).width('100%').aspectRatio((this.item.cardAspectRatio || 1) * 1.28)
+            .objectFit(ImageFit.Contain).padding(10).onClick(() => this.onOpen())
+          Row() { this.favoriteButton() }.margin(5)
         }.width('100%').backgroundColor(T.photo)
-        Column() { this.productInfo() }.padding({ left: 9, right: 8, top: 9, bottom: 8 }).width('100%')
+        Column() { this.productInfo() }.padding({ left: 8, right: 8, top: 7, bottom: 7 }).width('100%')
       }.width('100%').borderRadius(10).backgroundColor(T.white).clip(true)
     }
   }
