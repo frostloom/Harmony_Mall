@@ -1,11 +1,22 @@
-# 橙白标志试稿 01
+# 好物商城品牌标志
 
-按用户新增的 logo 设计请求制作。图形由购物袋、半圆橙瓣和叶片组成，品牌橙为 #CF461C，暖白为 #FFF9F2。
+2026年12月9日按用户要求，将应用的可见名称统一为“好物商城”，重新设计应用图标与页面标志。
 
-- orange-app-icon.svg：可编辑矢量母版。
-- orange-app-icon.png：1024 × 1024 透明圆角应用图标导出。
-- orange-logo-preview.png / .svg：品牌组合、首页栏和小尺寸展示。
-- 应用内首页使用 orange_brand_mark.svg；AppScope 与 entry 的现有图标资源替换为 512 × 512 导出。
-- 2026年12月8日接续清理：旧资源名 ic_mall_logo.png 也已替换为同一图标，移除遗留的猫咪购物车图案；与 icon.png、AppScope/app_icon.png 内容一致。
+当前标志以暖白“好”字为主体，搭配橙色渐变圆角底、小星芒和微笑弧线。小尺寸首先识别字形，减少旧购物袋橙瓣图案的细碎细节。品牌组合文案为“好物好价，刚刚好”。
 
-字标使用系统字体“Microsoft YaHei”展示，图形部分为本次绘制的 SVG 路径。收藏心形沿用交接包 Lucide 图形，授权见 ../Lucide-LICENSE.txt。此版本为供用户查看的首稿，后续可单独调整，不要求其他页面同步改版。
+## 当前资源
+
+- `haowu-app-icon.svg`：1024 × 1024 矢量母版，“好”字已转路径，运行时不依赖字体。
+- `haowu-app-icon.png`：1024 × 1024 图标导出。
+- `haowu-brand-preview.png`：完整字标、配色与小尺寸展示板。
+- `entry/src/main/resources/base/media/haowu_brand_mark.svg`：应用内标志。
+- `AppScope/resources/base/media/app_icon.png`、`entry/src/main/resources/base/media/icon.png`、`ic_mall_logo.png`：内容一致的512 × 512图标，覆盖桌面、系统启动窗和旧资源别名。
+- `orange_brand_mark.svg` 保留资源名兼容，但内容已同步为新标志；当前页面使用 `haowu_brand_mark`。
+
+字形基于本机 Microsoft YaHei Bold，字形轮廓已转为路径；其余图形由 SVG 路径与渐变绘制。预览板使用本机微软雅黑排字。现有业务功能图标继续复用原 SVG 系统，相关授权见 `../Lucide-LICENSE.txt`。
+
+![好物商城品牌预览](haowu-brand-preview.png)
+
+## 历史稿
+
+`orange-app-icon.svg/.png`、`orange-logo-preview.svg/.png` 是此前的购物袋、橙瓣与叶片试稿，保留为历史设计记录。它们不代表当前安装包的图标。实际动画、页面比例和系统图标显示需在用户启动模拟器并重新运行 `entry` 后验收。
