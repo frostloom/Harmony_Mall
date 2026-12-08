@@ -34,7 +34,7 @@ export struct CategoryPage {
                 .fontColor(this.categoryIndex === index ? T.accent : T.muted)
               Row().width(20).height(2).backgroundColor(this.categoryIndex === index ? T.accent : Color.Transparent)
             }.height(42).justifyContent(FlexAlign.Center)
-              .onClick(() => { this.categoryIndex = index; this.listScroller.scrollTo({ xOffset: 0, yOffset: 0 }); })
+              .onClick(() => this.categoryIndex = index)
           }, (name: string) => name)
         }.padding({ left: 16, right: 16 })
       }.width('100%').scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off)

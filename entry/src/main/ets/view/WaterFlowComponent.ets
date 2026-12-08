@@ -50,11 +50,13 @@ export default struct WaterFlowComponent {
 
   onSearchUpdated(): void {
     this.resetData();
-    if (!this.showHeader) this.scroller.scrollTo({ xOffset: 0, yOffset: 0 });
+    // Jump to an item after the data reload; offset scrolling can retain the old masonry anchor.
+    if (!this.showHeader) this.scroller.scrollToIndex(0, false, ScrollAlign.START);
   }
 
   onLayoutUpdated(): void {
     this.resetData();
+    this.scroller.scrollToIndex(0, false, ScrollAlign.START);
   }
 
   private updateSections(): void {
