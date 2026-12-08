@@ -11,6 +11,7 @@ struct ExperienceSettingsPage {
   @State careMode: boolean = false;
   @State interests: number[] = [];
   @State personalized: boolean = true;
+  @State showWelcomeOnLaunch: boolean = false;
   @State saving: boolean = false;
   @State error: string = '';
   private loadedRevision: number = -1;
@@ -24,6 +25,7 @@ struct ExperienceSettingsPage {
     this.careMode = settings.careMode;
     this.interests = settings.interests;
     this.personalized = settings.personalized;
+    this.showWelcomeOnLaunch = settings.showWelcomeOnLaunch;
     this.loadedRevision = AppStorage.get<number>('experienceRevision') || 0;
   }
 
@@ -35,6 +37,7 @@ struct ExperienceSettingsPage {
     settings.careMode = this.careMode;
     settings.interests = this.interests.slice();
     settings.personalized = this.personalized;
+    settings.showWelcomeOnLaunch = this.showWelcomeOnLaunch;
     if (await ExperienceManager.save(settings)) {
       this.getUIContext().getPromptAction().showToast({ message: '偏好已保存' });
       router.back();
@@ -54,6 +57,23 @@ struct ExperienceSettingsPage {
       }.width('100%').padding({ top: this.getUIContext().px2vp(this.topInset) })
       Scroll() {
         Column({ space: 16 }) {
+          Column({ space: 12 }) {
+            Row({ space: 12 }) {
+              Text('欢迎介绍').fontSize(this.careMode ? 22 : 18).fontWeight(FontWeight.Bold).fontColor(T.text).layoutWeight(1)
+              Button('立即重看', { type: ButtonType.Normal }).height(44).fontSize(this.careMode ? 18 : 14)
+                .padding({ left: 12, right: 12 }).fontColor(T.accent).backgroundColor(T.accentSoft).borderRadius(12)
+                .onClick(() => router.pushUrl({ url: 'pages/OnboardingPage', params: { review: true } }))
+            }.width('100%').alignItems(VerticalAlign.Center)
+            Divider().color(T.border)
+            Row({ space: 12 }) {
+              Column({ space: 5 }) {
+                Text('每次启动显示欢迎介绍').fontSize(this.careMode ? 19 : 15).fontColor(T.text).width('100%')
+                Text('保存后，下次启动从第一页开始').fontSize(this.careMode ? 16 : 12).fontColor(T.muted).width('100%')
+              }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+              Toggle({ type: ToggleType.Switch, isOn: this.showWelcomeOnLaunch }).selectedColor(T.accent)
+                .accessibilityText('每次启动显示欢迎介绍').onChange((value: boolean) => this.showWelcomeOnLaunch = value)
+            }.width('100%').alignItems(VerticalAlign.Center)
+          }.width('100%').padding(16).backgroundColor(T.white).borderRadius(16)
           Text('看得舒服，逛得顺手').fontSize(this.careMode ? 25 : 22).fontWeight(FontWeight.Bold).fontColor(T.text).width('100%')
           Text('选择适合自己的文字与商品布局。').fontSize(this.careMode ? 18 : 14).fontColor(T.muted).width('100%')
           ModeOptions({ careMode: $careMode })
@@ -69,9 +89,6 @@ struct ExperienceSettingsPage {
             Toggle({ type: ToggleType.Switch, isOn: this.personalized }).selectedColor(T.accent).accessibilityText('按兴趣推荐')
               .onChange((value: boolean) => this.personalized = value)
           }.width('100%').padding(16).backgroundColor(T.white).borderRadius(16)
-          Button('重新查看欢迎介绍  →', { type: ButtonType.Normal }).width('100%').height(this.careMode ? 58 : 48)
-            .fontSize(this.careMode ? 19 : 15).fontColor(T.text).backgroundColor(T.white).borderRadius(14)
-            .onClick(() => router.pushUrl({ url: 'pages/OnboardingPage', params: { review: true } }))
           Text('偏好仅保存在本机，保存后生效。').fontSize(this.careMode ? 17 : 13).fontColor(T.muted).width('100%')
         }.width('100%').padding({ left: 20, right: 20, top: 14, bottom: 24 })
       }.layoutWeight(1).width('100%').scrollBar(BarState.Off).enabled(!this.saving)

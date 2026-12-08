@@ -2,7 +2,7 @@ import router from '@ohos.router';
 import { Theme as T } from '../common/constants/Theme';
 import { ExperienceManager } from '../common/utils/ExperienceManager';
 import { UserManager } from '../common/utils/UserManager';
-import { ExperienceSettings } from '../viewmodel/ExperienceSettings';
+import { ExperienceSettings, initialExperienceStep } from '../viewmodel/ExperienceSettings';
 import { ModeOptions, InterestOptions, interestCategories } from '../view/ExperienceOptions';
 import { CategoryItem } from '../viewmodel/CategoryItem';
 
@@ -24,14 +24,14 @@ struct OnboardingPage {
     const saved = ExperienceManager.snapshot();
     const params = router.getParams() as Record<string, boolean>;
     this.reviewing = params?.review === true;
-    this.step = this.reviewing ? 0 : saved.step;
+    this.step = initialExperienceStep(saved, this.reviewing);
     this.careMode = saved.careMode;
     this.interests = saved.interests;
     this.personalized = saved.personalized;
   }
 
   private draft(nextStep: number, completed: boolean): ExperienceSettings {
-    const settings = new ExperienceSettings();
+    const settings = ExperienceManager.snapshot();
     settings.step = nextStep;
     settings.completed = completed;
     settings.careMode = this.careMode;
@@ -44,7 +44,7 @@ struct OnboardingPage {
     if (this.saving) return;
     this.saving = true;
     this.error = '';
-    const saved = this.reviewing || await ExperienceManager.save(this.draft(nextStep, false));
+    const saved = this.reviewing || await ExperienceManager.save(this.draft(nextStep, ExperienceManager.snapshot().completed));
     this.saving = false;
     if (!saved) {
       this.error = '设置暂未保存，请重试';

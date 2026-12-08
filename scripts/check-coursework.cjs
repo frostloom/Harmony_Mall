@@ -36,7 +36,7 @@ const { productTags, productSubtitle, needsProductOptions, hasValidProductOption
 const query = (overrides = {}) => queryProducts(catalogue, { keyword: '', category: 0, sort: '', channel: 0, ...overrides });
 const ids = (products) => products.map((item) => item.id);
 const price = (item) => Number(item.price.replace('¥', ''));
-const { ExperienceSettings, parseExperience, initialExperiencePage } =
+const { ExperienceSettings, parseExperience, initialExperiencePage, initialExperienceStep } =
   require(path.join(models, 'ExperienceSettings.ets'));
 const { filterProfileOrders, normalizeOrderFilter, profileCount } =
   require(path.join(models, 'ProfileDashboardModel.ets'));
@@ -73,6 +73,35 @@ test('first launch, interrupted onboarding and completed launches route correctl
   settings.completed = true;
   assert.equal(initialExperiencePage(settings, true), 'pages/MainPage');
   assert.equal(initialExperiencePage(settings, false), 'pages/LoginPage');
+});
+
+test('welcome replay starts at page one and can be disabled without losing completed onboarding', () => {
+  const settings = parseExperience(JSON.stringify({ completed: true, step: 3, showWelcomeOnLaunch: true,
+    careMode: true, interests: [5, 8], personalized: false }));
+  assert.equal(initialExperiencePage(settings, true), 'pages/OnboardingPage');
+  assert.equal(initialExperiencePage(settings, false), 'pages/OnboardingPage');
+  assert.equal(initialExperienceStep(settings, false), 0);
+  assert.equal(initialExperienceStep(settings, true), 0);
+  settings.showWelcomeOnLaunch = false;
+  assert.equal(initialExperiencePage(settings, true), 'pages/MainPage');
+  assert.equal(initialExperiencePage(settings, false), 'pages/LoginPage');
+  assert.equal(settings.completed, true);
+  assert.equal(settings.careMode, true);
+  assert.equal(settings.personalized, false);
+  assert.deepEqual(settings.interests, [5, 8]);
+  settings.completed = false;
+  settings.step = 2;
+  assert.equal(initialExperiencePage(settings, true), 'pages/OnboardingPage');
+  assert.equal(initialExperienceStep(settings, false), 2);
+  assert.equal(initialExperienceStep(settings, true), 0);
+});
+
+test('existing settings keep welcome replay off and malformed replay values are rejected', () => {
+  for (const raw of ['{}', '{"completed":true}', '{"showWelcomeOnLaunch":"true"}',
+    '{"showWelcomeOnLaunch":1}', '{"showWelcomeOnLaunch":null}']) {
+    assert.equal(parseExperience(raw).showWelcomeOnLaunch, false);
+  }
+  assert.equal(parseExperience('{"showWelcomeOnLaunch":true}').showWelcomeOnLaunch, true);
 });
 
 test('experience preferences recover malformed data and reject invalid category IDs', () => {
@@ -203,22 +232,38 @@ test('experience drafts and completion survive restart; failed flush keeps last 
   const final = manager.snapshot();
   final.completed = true;
   final.step = 3;
+  final.showWelcomeOnLaunch = true;
   assert.equal(await manager.save(final), true);
   const revision = appState.get('experienceRevision');
   failFlush = true;
   const changed = manager.snapshot();
   changed.careMode = false;
+  changed.showWelcomeOnLaunch = false;
   changed.interests.push(9);
   assert.equal(await manager.save(changed), false);
   assert.equal(appState.get('experienceRevision'), revision);
   assert.equal(appState.get('careMode'), true);
   assert.deepEqual(manager.snapshot().interests, [5]);
+  assert.equal(manager.snapshot().showWelcomeOnLaunch, true);
   assert.equal(cache, disk);
   cache = disk;
   manager = loadManager();
   await manager.init({});
   assert.equal(manager.snapshot().completed, true);
   assert.equal(manager.snapshot().careMode, true);
+  assert.equal(manager.snapshot().showWelcomeOnLaunch, true);
+  assert.equal(initialExperiencePage(manager.snapshot(), true), 'pages/OnboardingPage');
+  assert.equal(initialExperienceStep(manager.snapshot(), false), 0);
+  failFlush = false;
+  const replayPage = manager.snapshot();
+  replayPage.step = 1;
+  assert.equal(await manager.save(replayPage), true);
+  cache = disk;
+  manager = loadManager();
+  await manager.init({});
+  assert.equal(manager.snapshot().completed, true);
+  assert.equal(manager.snapshot().showWelcomeOnLaunch, true);
+  assert.equal(initialExperienceStep(manager.snapshot(), false), 0);
 });
 
 test('catalogue has unique stable IDs, valid decimal prices and existing local images', () => {
