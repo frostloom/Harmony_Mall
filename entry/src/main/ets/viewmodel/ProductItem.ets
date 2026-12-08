@@ -13,6 +13,11 @@
  * limitations under the License.
  */
 
+export interface ProductTag {
+  text: string;
+  kind: 'new' | 'offer' | 'feature' | 'spec';
+}
+
 export interface IProductItem {
   /**
    * Product ID.
@@ -79,6 +84,7 @@ export interface IProductItem {
   originalPrice?: string;
   /** Optional editorial image width/height ratio; text keeps its natural height. */
   cardAspectRatio?: number;
+  cardTags?: ProductTag[];
 }
 
 /**
@@ -98,6 +104,7 @@ export default class ProductItem implements IProductItem {
   capacities?: string[];
   originalPrice?: string; // Added for Cart Discount
   cardAspectRatio?: number;
+  cardTags?: ProductTag[];
 
   constructor(props: IProductItem) {
     this.id = props.id;
@@ -113,5 +120,6 @@ export default class ProductItem implements IProductItem {
     this.capacities = props.capacities;
     this.originalPrice = props.originalPrice;
     this.cardAspectRatio = props.cardAspectRatio;
+    this.cardTags = props.cardTags;
   }
 }

@@ -40,6 +40,7 @@ const waterFlowData: IProductItem[] = [
     id: 'orange_backpack', image_url: $r('app.media.orange_backpack'), cardAspectRatio: 0.86,
     name: '轻便通勤双肩包', discount: '简洁线条 · 从容出行', price: '¥239',
     promotion: '新品', bonus_points: '', categoryId: 4,
+    cardTags: [{ text: '轻便收纳', kind: 'feature' }],
     description: '轻便收纳设计，陪伴每日通勤与周末出行。',
     colors: ['暖白'], capacities: ['标准款']
   },
@@ -54,6 +55,7 @@ const waterFlowData: IProductItem[] = [
     id: 'orange_headphones', image_url: $r('app.media.orange_headphones'), cardAspectRatio: 1,
     name: '银色头戴式耳机', discount: '金属质感 · 沉浸聆听', price: '¥1299',
     promotion: '新品', bonus_points: '', categoryId: 2,
+    cardTags: [{ text: '柔软耳垫', kind: 'feature' }],
     description: '柔软耳垫与轻盈头梁，适合通勤、工作和休闲时光。',
     colors: ['银色'], capacities: ['标准款']
   },
@@ -82,6 +84,7 @@ const waterFlowData: IProductItem[] = [
     id: 'orange_sneaker', image_url: $r('app.media.orange_sneaker'), cardAspectRatio: 1.12,
     name: '白红拼色休闲鞋', discount: '经典配色 · 城市漫步', price: '¥399',
     promotion: '新品', bonus_points: '', categoryId: 8,
+    cardTags: [{ text: '轻盈鞋底', kind: 'feature' }],
     description: '轻盈鞋底与简约配色，为日常穿搭提供自在选择。',
     colors: ['白红'], capacities: ['38', '39', '40', '41', '42']
   },

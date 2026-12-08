@@ -122,7 +122,7 @@ export default struct WaterFlowComponent {
           }
           LazyForEach(this.datasource, (item: ProductItem) => {
             ListItem() {
-              FlowItemComponent({ item: item, compact: true }).onClick(() => this.openProduct(item))
+              FlowItemComponent({ item: item, compact: true, onOpen: () => this.openProduct(item) })
             }.width('100%').padding({ left: 12, right: 12 })
           }, (item: ProductItem) => 'list:' + item.id)
           ListItem() { this.itemFoot() }.width('100%')
@@ -137,7 +137,7 @@ export default struct WaterFlowComponent {
           }
           LazyForEach(this.datasource, (item: ProductItem) => {
             FlowItem() {
-              FlowItemComponent({ item: item }).onClick(() => this.openProduct(item))
+              FlowItemComponent({ item: item, onOpen: () => this.openProduct(item) })
             }.width('100%')
           }, (item: ProductItem) => 'waterfall:' + item.id)
           FlowItem() { this.itemFoot() }.width('100%')

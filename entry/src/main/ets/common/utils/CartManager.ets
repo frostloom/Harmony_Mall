@@ -251,7 +251,8 @@ export class CartManager {
    * If same product+specs exists, update quantity.
    * 支持 ProductItem 类和 IProductItem 接口（普通对象）
    */
-  static async addToCart(product: IProductItem, quantity: number, color: string, capacity: string): Promise<void> {
+  static async addToCart(product: IProductItem, quantity: number, color: string, capacity: string): Promise<boolean> {
+    if (!cartPreferences || !currentCartUsername || !Number.isInteger(quantity) || quantity < 1) return false;
     console.log(`CartManager.addToCart: product.name=${product.name}, product.price=${product.price}, quantity=${quantity}`);
     
     // Check for duplicate (same id, color, capacity)
@@ -337,9 +338,14 @@ export class CartManager {
       newCartList.push(newItem);
     }
 
+    const previousCartList = cachedCartList;
     cachedCartList = newCartList;
-    AppStorage.setOrCreate('shopping_cart_list', cachedCartList);
-    await CartManager.saveCart();
+    const saved = await CartManager.saveCart();
+    if (!saved && cachedCartList === newCartList) {
+      cachedCartList = previousCartList;
+      AppStorage.setOrCreate('shopping_cart_list', [...cachedCartList]);
+    }
+    return saved;
   }
 
   /**

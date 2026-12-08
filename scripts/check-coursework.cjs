@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { test } = require('node:test');
+const vm = require('node:vm');
 const devEcoHome = process.env.DEVECO_STUDIO_HOME || 'D:/DevEco Studio';
 const tsPath = process.env.ARKTS_TYPESCRIPT_PATH || path.join(devEcoHome,
   'sdk/default/openharmony/ets/build-tools/ets-loader/node_modules/typescript/lib/typescript.js');
@@ -30,6 +31,8 @@ const { ProductFeed, queryProducts } = require(path.join(models, 'ProductFeed.et
 const { WaterFlowDataSource } = require(path.join(models, 'WaterFlowDataSource.ets'));
 const { getCatalogueImage } = require(path.join(root, 'entry/src/main/ets/common/utils/ProductResources.ets'));
 const { categoryNames, marketCategories } = require(path.join(models, 'CategoryItem.ets'));
+const { productTags, productSubtitle, needsProductOptions, hasValidProductOptions } =
+  require(path.join(models, 'ProductCardPresentation.ets'));
 const query = (overrides = {}) => queryProducts(catalogue, { keyword: '', category: 0, sort: '', channel: 0, ...overrides });
 const ids = (products) => products.map((item) => item.id);
 const price = (item) => Number(item.price.replace('¥', ''));
@@ -155,4 +158,91 @@ test('lazy data source appends products and notifies each registered listener on
   dataSource.unregisterDataChangeListener(listener);
   dataSource.notifyDataReload();
   assert.equal(notifications, 1);
+});
+
+test('product cards show meaningful tags without ambiguous legacy discounts or repeated filler', () => {
+  for (const product of catalogue) {
+    const tags = productTags(product);
+    assert.ok(tags.length <= 3);
+    assert.equal(new Set(tags.map((tag) => tag.text)).size, tags.length);
+    assert.ok(tags.every((tag) => tag.text.trim() && tag.text !== '商品'));
+    if (/^[\d.,]+$/.test(product.discount)) assert.equal(productSubtitle(product), '');
+    if (/^限时省\d/.test(product.discount)) {
+      assert.ok(tags.some((tag) => tag.text === product.discount && tag.kind === 'offer'));
+      assert.equal(productSubtitle(product), '');
+    }
+  }
+  const apple = catalogue.find((item) => item.id === 'orange_apple');
+  assert.ok(productTags(apple).some((tag) => tag.text === '6个装' && tag.kind === 'spec'));
+});
+
+test('quick add requires actual options for multi-variant products and supports single/default options', () => {
+  const apple = catalogue.find((item) => item.id === 'orange_apple');
+  const shoe = catalogue.find((item) => item.id === 'orange_sneaker');
+  const phone = catalogue.find((item) => item.id === 'product_001');
+  assert.equal(needsProductOptions(apple), false);
+  assert.equal(needsProductOptions(shoe), true);
+  assert.equal(needsProductOptions(phone), true);
+  assert.equal(hasValidProductOptions(apple, '默认', '6个装'), true);
+  assert.equal(hasValidProductOptions(shoe, '白红', ''), false);
+  assert.equal(hasValidProductOptions(shoe, '白红', '99'), false);
+  assert.equal(hasValidProductOptions(shoe, '白红', '40'), true);
+  assert.equal(hasValidProductOptions(phone, '', phone.capacities[0]), false);
+  assert.equal(hasValidProductOptions(phone, phone.colors[0], phone.capacities[0]), true);
+});
+
+test('actual cart persists quick additions, merges matching specs and rolls back a failed save', async () => {
+  const stored = new Map();
+  const appState = new Map();
+  let failWrite = false;
+  const fakePreferences = {
+    get: async (key, fallback) => stored.get(key) ?? fallback,
+    put: async (key, value) => {
+      if (failWrite) throw new Error('injected storage failure');
+      stored.set(key, value);
+    },
+    flush: async () => {}
+  };
+  const cartModule = { exports: {} };
+  const cartSource = fs.readFileSync(path.join(root, 'entry/src/main/ets/common/utils/CartManager.ets'), 'utf8');
+  const compiled = ts.transpileModule(cartSource, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 }
+  }).outputText;
+  vm.runInNewContext(compiled, {
+    module: cartModule, exports: cartModule.exports,
+    require: (name) => {
+      if (name === '@kit.ArkData') return { preferences: { getPreferences: async () => fakePreferences } };
+      if (name.endsWith('/ServerConfig')) return { SERVER_ENABLED: false };
+      if (name.endsWith('/ApiService')) return { CartApi: {} };
+      if (name.endsWith('/ApiModels')) return { CartItemInfo: class {} };
+      throw new Error('Unexpected CartManager dependency: ' + name);
+    },
+    AppStorage: { get: (key) => appState.get(key), setOrCreate: (key, value) => appState.set(key, value) },
+    console: { info() {}, log() {}, warn() {}, error() {} }
+  });
+  const { CartManager } = cartModule.exports;
+  const apple = catalogue.find((item) => item.id === 'orange_apple');
+  const shoe = catalogue.find((item) => item.id === 'orange_sneaker');
+  assert.equal(await CartManager.addToCart(apple, 1, '默认', '6个装'), false);
+  await CartManager.init({});
+  await CartManager.loadUserCart('coursework_test');
+  assert.equal(await CartManager.addToCart(apple, 1, '默认', '6个装'), true);
+  assert.equal(await CartManager.addToCart(apple, 1, '默认', '6个装'), true);
+  assert.equal(CartManager.getCartItems().length, 1);
+  assert.equal(CartManager.getCartItems()[0].quantity, 2);
+  assert.equal(CartManager.getTotalPrice(), 99.8);
+  assert.equal(await CartManager.addToCart(shoe, 2, '白红', '40'), true);
+  assert.equal(await CartManager.addToCart(shoe, 1, '白红', '41'), true);
+  assert.equal(CartManager.getCartItems().length, 3);
+  const snapshot = JSON.stringify(CartManager.getCartItems());
+  assert.equal(stored.get('cart_coursework_test'), snapshot);
+  failWrite = true;
+  assert.equal(await CartManager.addToCart(apple, 1, '默认', '6个装'), false);
+  assert.equal(JSON.stringify(CartManager.getCartItems()), snapshot);
+  assert.equal(JSON.stringify(appState.get('shopping_cart_list')), snapshot);
+  failWrite = false;
+  assert.equal(await CartManager.addToCart(apple, 0, '默认', '6个装'), false);
+  assert.equal(await CartManager.addToCart(apple, 1.5, '默认', '6个装'), false);
+  await CartManager.loadUserCart('coursework_test');
+  assert.equal(JSON.stringify(CartManager.getCartItems()), snapshot);
 });
