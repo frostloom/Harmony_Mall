@@ -4,45 +4,45 @@ import { getCatalogueImage } from '../common/utils/ProductResources';
 import { CartManager, ICartItemData } from '../common/utils/CartManager';
 import { IOrderItem, IPaymentPageParams } from '../common/utils/OrderManager';
 import { getAllCoupons } from '../common/utils/CouponManager';
-import { checkoutTotals, couponDiscountFor, quantityFromDraft, cartOptionLabel } from '../viewmodel/CheckoutSummary';
+import { checkoutTotals, couponDiscountFor, cartOptionLabel } from '../viewmodel/CheckoutSummary';
 import PriceDetailDialog from '../view/PriceDetailDialog';
+import QuantityDialog from '../view/QuantityDialog';
 
 @Component
 struct CartItemView {
   @StorageProp('careMode') careMode: boolean = false;
   @StorageProp('cartSaving') cartSaving: boolean = false;
   @Prop cartId: number = 0;
-  @StorageProp('shopping_cart_list') @Watch('syncQuantity') cartList: ICartItemData[] = [];
-  @State quantityText: string = '1';
-  private editing: boolean = false;
+  onRemove: () => void = () => {};
+  @StorageProp('shopping_cart_list') cartList: ICartItemData[] = [];
+  private quantityController: CustomDialogController | null = null;
 
   private item(): ICartItemData | undefined { return this.cartList.find(item => item.cartId === this.cartId); }
-  aboutToAppear(): void { this.syncQuantity(); }
-  aboutToDisappear(): void { this.endEditing(); }
-  syncQuantity(): void { if (!this.editing) this.quantityText = (this.item()?.quantity || 1).toString(); }
+  aboutToDisappear(): void { this.quantityController?.close(); }
 
-  private beginEditing(): void {
-    this.editing = true;
-    AppStorage.setOrCreate('cartQuantityEditingId', this.cartId);
-  }
-
-  private endEditing(): void {
-    this.editing = false;
-    if (AppStorage.get<number>('cartQuantityEditingId') === this.cartId) AppStorage.setOrCreate('cartQuantityEditingId', 0);
-  }
-
-  private async setQuantity(quantity: number): Promise<void> {
-    this.endEditing();
-    if (this.cartSaving) { this.syncQuantity(); return; }
+  private async setQuantity(quantity: number): Promise<boolean> {
+    if (this.cartSaving) return false;
     const saved = await CartManager.updateQuantity(this.cartId, quantity);
-    this.syncQuantity();
     if (!saved) this.getUIContext().getPromptAction().showToast({ message: '数量未保存，请重试' });
+    return saved;
   }
 
-  private async commitQuantity(): Promise<void> {
-    if (!this.editing) return;
-    const previous = this.item()?.quantity || 1;
-    await this.setQuantity(quantityFromDraft(this.quantityText, previous));
+  private async decreaseQuantity(): Promise<void> {
+    if (this.cartSaving) return;
+    const item = this.item();
+    if (!item) return;
+    if (item.quantity === 1) this.onRemove();
+    else await this.setQuantity(item.quantity - 1);
+  }
+
+  private editQuantity(): void {
+    if (this.cartSaving) return;
+    this.quantityController = new CustomDialogController({
+      builder: QuantityDialog({ initialQuantity: this.item()?.quantity || 1,
+        onConfirm: (quantity: number) => this.setQuantity(quantity) }),
+      alignment: DialogAlignment.Center, customStyle: true, autoCancel: false
+    });
+    this.quantityController.open();
   }
 
   private async select(): Promise<void> {
@@ -57,16 +57,13 @@ struct CartItemView {
     Row({ space: 6 }) {
       Button('−', { type: ButtonType.Normal }).width(this.careMode ? 48 : 40).height(this.careMode ? 48 : 40)
         .padding(0).fontSize(23).fontColor(T.text).backgroundColor(T.background).borderRadius(10)
-        .enabled(!this.cartSaving && (this.item()?.quantity || 1) > 1).accessibilityText('减少商品数量')
-        .onClick(() => this.setQuantity((this.item()?.quantity || 1) - 1))
-      TextInput({ text: this.quantityText }).type(InputType.Number).enterKeyType(EnterKeyType.Done).maxLength(3)
+        .enabled(!this.cartSaving).accessibilityText((this.item()?.quantity || 1) === 1 ? '删除这件商品' : '减少商品数量')
+        .onClick(() => this.decreaseQuantity())
+      Button((this.item()?.quantity || 1).toString(), { type: ButtonType.Normal })
         .fontSize(this.careMode ? 21 : 16).fontColor(T.text).width(this.careMode ? 56 : 46).height(this.careMode ? 48 : 40)
-        .textAlign(TextAlign.Center).padding(0).backgroundColor(T.background).borderRadius(10)
-        .accessibilityText('商品数量，1至99件').enabled(!this.cartSaving)
-        .onFocus(() => this.beginEditing())
-        .onChange((value: string) => { this.quantityText = value; this.beginEditing(); })
-        .onSubmit(() => { this.commitQuantity(); this.getUIContext().getFocusController().clearFocus(); })
-        .onBlur(() => this.commitQuantity())
+        .padding(0).backgroundColor(T.background).borderRadius(10)
+        .accessibilityText('商品数量' + (this.item()?.quantity || 1) + '件，点击修改').enabled(!this.cartSaving)
+        .onClick(() => this.editQuantity())
       Button('+', { type: ButtonType.Normal }).width(this.careMode ? 48 : 40).height(this.careMode ? 48 : 40)
         .padding(0).fontSize(23).fontColor(T.text).backgroundColor(T.background).borderRadius(10)
         .enabled(!this.cartSaving && (this.item()?.quantity || 1) < 99).accessibilityText('增加商品数量')
@@ -116,7 +113,6 @@ struct CartItemView {
 export struct CartView {
   @StorageProp('careMode') careMode: boolean = false;
   @StorageProp('cartSaving') cartSaving: boolean = false;
-  @StorageProp('cartQuantityEditingId') editingCartId: number = 0;
   @StorageProp('cartPageRefresh') @Watch('refresh') refreshTrigger: number = 0;
   @StorageProp('topRectHeight') topInset: number = 0;
   @StorageProp('bottomRectHeight') bottomInset: number = 0;
@@ -204,7 +200,7 @@ export struct CartView {
   }
 
   private async checkout(): Promise<void> {
-    if (this.opening || this.cartSaving || this.editingCartId !== 0 || this.checkingCoupons || !this.selectedCount) return;
+    if (this.opening || this.cartSaving || this.checkingCoupons || !this.selectedCount) return;
     this.opening = true;
     try {
       const selected = this.cartList.filter(item => item.isSelected);
@@ -237,7 +233,7 @@ export struct CartView {
   @Builder
   private totalLabel() {
     Column({ space: 3 }) {
-      Text(this.editingCartId !== 0 ? '完成数量输入后结算' : (this.checkingCoupons ? '正在核算优惠…' : '合计 · 明细 ›'))
+      Text(this.checkingCoupons ? '正在核算优惠…' : '合计 · 明细 ›')
         .fontSize(this.careMode ? 17 : 12).fontColor(T.muted)
       Text('¥' + this.payable().toFixed(2)).fontSize(this.careMode ? 25 : 19).fontWeight(FontWeight.Bold).fontColor(T.accent)
     }.alignItems(HorizontalAlign.Start).layoutWeight(1).constraintSize({ minHeight: 48 })
@@ -256,7 +252,7 @@ export struct CartView {
       Button(this.opening ? '正在打开…' : '结算 (' + this.selectedCount + ')')
         .height(this.careMode ? 48 : 44).width(this.careMode ? 130 : 108).padding({ left: 4, right: 4 })
         .fontSize(this.careMode ? 18 : 15).fontColor(T.white).backgroundColor(T.accent)
-        .enabled(!this.opening && !this.cartSaving && this.editingCartId === 0 && !this.checkingCoupons && this.selectedCount > 0)
+        .enabled(!this.opening && !this.cartSaving && !this.checkingCoupons && this.selectedCount > 0)
         .onClick(() => this.checkout())
     }
   }
@@ -288,7 +284,10 @@ export struct CartView {
       if (this.cartList.length > 0) {
         List({ space: 12 }) {
           ForEach(this.cartList, (item: ICartItemData) => {
-            ListItem() { CartItemView({ cartId: item.cartId }) }
+            ListItem() {
+              CartItemView({ cartId: item.cartId,
+                onRemove: () => this.confirmRemove([item.cartId], '数量将减为0，确定从购物车删除「' + item.name + '」吗？') })
+            }
               .swipeAction({ end: this.deleteAction(item) })
           }, (item: ICartItemData) => item.cartId.toString())
         }.width('100%').layoutWeight(1).padding({ left: 16, right: 16, top: 12, bottom: 12 }).scrollBar(BarState.Off)

@@ -16,22 +16,14 @@ export default struct FlowItemComponent {
   @State private adding: boolean = false;
   @State private favoriteSaving: boolean = false;
   @StorageProp('careMode') careMode: boolean = false;
-  @State private added: boolean = false;
-  private addedTimer: number = -1;
   @StorageProp('favoriteUpdateTrigger') @Watch('checkStatus') trigger: number = 0;
   private optionController: CustomDialogController = new CustomDialogController({
-    builder: QuickAddDialog({ item: this.item, onAdded: () => this.showAdded() }),
+    builder: QuickAddDialog({ item: this.item }),
     alignment: DialogAlignment.Bottom, customStyle: true, autoCancel: true
   });
 
   aboutToAppear(): void { this.checkStatus(); }
-  aboutToDisappear(): void { if (this.addedTimer >= 0) clearTimeout(this.addedTimer); }
-
-  private showAdded(): void {
-    this.added = true;
-    if (this.addedTimer >= 0) clearTimeout(this.addedTimer);
-    this.addedTimer = setTimeout(() => { this.added = false; this.addedTimer = -1; }, 1600);
-  }
+  aboutToDisappear(): void { this.optionController.close(); }
 
   checkStatus(): void {
     this.isFavorited = this.item.id ? FavoritesManager.isFavoritedSync(this.item.id) : false;
@@ -73,7 +65,6 @@ export default struct FlowItemComponent {
         const saved = await CartManager.addToCart(this.item, 1,
           this.item.colors?.[0] || '默认', this.item.capacities?.[0] || '默认');
         this.getUIContext().getPromptAction().showToast({ message: saved ? '已加入购物车' : '加入失败，请重试' });
-        if (saved) this.showAdded();
       }
     } catch (_) {
       this.getUIContext().getPromptAction().showToast({ message: '加入失败，请重试' });
@@ -132,14 +123,10 @@ export default struct FlowItemComponent {
   @Builder
   private addButton() {
     Button({ type: ButtonType.Capsule }) {
-      if (this.adding) {
-        LoadingProgress().width(18).height(18).color(T.accent)
-      } else {
-        Text(this.added ? (this.careMode ? '已加入' : '✓') : (this.careMode ? '加入购物车' : '+'))
-          .fontSize(this.careMode ? 18 : 25).fontWeight(FontWeight.Medium).fontColor(this.added ? '#39704E' : T.accent)
-      }
+      Text(this.careMode ? '加入购物车' : '+')
+        .fontSize(this.careMode ? 18 : 25).fontWeight(FontWeight.Medium).fontColor(T.accent)
     }.width(this.careMode ? '100%' : 36).height(this.careMode ? 48 : 36).padding(0)
-      .backgroundColor(this.added ? '#EDF4ED' : T.accentSoft)
+      .backgroundColor(T.accentSoft)
       .responseRegion({ x: this.careMode ? 0 : -4, y: this.careMode ? 0 : -4,
         width: this.careMode ? '100%' : 44, height: this.careMode ? 48 : 44 })
       .accessibilityText('加入购物车 ' + this.item.name).enabled(!this.adding).onClick(() => this.quickAdd())

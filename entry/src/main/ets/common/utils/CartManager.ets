@@ -150,7 +150,6 @@ export class CartManager {
     currentCartUsername = '';
     cachedCartList = [];
     AppStorage.setOrCreate('shopping_cart_list', []);
-    AppStorage.setOrCreate('cartQuantityEditingId', 0);
   }
 
   /**

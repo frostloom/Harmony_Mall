@@ -9,7 +9,6 @@ import { Theme as T } from '../common/constants/Theme';
 export default struct QuickAddDialog {
   controller: CustomDialogController;
   item: ProductItem = waterFlowData[0];
-  onAdded: () => void = () => {};
   @StorageProp('careMode') careMode: boolean = false;
   @StorageProp('bottomRectHeight') bottomInset: number = 0;
   @State private selectedColor: string = '';
@@ -42,7 +41,7 @@ export default struct QuickAddDialog {
       }
       const saved = await CartManager.addToCart(this.item, this.quantity, this.selectedColor, this.selectedCapacity);
       this.getUIContext().getPromptAction().showToast({ message: saved ? '已加入购物车' : '加入失败，请重试' });
-      if (saved) { this.onAdded(); this.controller.close(); }
+      if (saved) this.controller.close();
     } catch (_) {
       this.getUIContext().getPromptAction().showToast({ message: '加入失败，请重试' });
     } finally {

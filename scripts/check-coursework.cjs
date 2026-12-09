@@ -60,11 +60,15 @@ function loadUnit(relative, dependencies, globals = {}, sourceOverride) {
 
 function loadController(relative, name, boundary, dependencies, globals = {}) {
   const source = fs.readFileSync(path.join(root, relative), 'utf8');
-  const controller = source.slice(0, source.indexOf(boundary))
+  const declaration = ['export default struct ', 'export struct ', 'struct ']
+    .map(prefix => prefix + name + ' {').find(value => source.includes(value));
+  assert.ok(declaration, 'Controller exists: ' + name);
+  const start = source.indexOf(declaration);
+  const header = source.slice(0, source.indexOf('\n@'));
+  const controller = (header + source.slice(start, source.indexOf(boundary, start)))
     .replace(/^\s*@(Entry|Component|CustomDialog)\s*$/gm, '')
     .replace(/@(State|StorageProp|StorageLink|Prop|Watch)(\([^\n]*?\))?\s*/g, '')
-    .replace('export default struct ' + name, 'export default class ' + name)
-    .replace('struct ' + name, 'export class ' + name) + '\n}';
+    .replace(declaration, 'export class ' + name + ' {') + '\n}';
   const exports = loadUnit(relative, dependencies, globals, controller);
   return exports[name] || exports.default;
 }
@@ -800,6 +804,169 @@ test('quantity drafts preserve blank edits and clamp committed values without am
   assert.equal(cartOptionLabel('默认', '6个装'), '6个装');
   assert.equal(cartOptionLabel('', ''), '默认规格');
   assert.equal(cartOptionLabel('白红', '40'), '白红 · 40');
+});
+
+test('quantity dialog commits only after confirmation and keeps failed edits available for retry', async () => {
+  const Dialog = loadController('entry/src/main/ets/view/QuantityDialog.ets', 'QuantityDialog', '  build()', name => {
+    if (name.endsWith('/CheckoutSummary')) return { quantityFromDraft };
+    return {};
+  });
+  const dialog = new Dialog();
+  let closes = 0;
+  let fail = true;
+  let release;
+  let pending = Promise.resolve();
+  const saved = [];
+  dialog.controller = { close: () => closes++ };
+  dialog.initialQuantity = 12;
+  dialog.onConfirm = async quantity => { saved.push(quantity); await pending; return !fail; };
+  dialog.aboutToAppear();
+  assert.equal(dialog.quantityText, '12');
+  dialog.quantityText = '24';
+  dialog.cancel();
+  assert.deepEqual(saved, [], 'cancel leaves the cart quantity unchanged');
+  assert.equal(closes, 1);
+  dialog.aboutToAppear();
+  dialog.quantityText = '';
+  await dialog.confirm();
+  assert.deepEqual(saved, [], 'blank or unchanged input does not require a save');
+  assert.equal(closes, 2);
+  dialog.quantityText = '24';
+  await dialog.confirm();
+  assert.equal(closes, 2, 'failed persistence keeps the editor open');
+  assert.equal(dialog.saving, false);
+  fail = false;
+  pending = new Promise(resolve => { release = resolve; });
+  const confirming = dialog.confirm();
+  await dialog.confirm();
+  dialog.cancel();
+  assert.deepEqual(saved, [24, 24], 'repeated confirmation while saving is ignored');
+  assert.equal(closes, 2);
+  release();
+  await confirming;
+  assert.equal(closes, 3);
+  pending = Promise.resolve();
+  dialog.quantityText = '999';
+  await dialog.confirm();
+  assert.equal(saved.at(-1), 99);
+  dialog.quantityText = '0';
+  await dialog.confirm();
+  assert.equal(saved.at(-1), 1);
+});
+
+test('cart decrement from one requests deletion without saving zero', async () => {
+  const updates = [];
+  const Item = loadController('entry/src/main/ets/pages/CartPage.ets', 'CartItemView', '  @Builder', name => {
+    if (name.endsWith('/CartManager')) return { CartManager: { updateQuantity: async (id, quantity) => {
+      updates.push([id, quantity]); return true;
+    } } };
+    return {};
+  });
+  const item = new Item();
+  item.cartId = 7;
+  item.cartList = [{ cartId: 7, quantity: 2 }];
+  let confirmations = 0;
+  item.onRemove = () => confirmations++;
+  await item.decreaseQuantity();
+  assert.deepEqual(updates, [[7, 1]]);
+  assert.equal(confirmations, 0);
+  item.cartList = [{ cartId: 7, quantity: 1 }];
+  await item.decreaseQuantity();
+  assert.equal(confirmations, 1);
+  assert.equal(item.cartList[0].quantity, 1);
+  assert.deepEqual(updates, [[7, 1]], 'zero is never saved while the removal prompt is open');
+  item.cartSaving = true;
+  await item.decreaseQuantity();
+  assert.equal(confirmations, 1);
+});
+
+test('cart checkout uses selected saved quantities and deletion requires explicit confirmation', async () => {
+  const routes = [];
+  const removals = [];
+  const Page = loadController('entry/src/main/ets/pages/CartPage.ets', 'CartView', '  @Builder', name => {
+    if (name === '@ohos.router') return { default: { pushUrl: async route => routes.push(route) } };
+    if (name.endsWith('/Theme')) return { Theme: { muted: '#666666', accent: '#FF5500' } };
+    if (name.endsWith('/CheckoutSummary')) return { checkoutTotals, couponDiscountFor };
+    if (name.endsWith('/CouponManager')) return { getAllCoupons: async () => [] };
+    if (name.endsWith('/CartManager')) return { CartManager: { removeSelectedItems: async ids => {
+      removals.push(Array.from(ids)); return true;
+    } } };
+    return {};
+  });
+  const page = new Page();
+  let prompt;
+  page.getUIContext = () => ({ showAlertDialog: value => { prompt = value; },
+    getPromptAction: () => ({ showToast() {} }) });
+  page.cartList = [
+    { cartId: 7, id: 'orange_apple', name: '苹果', price: '¥49.90', quantity: 3,
+      selectedColor: '默认', selectedCapacity: '6个装', isSelected: true },
+    { cartId: 8, id: 'orange_ball', name: '篮球', price: '¥89', quantity: 2, isSelected: false }
+  ];
+  page.refresh();
+  await page.checkAvailableCoupons();
+  await page.checkout();
+  assert.equal(routes.length, 1, 'checkout does not require opening a quantity input');
+  assert.equal(routes[0].url, 'pages/PaymentPage');
+  assert.equal(routes[0].params.items.length, 1);
+  assert.equal(routes[0].params.items[0].quantity, 3);
+  assert.equal(routes[0].params.items[0].selectedCapacity, '6个装');
+  assert.equal(routes[0].params.baseTotal, 149.7);
+  assert.deepEqual(Array.from(routes[0].params.cartIds), [7]);
+  page.cartSaving = true;
+  await page.checkout();
+  assert.equal(routes.length, 1, 'pending cart saves cannot send stale quantities to checkout');
+  page.cartSaving = false;
+  page.confirmRemove([7], '删除商品？');
+  assert.deepEqual(removals, []);
+  prompt.primaryButton.action();
+  assert.deepEqual(removals, [], 'keeping an item does not mutate the cart');
+  prompt.secondaryButton.action();
+  await Promise.resolve();
+  assert.deepEqual(removals, [[7]]);
+});
+
+test('product cards support repeated additions and reopen variant selection', async () => {
+  let count = 0;
+  let fail = false;
+  let release;
+  let pending = Promise.resolve();
+  let optionsOpened = 0;
+  const Card = loadController('entry/src/main/ets/view/FlowItemComponent.ets', 'FlowItemComponent', '  @Builder', name => {
+    if (name.endsWith('/HomeViewModel')) return { waterFlowData: catalogue };
+    if (name.endsWith('/ProductCardPresentation')) return { needsProductOptions };
+    if (name.endsWith('/UserManager')) return { UserManager: { getCurrentUser: async () => ({ username: 'buyer' }) } };
+    if (name.endsWith('/FavoritesManager')) return { FavoritesManager: { isFavoritedSync: () => false } };
+    if (name.endsWith('/QuickAddDialog')) return { default: () => ({}) };
+    if (name.endsWith('/CartManager')) return { CartManager: { addToCart: async (_item, quantity) => {
+      await pending; if (fail) throw new Error('save failed'); count += quantity; return true;
+    } } };
+    return {};
+  }, { CustomDialogController: class { open() { optionsOpened++; } close() {} }, DialogAlignment: { Bottom: 1 } });
+  const card = new Card();
+  card.item = catalogue.find(item => item.id === 'orange_apple');
+  card.getUIContext = () => ({ getPromptAction: () => ({ showToast() {} }) });
+  await card.quickAdd();
+  await card.quickAdd();
+  assert.equal(count, 2);
+  card.aboutToDisappear();
+  card.aboutToAppear();
+  await card.quickAdd();
+  assert.equal(count, 3);
+  fail = true;
+  await card.quickAdd();
+  assert.equal(card.adding, false, 'failed saves release the button for retry');
+  fail = false;
+  pending = new Promise(resolve => { release = resolve; });
+  const adding = card.quickAdd();
+  await card.quickAdd();
+  release();
+  await adding;
+  assert.equal(count, 4, 'a tap during an unfinished save does not duplicate an addition');
+  card.item = catalogue.find(item => item.id === 'orange_sneaker');
+  await card.quickAdd();
+  await card.quickAdd();
+  assert.equal(optionsOpened, 2);
+  assert.equal(count, 4, 'opening options never silently adds a default variant');
 });
 
 test('settings preview merges saved preferences with unsaved draft fields', () => {
