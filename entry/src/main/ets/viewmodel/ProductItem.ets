@@ -18,6 +18,14 @@ export interface ProductTag {
   kind: 'new' | 'offer' | 'feature' | 'spec';
 }
 
+export interface IProductVariant {
+  skuId: number;
+  name: string;
+  spec: string;
+  priceCents: number;
+  availableStock: number;
+}
+
 export interface IProductItem {
   /**
    * Product ID.
@@ -85,6 +93,13 @@ export interface IProductItem {
   /** Optional editorial image width/height ratio; text keeps its natural height. */
   cardAspectRatio?: number;
   cardTags?: ProductTag[];
+  /** my-market SKU variants from /api/catalog/products. */
+  variants?: IProductVariant[];
+  skuId?: number;
+  productId?: number;
+  availableStock?: number;
+  shopName?: string;
+  rawPriceCents?: number;
 }
 
 /**
@@ -105,6 +120,12 @@ export default class ProductItem implements IProductItem {
   originalPrice?: string; // Added for Cart Discount
   cardAspectRatio?: number;
   cardTags?: ProductTag[];
+  variants?: IProductVariant[];
+  skuId?: number;
+  productId?: number;
+  availableStock?: number;
+  shopName?: string;
+  rawPriceCents?: number;
 
   constructor(props: IProductItem) {
     this.id = props.id;
@@ -121,5 +142,11 @@ export default class ProductItem implements IProductItem {
     this.originalPrice = props.originalPrice;
     this.cardAspectRatio = props.cardAspectRatio;
     this.cardTags = props.cardTags;
+    this.variants = props.variants;
+    this.skuId = props.skuId;
+    this.productId = props.productId;
+    this.availableStock = props.availableStock;
+    this.shopName = props.shopName;
+    this.rawPriceCents = props.rawPriceCents;
   }
 }

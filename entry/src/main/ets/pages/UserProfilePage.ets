@@ -95,10 +95,12 @@ export struct UserProfilePage {
       // 获取关注状态
       this.isFollowing = await FollowManager.isFollowing(this.currentUsername, this.targetUsername, this.targetUserId);
       
-      // 获取粉丝数量（传入targetUserId查询该用户的统计）
-      if (this.targetUserId > 0) {
+      // my-market exposes the signed-in user's follow stats.
+      if (this.isOwnProfile) {
         const stats = await FollowManager.getFollowStats(this.targetUserId);
         this.followerCount = stats.followerCount;
+      } else {
+        this.followerCount = 0;
       }
       
       console.info(`UserProfilePage: loadFollowData - isFollowing=${this.isFollowing}, followerCount=${this.followerCount}, targetUserId=${this.targetUserId}`);
@@ -238,43 +240,10 @@ export struct UserProfilePage {
       this.favoritesLoading = true;
       console.info('UserProfilePage: loadUserFavorites called, targetUserId=' + this.targetUserId + ', isOwnProfile=' + this.isOwnProfile);
       
-      // 服务器模式下，使用 userId 获取收藏
-      if (SERVER_ENABLED && this.targetUserId > 0) {
-        try {
-          const response = await FavoriteApi.getUserFavorites(this.targetUserId, 1, 100);
-          console.info('UserProfilePage: getUserFavorites response code=' + response.code);
-          if (response.code === 200 && response.data) {
-            const serverFavorites: IFavorite[] = [];
-            for (const item of response.data.list) {
-              const productIdStr = `product_${String(item.productId).padStart(3, '0')}`;
-              const fav: IFavorite = {
-                productId: productIdStr,
-                productName: item.productName,
-                price: '¥' + item.productPrice,
-                imageUrl: item.productImage,
-                username: this.targetUsername,
-                timestamp: new Date(item.createdAt).getTime()
-              };
-              serverFavorites.push(fav);
-            }
-            this.allFavorites = serverFavorites;
-            console.info(`UserProfilePage: Loaded ${this.allFavorites.length} favorites from server for user ${this.targetUserId}`);
-          } else {
-            this.allFavorites = [];
-          }
-        } catch (err) {
-          console.warn('UserProfilePage: Failed to get favorites from server', err);
-          this.allFavorites = [];
-        }
+      if (this.isOwnProfile) {
+        this.allFavorites = await FavoritesManager.getFavoritesByUsername(this.targetUsername);
       } else {
-        // 本地模式或未获取到 userId
-        console.warn('UserProfilePage: No targetUserId, fallback to local');
-        if (this.isOwnProfile) {
-          const favorites = await FavoritesManager.getFavoritesByUsername(this.targetUsername);
-          this.allFavorites = favorites ?? [];
-        } else {
-          this.allFavorites = [];
-        }
+        this.allFavorites = [];
       }
       
       // 初始加载第一页

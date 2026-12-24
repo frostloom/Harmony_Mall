@@ -18,6 +18,7 @@ export default struct WaterFlowComponent {
   @Prop @Watch('onLayoutUpdated') compactList: boolean = false;
   @StorageProp('careMode') @Watch('onLayoutUpdated') careMode: boolean = false;
   @StorageProp('experienceRevision') @Watch('onSearchUpdated') experienceRevision: number = 0;
+  @StorageProp('catalogRevision') @Watch('onSearchUpdated') catalogRevision: number = 0;
   @Prop personalize: boolean = false;
   @Prop @Watch('onRecommendationRequested') refreshRequest: number = 0;
   onRefreshAction: () => void = () => {};

@@ -205,7 +205,7 @@ export struct CartView {
     try {
       const selected = this.cartList.filter(item => item.isSelected);
       const items = selected.map((item: ICartItemData): IOrderItem => {
-        return { id: item.id, categoryId: item.categoryId, name: item.name, price: item.price, quantity: item.quantity,
+        return { id: item.id, skuId: item.skuId, categoryId: item.categoryId, name: item.name, price: item.price, quantity: item.quantity,
           image_url: item.image_url, selectedColor: item.selectedColor, selectedCapacity: item.selectedCapacity };
       });
       const params: IPaymentPageParams = { items: items, baseTotal: this.totalPrice, appliedDiscount: this.appliedDiscount,

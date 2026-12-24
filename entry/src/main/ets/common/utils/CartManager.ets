@@ -5,10 +5,14 @@ import { SERVER_ENABLED } from '../constants/ServerConfig';
 import { CartApi } from '../network/ApiService';
 import { CartItemInfo } from '../network/ApiModels';
 import { CheckoutItem, checkoutTotals } from '../../viewmodel/CheckoutSummary';
+import { CatalogManager, formatYuan, parseProductNumericId } from './CatalogManager';
+import { getCatalogueProduct } from './ProductResources';
 
 // CartItem 数据接口（用于持久化存储的普通对象）
 export interface ICartItemData extends CheckoutItem {
   cartId: number;
+  skuId?: number;
+  productId?: number;
   quantity: number;
   selectedColor: string;
   selectedCapacity: string;
@@ -80,6 +84,8 @@ export class CartManager {
           let fixedCartId = Math.floor(item.cartId);
           let validItem: ICartItemData = {
             cartId: fixedCartId,
+            skuId: item.skuId || item.productId || 0,
+            productId: item.productId || 0,
             quantity: item.quantity,
             selectedColor: item.selectedColor || '默认',
             selectedCapacity: item.selectedCapacity || '默认',
@@ -155,20 +161,34 @@ export class CartManager {
   /**
    * 同步购物车到服务器（返回是否成功）
    */
+  private static skuIdForCartItem(item: ICartItemData): number {
+    if (item.skuId && item.skuId > 0) return item.skuId;
+    const product = getCatalogueProduct(item.id);
+    if (product) return CatalogManager.skuIdFor(product, item.selectedColor, item.selectedCapacity);
+    if (item.productId && item.productId > 0) return item.productId;
+    const match = item.id ? item.id.match(/\d+/) : null;
+    return match ? parseInt(match[0]) : 0;
+  }
+
   private static async syncToServer(cartList: ICartItemData[]): Promise<boolean> {
     try {
       const items: CartItemInfo[] = [];
       for (let i = 0; i < cartList.length; i++) {
         const item = cartList[i];
         const cartItem = new CartItemInfo();
-        // 从 item.id 中提取数字（如 "product_003" -> 3）
-        let productIdNum = 0;
-        if (item.id) {
-          const numMatch = item.id.match(/\d+/);
-          if (numMatch) {
-            productIdNum = parseInt(numMatch[0]);
-          }
+        const skuId = CartManager.skuIdForCartItem(item);
+        if (skuId <= 0) continue;
+        let productIdNum = item.productId && item.productId > 0 ? item.productId : 0;
+        if (productIdNum <= 0) {
+          const product = getCatalogueProduct(item.id);
+          productIdNum = product && product.productId ? product.productId : 0;
         }
+        if (productIdNum <= 0) {
+          const numMatch = item.id ? item.id.match(/\d+/) : null;
+          if (numMatch) productIdNum = parseInt(numMatch[0]);
+        }
+        if (productIdNum <= 0) productIdNum = skuId;
+        cartItem.skuId = skuId;
         cartItem.productId = productIdNum;
         cartItem.productName = item.name;
         cartItem.productImage = item.image_url;
@@ -181,13 +201,12 @@ export class CartManager {
         cartItem.specs = item.selectedColor + '/' + item.selectedCapacity;
         items.push(cartItem);
       }
-      
       const response = await CartApi.syncCart(items);
       if (response.code === 200 || response.code === 201) {
         console.info('CartManager: Synced to server successfully');
         return true;
       } else {
-        console.error('CartManager: Server returned error', response.message);
+        console.error('CartManager: Server returned error ' + response.code + ' ' + response.message);
         return false;
       }
     } catch (err) {
@@ -201,44 +220,47 @@ export class CartManager {
    */
   static async loadFromServer(): Promise<void> {
     if (!SERVER_ENABLED) return;
-    
     try {
       const response = await CartApi.getCart();
-      if (response.code === 200 && response.data.length > 0) {
-        // 将服务器数据转换为本地格式
-        const serverItems = response.data;
-        cachedCartList = [];
-        for (let i = 0; i < serverItems.length; i++) {
-          const item = serverItems[i];
-          const specParts = item.specs.split('/');
-          const localItem: ICartItemData = {
-            cartId: item.id > 0 ? item.id : (Date.now() * 1000 + i),
-            quantity: item.quantity,
-            selectedColor: specParts.length > 0 ? specParts[0] : '默认',
-            selectedCapacity: specParts.length > 1 ? specParts[1] : '默认',
-            isSelected: item.isSelected,
-            id: String(item.productId),
-            image_url: item.productImage,
-            name: item.productName,
-            discount: '',
-            price: '¥' + item.price,
-            promotion: '',
-            bonus_points: '',
-            categoryId: 0,
-            originalPrice: item.originalPrice > 0 ? '¥' + item.originalPrice : undefined
-          };
-          cachedCartList.push(localItem);
-        }
-        
-        AppStorage.setOrCreate('shopping_cart_list', [...cachedCartList]);
-        // 保存到本地
-        if (cartPreferences && currentCartUsername) {
-          const key = `cart_${currentCartUsername}`;
-          await cartPreferences.put(key, JSON.stringify(cachedCartList));
-          await cartPreferences.flush();
-        }
-        console.info('CartManager: Loaded from server successfully');
+      if (response.code !== 200) return;
+      const nextList: ICartItemData[] = [];
+      const serverItems = response.data;
+      for (let i = 0; i < serverItems.length; i++) {
+        const item = serverItems[i];
+        const skuId = item.skuId > 0 ? item.skuId : item.productId;
+        const product = getCatalogueProduct('product_' + item.productId.toString());
+        const variant = product?.variants?.find(v => v.skuId === skuId);
+        const localItem: ICartItemData = {
+          cartId: skuId > 0 ? skuId : (Date.now() + i),
+          skuId: skuId,
+          productId: item.productId,
+          quantity: item.quantity,
+          selectedColor: variant ? variant.name : (product?.colors?.[0] || '默认'),
+          selectedCapacity: '默认',
+          isSelected: true,
+          id: product ? product.id : ('product_' + item.productId.toString()),
+          image_url: product ? product.id || '' : ('product_' + item.productId.toString()),
+          name: item.productName || product?.name || '',
+          discount: product?.discount || '',
+          price: formatYuan(Math.round(item.price * 100)),
+          promotion: '',
+          bonus_points: '',
+          categoryId: product?.categoryId || 0,
+          description: product?.description,
+          colors: product?.colors,
+          capacities: [],
+          originalPrice: item.originalPrice > 0 ? formatYuan(Math.round(item.originalPrice * 100)) : undefined
+        };
+        nextList.push(localItem);
       }
+      cachedCartList = nextList;
+      AppStorage.setOrCreate('shopping_cart_list', [...cachedCartList]);
+      if (cartPreferences && currentCartUsername) {
+        const key = `cart_${currentCartUsername}`;
+        await cartPreferences.put(key, JSON.stringify(cachedCartList));
+        await cartPreferences.flush();
+      }
+      console.info('CartManager: Loaded from server successfully, lines=' + cachedCartList.length);
     } catch (err) {
       console.warn('CartManager: Failed to load from server', err);
     }
@@ -293,6 +315,8 @@ export class CartManager {
         if (i === existingIndex) {
           let newItem: ICartItemData = {
             cartId: cachedCartList[i].cartId,
+            skuId: cachedCartList[i].skuId,
+            productId: cachedCartList[i].productId,
             quantity: cachedCartList[i].quantity + quantity,
             selectedColor: cachedCartList[i].selectedColor,
             selectedCapacity: cachedCartList[i].selectedCapacity,
@@ -333,8 +357,14 @@ export class CartManager {
         imageUrlStr = product.id || '';
       }
       
+      const resolvedSkuId = CatalogManager.skuIdFor(product, color, capacity);
+      const resolvedProductId = product.productId && product.productId > 0
+        ? product.productId : parseProductNumericId(product.id);
+      const resolvedPrice = CatalogManager.priceFor(product, color, capacity);
       let newItem: ICartItemData = {
         cartId: newCartId,
+        skuId: resolvedSkuId,
+        productId: resolvedProductId,
         quantity: quantity,
         selectedColor: color,
         selectedCapacity: capacity,
@@ -343,7 +373,7 @@ export class CartManager {
         image_url: imageUrlStr,
         name: product.name,
         discount: product.discount,
-        price: product.price,
+        price: resolvedPrice,
         promotion: product.promotion,
         bonus_points: product.bonus_points,
         categoryId: product.categoryId,
@@ -374,7 +404,7 @@ export class CartManager {
   }
 
   private static copyItem(item: ICartItemData): ICartItemData {
-    return { cartId: item.cartId, quantity: item.quantity, selectedColor: item.selectedColor,
+    return { cartId: item.cartId, skuId: item.skuId, productId: item.productId, quantity: item.quantity, selectedColor: item.selectedColor,
       selectedCapacity: item.selectedCapacity, isSelected: item.isSelected, id: item.id,
       image_url: item.image_url, name: item.name, discount: item.discount, price: item.price,
       promotion: item.promotion, bonus_points: item.bonus_points, categoryId: item.categoryId,

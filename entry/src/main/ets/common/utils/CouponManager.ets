@@ -188,7 +188,7 @@ export async function getAllCoupons(): Promise<ICoupon[]> {
     try {
       const response = await CouponApi.getCoupons();
       console.info('CouponManager: Server response code=' + response.code + ', data length=' + response.data.length);
-      if (response.code === 200 && response.data.length > 0) {
+      if (response.code === 200) {
         const serverCoupons: ICoupon[] = [];
         for (let i = 0; i < response.data.length; i++) {
           const item = response.data[i];
@@ -198,7 +198,7 @@ export async function getAllCoupons(): Promise<ICoupon[]> {
             name: item.title,
             amount: item.value,
             minSpend: item.minAmount,
-            productCategory: '',
+            productCategory: item.productCategory,
             expiryDate: item.expireTime,
             isUsed: item.isUsed,
             claimedAt: item.createdAt
@@ -312,6 +312,10 @@ export async function useCoupon(couponId: number): Promise<boolean> {
  * Restore a used coupon (mark as unused) for current user
  */
 export async function restoreCoupon(couponId: number): Promise<boolean> {
+  if (SERVER_ENABLED) {
+    // my-market releases coupon locks on cancel and compensates on refund inside its ledger.
+    return true;
+  }
   if (!couponStore || !currentCouponUsername) return false;
 
   try {

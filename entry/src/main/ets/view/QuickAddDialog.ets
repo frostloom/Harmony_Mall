@@ -4,6 +4,7 @@ import { hasValidProductOptions } from '../viewmodel/ProductCardPresentation';
 import { CartManager } from '../common/utils/CartManager';
 import { UserManager } from '../common/utils/UserManager';
 import { Theme as T } from '../common/constants/Theme';
+import { CatalogManager } from '../common/utils/CatalogManager';
 
 @CustomDialog
 export default struct QuickAddDialog {
@@ -28,6 +29,10 @@ export default struct QuickAddDialog {
     if (!this.selectedColor) return '请选择颜色';
     if (!this.selectedCapacity) return this.item.categoryId === 8 ? '请选择尺码' : '请选择规格';
     return [this.selectedColor, this.selectedCapacity].filter((value: string) => value !== '默认').join(' · ');
+  }
+
+  private displayPrice(): string {
+    return CatalogManager.priceFor(this.item, this.selectedColor, this.selectedCapacity);
   }
 
   private async confirm(): Promise<void> {
@@ -66,7 +71,7 @@ export default struct QuickAddDialog {
             Column({ space: 5 }) {
               Text(this.item.name).fontSize(this.careMode ? 21 : 15).fontColor(T.text).maxLines(2)
                 .width('100%').textOverflow({ overflow: TextOverflow.Ellipsis })
-              Text(this.item.price).fontSize(this.careMode ? 30 : 24).fontWeight(FontWeight.Bold).fontColor(T.accent)
+              Text(this.displayPrice()).fontSize(this.careMode ? 30 : 24).fontWeight(FontWeight.Bold).fontColor(T.accent)
                 .width('100%')
               Text(this.selectionHint()).fontSize(this.careMode ? 18 : 12).fontColor(T.muted).width('100%')
             }.layoutWeight(1).alignItems(HorizontalAlign.Start)

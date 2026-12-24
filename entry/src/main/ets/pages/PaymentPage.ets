@@ -119,7 +119,8 @@ struct PaymentPage {
         couponUsed: this.useCoupon && this.couponAmount > 0,
         couponAmount: this.useCoupon ? this.couponAmount : 0,
         usedCouponId: usedCouponId,
-        paymentMethod: this.paymentMethod
+        paymentMethod: this.paymentMethod,
+        fromCart: this.fromCart
       });
 
       if (!order) {
@@ -143,8 +144,9 @@ struct PaymentPage {
         try { restored = await restoreCoupon(usedCouponId); } catch (_) { restored = false; }
         if (!restored) { this.useCoupon = false; this.selectedCoupon = null; this.couponAmount = 0; }
       }
+      const detail = OrderManager.lastError && OrderManager.lastError.length > 0 ? OrderManager.lastError : '';
       promptAction.showToast({ message: this.orderCreated ? '订单已生成，可点击查看订单' :
-        (restored ? '订单未保存，请重试' : '订单未保存，优惠券未恢复，请到领券中心检查') });
+        (detail.length > 0 ? detail : (restored ? '订单未保存，请重试' : '订单未保存，优惠券未恢复，请到领券中心检查')) });
     } finally { this.isProcessing = false; }
   }
 
@@ -284,8 +286,20 @@ struct PaymentPage {
 
             Divider().strokeWidth(0.5).color(T.border).margin({ top: 4, bottom: 4 })
 
-            // 应付金额 - 独立显示以便实时更新
-            this.SummaryRow('应付金额', this.formatPrice(this.getFinalTotal()), T.accent, true)
+            // 应付金额 - 直接读取状态，确保切换优惠券时实时刷新
+            if (this.careMode) {
+              Column({ space: 6 }) {
+                Text('应付金额').fontSize(T.font(15, true)).fontColor(T.text).width('100%')
+                Text(this.formatPrice(this.getFinalTotal())).fontSize(27).fontWeight(FontWeight.Bold)
+                  .fontColor(T.accent).width('100%').textAlign(TextAlign.End)
+              }.width('100%').padding({ top: 10, bottom: 10 })
+            } else {
+              Row({ space: 12 }) {
+                Text('应付金额').fontSize(15).fontColor(T.text)
+                Text(this.formatPrice(this.getFinalTotal())).fontSize(18).fontWeight(FontWeight.Bold)
+                  .fontColor(T.accent).layoutWeight(1).textAlign(TextAlign.End)
+              }.width('100%').padding({ top: 10, bottom: 10 }).alignItems(VerticalAlign.Center)
+            }
           }
           .width('100%')
           .padding({ left: 16, right: 16, top: 16, bottom: 16 })

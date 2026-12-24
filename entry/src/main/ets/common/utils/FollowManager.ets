@@ -68,11 +68,15 @@ export class FollowManager {
       console.info(`FollowManager: followUser called - follower=${follower}, followee=${followee}, followeeId=${followeeId}`);
 
       // 强制服务器模式：必须服务器确认后才保存本地
-      if (SERVER_ENABLED && followeeId !== undefined && followeeId > 0) {
+      if (SERVER_ENABLED) {
+        if (!followee) {
+          console.error('FollowManager: followee subject id required for server mode');
+          return false;
+        }
         try {
-          console.info(`FollowManager: Calling FollowApi.follow(${followeeId})`);
-          const response = await FollowApi.follow(followeeId);
-          console.info(`FollowManager: FollowApi.follow response code=${response.code}, message=${response.message}`);
+          console.info(`FollowManager: Calling FollowApi.followSubject(${followee})`);
+          const response = await FollowApi.followSubject(followee);
+          console.info(`FollowManager: FollowApi.followSubject response code=${response.code}, message=${response.message}`);
           if (response.code !== 200 && response.code !== 201) {
             console.error(`FollowManager: Server rejected follow request, code=${response.code}`);
             return false;
@@ -81,9 +85,6 @@ export class FollowManager {
           console.error('FollowManager: Failed to follow on server', err);
           return false;
         }
-      } else if (SERVER_ENABLED && (followeeId === undefined || followeeId <= 0)) {
-        console.error(`FollowManager: followeeId required for server mode, got: ${followeeId}`);
-        return false;
       }
 
       // 服务器成功后，保存到本地缓存
@@ -124,10 +125,14 @@ export class FollowManager {
       console.info(`FollowManager: unfollowUser called - follower=${follower}, followee=${followee}, followeeId=${followeeId}`);
 
       // 强制服务器模式：必须服务器确认后才删除本地
-      if (SERVER_ENABLED && followeeId !== undefined && followeeId > 0) {
+      if (SERVER_ENABLED) {
+        if (!followee) {
+          console.error('FollowManager: followee subject id required for server mode');
+          return false;
+        }
         try {
-          const response = await FollowApi.unfollow(followeeId);
-          console.info(`FollowManager: FollowApi.unfollow response code=${response.code}`);
+          const response = await FollowApi.unfollowSubject(followee);
+          console.info(`FollowManager: FollowApi.unfollowSubject response code=${response.code}`);
           if (response.code !== 200 && response.code !== 204) {
             console.error(`FollowManager: Server rejected unfollow request, code=${response.code}`);
             return false;
@@ -136,9 +141,6 @@ export class FollowManager {
           console.error('FollowManager: Failed to unfollow on server', err);
           return false;
         }
-      } else if (SERVER_ENABLED && (followeeId === undefined || followeeId <= 0)) {
-        console.error(`FollowManager: followeeId required for server mode, got: ${followeeId}`);
-        return false;
       }
 
       // 服务器成功后，删除本地缓存
@@ -162,10 +164,10 @@ export class FollowManager {
   static async isFollowing(follower: string, followee: string, followeeId?: number): Promise<boolean> {
     try {
       // 服务器模式下优先查询服务器
-      if (SERVER_ENABLED && followeeId !== undefined && followeeId > 0) {
+      if (SERVER_ENABLED && followee) {
         try {
-          const response = await FollowApi.checkFollow(followeeId);
-          console.info(`FollowManager: checkFollow response code=${response.code}, isFollowing=${response.isFollowing}`);
+          const response = await FollowApi.checkFollowSubject(followee);
+          console.info(`FollowManager: checkFollowSubject response code=${response.code}, isFollowing=${response.isFollowing}`);
           if (response.code === 200) {
             return response.isFollowing;
           }

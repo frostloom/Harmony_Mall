@@ -1,24 +1,23 @@
 /**
- * 服务器配置
- * 部署时修改此文件中的服务器地址
+ * my-market backend and Keycloak OIDC configuration.
+ * The emulator reaches the host Vite customer-web proxy via hdc rport
+ * (device 127.0.0.1:5273 -> host 5273) and Keycloak via 8080.
  */
 
-// 是否启用服务器同步功能
-// 设置为 true 启用云端数据同步，设置为 false 仅使用本地存储
-export const SERVER_ENABLED: boolean = false;
+export const SERVER_ENABLED: boolean = true;
 
-// 自建服务地址，安装好服务后填写
-// 本地开发时使用 localhost，部署后修改为服务器IP或域名
-// 真机调试时需要使用电脑的局域网IP地址（如 192.168.x.x）
-// 鸿蒙模拟器使用 10.0.2.2 代替 localhost
-export const SERVER_BASE_URL: string = '';
+export const SERVER_BASE_URL: string = 'http://127.0.0.1:5273';
 
-// API 基础路径
 export const API_BASE_PATH: string = '/api';
 
-// 请求超时时间（毫秒）
-export const REQUEST_TIMEOUT: number = 10000;
+export const REQUEST_TIMEOUT: number = 30000;
 
-// Token 存储 key
+// Token storage keys
 export const TOKEN_STORAGE_KEY: string = 'auth_token';
 export const USER_ID_STORAGE_KEY: string = 'server_user_id';
+
+// Keycloak OIDC (public client, Authorization Code + PKCE)
+export const OIDC_ISSUER: string = 'http://127.0.0.1:8080/realms/my-market';
+export const OIDC_CLIENT_ID: string = 'harmony-mall';
+export const OIDC_REDIRECT_URI: string = 'harmonymall://callback';
+export const OIDC_SCOPE: string = 'openid profile email';

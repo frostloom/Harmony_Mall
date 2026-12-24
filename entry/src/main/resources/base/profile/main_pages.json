@@ -6,6 +6,7 @@
     "pages/AccountSettingsPage",
     "pages/LoginPage",
     "pages/RegisterPage",
+    "pages/OidcAuthPage",
     "pages/HomePage",
     "pages/ProductDetailPage",
     "pages/CommentDetailPage",

@@ -1,45 +1,34 @@
 /**
- * ArkTS 兼容的 HTTP 客户端
- * 使用 @ohos.net.http 模块
+ * ArkTS HTTP client for the my-market gateway/Vite proxy and Keycloak token endpoint.
  */
 import http from '@ohos.net.http';
 import { SERVER_ENABLED, SERVER_BASE_URL, API_BASE_PATH, REQUEST_TIMEOUT } from '../constants/ServerConfig';
 
-/**
- * HTTP 响应结果类
- */
 export class HttpResponse {
   code: number = 0;
   data: string = '';
-  headers: Map<string, string> = new Map();
-  
+
   constructor(code: number, data: string) {
     this.code = code;
     this.data = data;
   }
 }
 
-/**
- * HTTP 错误类
- */
 export class HttpError extends Error {
   code: number;
-  
+
   constructor(message: string, code: number) {
     super(message);
     this.code = code;
   }
 }
 
-/**
- * 请求头类
- */
 export class RequestHeaders {
   contentType: string = 'application/json';
   authorization: string = '';
   accept: string = 'application/json';
-  
-  toObject(): Object {
+
+  toObject(): Record<string, string> {
     const headers: Record<string, string> = {
       'Content-Type': this.contentType,
       'Accept': this.accept
@@ -51,50 +40,38 @@ export class RequestHeaders {
   }
 }
 
-/**
- * HTTP 客户端类
- * 封装 HarmonyOS 的 http 模块
- */
+export type TokenRefresher = () => Promise<boolean>;
+
 export class HttpClient {
   private static instance: HttpClient | null = null;
   private authToken: string = '';
-  
+  private refresher: TokenRefresher | null = null;
+
   private constructor() {}
-  
-  /**
-   * 获取单例实例
-   */
+
   static getInstance(): HttpClient {
     if (HttpClient.instance === null) {
       HttpClient.instance = new HttpClient();
     }
     return HttpClient.instance;
   }
-  
-  /**
-   * 设置认证 Token
-   */
+
   setToken(token: string): void {
     this.authToken = token;
   }
-  
-  /**
-   * 获取当前 Token
-   */
+
   getToken(): string {
     return this.authToken;
   }
-  
-  /**
-   * 清除 Token
-   */
+
   clearToken(): void {
     this.authToken = '';
   }
-  
-  /**
-   * 构建完整 URL
-   */
+
+  setRefresher(refresher: TokenRefresher | null): void {
+    this.refresher = refresher;
+  }
+
   private buildUrl(path: string): string {
     const baseUrl = SERVER_BASE_URL.trim();
     if (!SERVER_ENABLED || baseUrl.length === 0) {
@@ -106,150 +83,88 @@ export class HttpClient {
     }
     return baseUrl + API_BASE_PATH + fullPath;
   }
-  
-  /**
-   * 构建请求头
-   */
-  private buildHeaders(): Object {
+
+  private buildHeaders(contentType: string = 'application/json'): Record<string, string> {
     const headers = new RequestHeaders();
+    headers.contentType = contentType;
     if (this.authToken.length > 0) {
       headers.authorization = 'Bearer ' + this.authToken;
     }
     return headers.toObject();
   }
-  
-  /**
-   * GET 请求
-   */
+
+  private async send(method: http.RequestMethod, url: string, headers: Record<string, string>,
+    body: string | undefined): Promise<HttpResponse> {
+    const httpRequest = http.createHttp();
+    try {
+      const options: http.HttpRequestOptions = {
+        method: method,
+        header: headers,
+        connectTimeout: REQUEST_TIMEOUT,
+        readTimeout: REQUEST_TIMEOUT
+      };
+      if (body !== undefined) {
+        options.extraData = body;
+      }
+      const response = await httpRequest.request(url, options);
+      const responseCode = response.responseCode as number;
+      const responseData = typeof response.result === 'string'
+        ? (response.result as string) : JSON.stringify(response.result);
+      return new HttpResponse(responseCode, responseData);
+    } catch (err) {
+      const error = err as Error;
+      throw new HttpError(error.message || 'Network request failed', -1);
+    } finally {
+      httpRequest.destroy();
+    }
+  }
+
+  /** Form POST to an absolute URL (Keycloak token endpoint); never adds our Bearer token. */
+  async postAbsoluteForm(url: string, formBody: string): Promise<HttpResponse> {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      'Accept': 'application/json'
+    };
+    return this.send(http.RequestMethod.POST, url, headers, formBody);
+  }
+
+  private async requestWithRefresh(method: http.RequestMethod, path: string,
+    body: string | undefined, contentType: string): Promise<HttpResponse> {
+    const url = this.buildUrl(path);
+    let response = await this.send(method, url, this.buildHeaders(contentType), body);
+    if (response.code === 401 && this.refresher !== null) {
+      let refreshed = false;
+      try {
+        refreshed = await this.refresher();
+      } catch (_) {
+        refreshed = false;
+      }
+      if (refreshed) {
+        response = await this.send(method, url, this.buildHeaders(contentType), body);
+      }
+    }
+    return response;
+  }
+
   async get(path: string): Promise<HttpResponse> {
-    const url = this.buildUrl(path);
-    const httpRequest = http.createHttp();
-    
-    try {
-      const response = await httpRequest.request(
-        url,
-        {
-          method: http.RequestMethod.GET,
-          header: this.buildHeaders(),
-          connectTimeout: REQUEST_TIMEOUT,
-          readTimeout: REQUEST_TIMEOUT
-        }
-      );
-      
-      httpRequest.destroy();
-      
-      const responseCode = response.responseCode as number;
-      const responseData = response.result as string;
-      
-      return new HttpResponse(responseCode, responseData);
-    } catch (err) {
-      httpRequest.destroy();
-      const error = err as Error;
-      throw new HttpError(error.message || 'Network request failed', -1);
-    }
+    return this.requestWithRefresh(http.RequestMethod.GET, path, undefined, 'application/json');
   }
-  
-  /**
-   * POST 请求
-   */
+
   async post(path: string, body: string): Promise<HttpResponse> {
-    const url = this.buildUrl(path);
-    const httpRequest = http.createHttp();
-    const headers = this.buildHeaders();
-    
-    console.info('HttpClient POST: ' + url);
-    
-    try {
-      const response = await httpRequest.request(
-        url,
-        {
-          method: http.RequestMethod.POST,
-          header: headers,
-          extraData: body,
-          connectTimeout: REQUEST_TIMEOUT,
-          readTimeout: REQUEST_TIMEOUT
-        }
-      );
-      
-      httpRequest.destroy();
-      
-      const responseCode = response.responseCode as number;
-      const responseData = response.result as string;
-      
-      console.info('HttpClient POST response code: ' + responseCode);
-      
-      return new HttpResponse(responseCode, responseData);
-    } catch (err) {
-      httpRequest.destroy();
-      const error = err as Error;
-      console.error('HttpClient POST error: ' + error.message);
-      throw new HttpError(error.message || 'Network request failed', -1);
-    }
+    return this.requestWithRefresh(http.RequestMethod.POST, path, body, 'application/json');
   }
-  
-  /**
-   * PUT 请求
-   */
+
   async put(path: string, body: string): Promise<HttpResponse> {
-    const url = this.buildUrl(path);
-    const httpRequest = http.createHttp();
-    
-    try {
-      const response = await httpRequest.request(
-        url,
-        {
-          method: http.RequestMethod.PUT,
-          header: this.buildHeaders(),
-          extraData: body,
-          connectTimeout: REQUEST_TIMEOUT,
-          readTimeout: REQUEST_TIMEOUT
-        }
-      );
-      
-      httpRequest.destroy();
-      
-      const responseCode = response.responseCode as number;
-      const responseData = response.result as string;
-      
-      return new HttpResponse(responseCode, responseData);
-    } catch (err) {
-      httpRequest.destroy();
-      const error = err as Error;
-      throw new HttpError(error.message || 'Network request failed', -1);
-    }
+    return this.requestWithRefresh(http.RequestMethod.PUT, path, body, 'application/json');
   }
-  
-  /**
-   * DELETE 请求
-   */
+
+  async patch(path: string, body: string): Promise<HttpResponse> {
+    return this.requestWithRefresh(http.RequestMethod.PATCH, path, body, 'application/json');
+  }
+
   async delete(path: string): Promise<HttpResponse> {
-    const url = this.buildUrl(path);
-    const httpRequest = http.createHttp();
-    
-    try {
-      const response = await httpRequest.request(
-        url,
-        {
-          method: http.RequestMethod.DELETE,
-          header: this.buildHeaders(),
-          connectTimeout: REQUEST_TIMEOUT,
-          readTimeout: REQUEST_TIMEOUT
-        }
-      );
-      
-      httpRequest.destroy();
-      
-      const responseCode = response.responseCode as number;
-      const responseData = response.result as string;
-      
-      return new HttpResponse(responseCode, responseData);
-    } catch (err) {
-      httpRequest.destroy();
-      const error = err as Error;
-      throw new HttpError(error.message || 'Network request failed', -1);
-    }
+    return this.requestWithRefresh(http.RequestMethod.DELETE, path, undefined, 'application/json');
   }
 }
 
-// 导出默认实例
 export const httpClient = HttpClient.getInstance();

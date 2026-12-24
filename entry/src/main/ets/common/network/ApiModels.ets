@@ -121,6 +121,7 @@ export class UserResponse extends ApiResponse {
  */
 export class CartItemInfo {
   id: number = 0;
+  skuId: number = 0;
   productId: number = 0;
   productName: string = '';
   productImage: string = '';
@@ -166,6 +167,7 @@ export class CartResponse extends ApiResponse {
  */
 export class OrderItemInfo {
   productId: number = 0;
+  skuId: number = 0;
   productName: string = '';
   productImage: string = '';
   price: number = 0;
@@ -502,6 +504,7 @@ export class CouponInfo {
   title: string = '';
   value: number = 0;
   minAmount: number = 0;
+  productCategory: string = '';
   expireTime: string = '';
   isUsed: boolean = false;
   usedAt: string = '';
@@ -600,6 +603,7 @@ export function createCartItemInfo(obj: Object): CartItemInfo {
   const item = new CartItemInfo();
   const data = obj as Record<string, Object>;
   item.id = (data['id'] as number) || 0;
+  item.skuId = (data['skuId'] as number) || item.id;
   item.productId = (data['productId'] as number) || 0;
   item.productName = (data['productName'] as string) || '';
   item.productImage = (data['productImage'] as string) || '';

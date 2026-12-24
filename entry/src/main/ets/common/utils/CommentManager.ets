@@ -27,6 +27,7 @@ export class CommentManager {
   private static preferencesInstance: preferences.Preferences | null = null;
   private static readonly PREFERENCES_NAME = 'CommentPreferences';
   private static readonly COMMENTS_KEY = 'comments';
+  public static lastError: string = '';
 
   /**
    * Initialize preferences
@@ -65,9 +66,11 @@ export class CommentManager {
           const response = await CommentApi.postComment(request);
           console.info('CommentManager: Server response code=' + response.code + ', message=' + response.message);
           if (response.code !== 200 && response.code !== 201) {
+            CommentManager.lastError = response.message || '评论失败，请确认已购买并收货';
             console.error('CommentManager: Server rejected comment, code=' + response.code);
             return false;
           }
+          CommentManager.lastError = '';
           // 使用服务器返回的ID
           if (response.data) {
             const respData = response.data as Record<string, Object>;
@@ -228,12 +231,26 @@ export class CommentManager {
       }
 
       // 服务器模式：先调用服务器删除
+      let existing = await CommentManager.getAllComments();
+      let parentCommentId = '';
+      const targetComment = existing.find(c => c.id === commentId);
+      if (!targetComment) {
+        for (const c of existing) {
+          if (c.replies && c.replies.some(r => r.id === commentId)) {
+            parentCommentId = c.id;
+            break;
+          }
+        }
+      }
       if (SERVER_ENABLED) {
         try {
           const commentIdNum = parseInt(commentId);
           if (!isNaN(commentIdNum)) {
-            const response = await CommentApi.deleteComment(commentIdNum);
-            if (response.code !== 200) {
+            const response = parentCommentId.length > 0
+              ? await CommentApi.deleteReply(commentIdNum)
+              : await CommentApi.deleteComment(commentIdNum);
+            if (response.code !== 200 && response.code !== 204) {
+              CommentManager.lastError = response.message || '删除失败';
               console.error('CommentManager: Server rejected delete, code=' + response.code);
               return false;
             }
@@ -246,6 +263,15 @@ export class CommentManager {
 
       // 服务器成功后，删除本地缓存
       const comments = await CommentManager.getAllComments();
+      if (parentCommentId.length > 0) {
+        const parent = comments.find(c => c.id === parentCommentId);
+        if (parent && parent.replies) {
+          parent.replies = parent.replies.filter(r => r.id !== commentId);
+          await CommentManager.preferencesInstance.put(CommentManager.COMMENTS_KEY, JSON.stringify(comments));
+          await CommentManager.preferencesInstance.flush();
+          return true;
+        }
+      }
       console.log('CommentManager: Total comments before delete:', comments.length);
 
       const filteredComments = comments.filter(comment => comment.id !== commentId);
@@ -296,10 +322,12 @@ export class CommentManager {
       // 服务器模式：先同步到服务器
       if (SERVER_ENABLED) {
         try {
-          const commentIdNum = parseInt(commentId);
+          const commentIdNum = parseInt(reply ? reply.id : commentId);
           if (!isNaN(commentIdNum)) {
             let response: ApiResponse;
-            if (isLiked) {
+            if (reply) {
+              response = isLiked ? await CommentApi.unlikeReply(commentIdNum) : await CommentApi.likeReply(commentIdNum);
+            } else if (isLiked) {
               // 已经点赞，取消点赞
               response = await CommentApi.unlikeComment(commentIdNum);
             } else {
@@ -394,10 +422,12 @@ export class CommentManager {
       // 服务器模式：先同步到服务器
       if (SERVER_ENABLED) {
         try {
-          const commentIdNum = parseInt(commentId);
+          const commentIdNum = parseInt(reply ? reply.id : commentId);
           if (!isNaN(commentIdNum)) {
             let response: ApiResponse;
-            if (isDisliked) {
+            if (reply) {
+              response = isDisliked ? await CommentApi.undislikeReply(commentIdNum) : await CommentApi.dislikeReply(commentIdNum);
+            } else if (isDisliked) {
               // 已经踩，取消踩
               response = await CommentApi.undislikeComment(commentIdNum);
             } else {
@@ -460,7 +490,7 @@ export class CommentManager {
   /**
    * Add a reply to a comment (楼中楼)
    */
-  static async addReply(commentId: string, username: string, content: string, avatar?: string, replyToUsername?: string): Promise<boolean> {
+  static async addReply(commentId: string, username: string, content: string, avatar?: string, replyToUsername?: string, parentReplyId?: string): Promise<boolean> {
     try {
       if (!CommentManager.preferencesInstance) {
         console.error('Preferences not initialized');
@@ -472,11 +502,14 @@ export class CommentManager {
       // 强制服务器模式：必须服务器确认后才保存本地
       if (SERVER_ENABLED) {
         try {
-          const response = await CommentApi.replyComment(parseInt(commentId), content);
+          const parentId = parentReplyId && parentReplyId.length > 0 ? parseInt(parentReplyId) : undefined;
+          const response = await CommentApi.replyComment(parseInt(commentId), content, parentId);
           if (response.code !== 200 && response.code !== 201) {
+            CommentManager.lastError = response.message || '回复失败，请重试';
             console.error('CommentManager: Server rejected reply');
             return false;
           }
+          CommentManager.lastError = '';
           if (response.data && (response.data as Record<string, Object>)['id']) {
             serverReplyId = String((response.data as Record<string, Object>)['id']);
           }
@@ -535,6 +568,18 @@ export class CommentManager {
         return false;
       }
 
+      if (SERVER_ENABLED) {
+        const numericReplyId = parseInt(replyId.replace(/\D/g, ''));
+        if (numericReplyId > 0) {
+          const response = await CommentApi.deleteReply(numericReplyId);
+          if (response.code !== 200 && response.code !== 204) {
+            CommentManager.lastError = response.message || '删除回复失败';
+            console.error('CommentManager: Server rejected reply delete, code=' + response.code);
+            return false;
+          }
+        }
+      }
+
       const comments = await CommentManager.getAllComments();
       const comment = comments.find(c => c.id === commentId);
 
@@ -577,6 +622,19 @@ export class CommentManager {
       if (!reply) {
         console.error('Reply not found');
         return false;
+      }
+      if (SERVER_ENABLED) {
+        const idNum = parseInt(replyId);
+        if (!isNaN(idNum)) {
+          const isLiked = reply.userVote === 'like';
+          const response = isLiked ? await CommentApi.unlikeReply(idNum) : await CommentApi.likeReply(idNum);
+          if (response.code !== 200) return false;
+          const data = response.data as Record<string, Object>;
+          reply.likes = (data['likeCount'] as number) || 0;
+          reply.dislikes = (data['dislikeCount'] as number) || 0;
+          reply.userVote = (data['userVote'] as string) || undefined;
+          return true;
+        }
       }
 
       // Initialize arrays if undefined
@@ -633,6 +691,19 @@ export class CommentManager {
       if (!reply) {
         console.error('Reply not found');
         return false;
+      }
+      if (SERVER_ENABLED) {
+        const idNum = parseInt(replyId);
+        if (!isNaN(idNum)) {
+          const isDisliked = reply.userVote === 'dislike';
+          const response = isDisliked ? await CommentApi.undislikeReply(idNum) : await CommentApi.dislikeReply(idNum);
+          if (response.code !== 200) return false;
+          const data = response.data as Record<string, Object>;
+          reply.likes = (data['likeCount'] as number) || 0;
+          reply.dislikes = (data['dislikeCount'] as number) || 0;
+          reply.userVote = (data['userVote'] as string) || undefined;
+          return true;
+        }
       }
 
       // Initialize arrays if undefined

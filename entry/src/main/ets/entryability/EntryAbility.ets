@@ -26,6 +26,7 @@ import { MessageManager } from '../common/utils/MessageManager';
 import { FollowManager } from '../common/utils/FollowManager';
 import { CartManager } from '../common/utils/CartManager';
 import { OrderManager } from '../common/utils/OrderManager';
+import { CatalogManager } from '../common/utils/CatalogManager';
 import { SERVER_ENABLED } from '../common/constants/ServerConfig';
 import { ExperienceManager } from '../common/utils/ExperienceManager';
 import { initialLaunchPage } from '../viewmodel/ExperienceSettings';
@@ -55,7 +56,8 @@ export async function loadUserData(username: string): Promise<void> {
   if (SERVER_ENABLED) {
     Logger.info('EntryAbility', 'Syncing data from server...');
     try {
-      // 同步购物车
+      // 同步 my-market 商品目录，再加载服务端购物车
+      await CatalogManager.syncCatalog();
       await CartManager.loadFromServer();
       
       // 订单、收藏、关注、消息等会在各自页面打开时自动从服务器获取

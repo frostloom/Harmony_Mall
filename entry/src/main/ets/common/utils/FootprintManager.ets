@@ -4,6 +4,10 @@
 
 import preferences from '@ohos.data.preferences';
 import { Context } from '@ohos.abilityAccessCtrl';
+import { SERVER_ENABLED } from '../constants/ServerConfig';
+import { httpClient } from '../network/HttpClient';
+import { getCatalogueProduct } from './ProductResources';
+import { parseProductNumericId } from './CatalogManager';
 
 export interface IFootprint {
   productId: string;
@@ -71,6 +75,21 @@ export class FootprintManager {
   static async addFootprint(productId: string, productName: string, price: string, imageUrl: string, username: string): Promise<boolean> {
     try {
       console.log('FootprintManager: Adding footprint:', productId);
+      if (SERVER_ENABLED) {
+        const numeric = parseProductNumericId(productId);
+        if (numeric > 0) {
+          try {
+            const response = await httpClient.post('/me/footprints/' + numeric.toString(), '{}');
+            if (response.code < 200 || response.code >= 300) {
+              console.warn('FootprintManager: Server rejected footprint, HTTP ' + response.code);
+              return false;
+            }
+          } catch (err) {
+            console.warn('FootprintManager: Failed to record footprint on server', err);
+            return false;
+          }
+        }
+      }
 
       if (!FootprintManager.preferencesInstance) {
         console.error('FootprintManager: Preferences not initialized');
@@ -122,6 +141,17 @@ export class FootprintManager {
   static async removeFootprint(productId: string, username: string): Promise<boolean> {
     try {
       console.log('FootprintManager: Removing footprint:', productId);
+      if (SERVER_ENABLED) {
+        const numeric = parseProductNumericId(productId);
+        if (numeric > 0) {
+          try {
+            const response = await httpClient.delete('/me/footprints/' + numeric.toString());
+            if (response.code < 200 || response.code >= 300) return false;
+          } catch (err) {
+            return false;
+          }
+        }
+      }
 
       if (!FootprintManager.preferencesInstance) {
         console.error('FootprintManager: Preferences not initialized');
@@ -151,6 +181,14 @@ export class FootprintManager {
   static async clearFootprints(username: string): Promise<boolean> {
     try {
       console.log('FootprintManager: Clearing all footprints for user:', username);
+      if (SERVER_ENABLED) {
+        try {
+          const response = await httpClient.delete('/me/footprints');
+          if (response.code < 200 || response.code >= 300) return false;
+        } catch (err) {
+          return false;
+        }
+      }
 
       if (!FootprintManager.preferencesInstance) {
         console.error('FootprintManager: Preferences not initialized');
@@ -179,6 +217,34 @@ export class FootprintManager {
    */
   static async getFootprintsByUsername(username: string): Promise<IFootprint[]> {
     try {
+      if (SERVER_ENABLED) {
+        try {
+          const response = await httpClient.get('/me/footprints?limit=100');
+          if (response.code === 200) {
+            const rows = JSON.parse(response.data) as Object[];
+            const serverFootprints: IFootprint[] = [];
+            for (let i = 0; i < rows.length; i++) {
+              const row = rows[i] as Record<string, Object>;
+              const numeric = (row['productId'] as number) || 0;
+              if (numeric <= 0) continue;
+              const productId = 'product_' + numeric.toString();
+              const product = getCatalogueProduct(productId);
+              const viewedAt = (row['viewedAt'] as string) || '';
+              serverFootprints.push({
+                productId: productId,
+                productName: product?.name || ('商品 ' + numeric.toString()),
+                price: product?.price || '',
+                imageUrl: productId,
+                username: username,
+                timestamp: viewedAt ? new Date(viewedAt).getTime() : Date.now() - i
+              });
+            }
+            return serverFootprints;
+          }
+        } catch (err) {
+          console.warn('FootprintManager: Failed to load footprints from server, fallback to local');
+        }
+      }
       const footprints = await FootprintManager.getAllFootprints();
       const userFootprints = footprints.filter(f => f.username === username);
       // Sort by timestamp descending (newest first)
@@ -195,6 +261,10 @@ export class FootprintManager {
    */
   static async getFootprintCount(username: string): Promise<number> {
     try {
+      if (SERVER_ENABLED) {
+        const list = await FootprintManager.getFootprintsByUsername(username);
+        return list.length;
+      }
       const footprints = await FootprintManager.getAllFootprints();
       return footprints.filter(f => f.username === username).length;
     } catch (err) {

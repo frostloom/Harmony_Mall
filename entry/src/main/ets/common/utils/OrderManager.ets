@@ -1,8 +1,11 @@
 import { preferences } from '@kit.ArkData';
 import { SERVER_ENABLED } from '../constants/ServerConfig';
-import { OrderApi } from '../network/ApiService';
-import { CreateOrderRequest, OrderItemInfo } from '../network/ApiModels';
+import { CartApi, OrderApi } from '../network/ApiService';
+import { CartItemInfo } from '../network/ApiModels';
+import { httpClient } from '../network/HttpClient';
 import { CheckoutItem, checkoutTotals } from '../../viewmodel/CheckoutSummary';
+import { CatalogManager, parseProductNumericId } from './CatalogManager';
+import { getCatalogueProduct } from './ProductResources';
 
 export interface IOrderItem extends CheckoutItem {
   id?: string;
@@ -30,6 +33,23 @@ export interface IOrder {
   isCancelled?: boolean; // 是否已取消
 }
 
+interface CheckoutPreviewPayload {
+  cartVersion: number;
+  couponIds: number[];
+}
+
+interface CheckoutConfirmPayload {
+  previewId: number;
+  previewHash: string;
+  operationId: string;
+}
+
+interface PaymentBeginPayload {
+  amountCents: number;
+  quoteVersion: number;
+  operationId: string;
+}
+
 export interface IPaymentPageParams {
   items: IOrderItem[];
   baseTotal: number;
@@ -47,21 +67,60 @@ export interface ICreateOrderParams {
   couponAmount: number;
   usedCouponId?: number;
   paymentMethod: PaymentChannel;
+  fromCart?: boolean;
 }
 
-// 模块级变量
 let orderPreferences: preferences.Preferences | null = null;
 let currentOrderUsername: string = '';
 let cachedOrderList: IOrder[] = [];
 let orderSaveInProgress: boolean = false;
 let orderSession: number = 0;
 
+function orderItemToServer(item: IOrderItem): CartItemInfo {
+  const cartItem = new CartItemInfo();
+  const product = getCatalogueProduct(item.id);
+  let skuId = item.skuId && item.skuId > 0 ? item.skuId : 0;
+  if (skuId <= 0 && product) {
+    skuId = CatalogManager.skuIdFor(product, item.selectedColor || '', item.selectedCapacity || '');
+  }
+  if (skuId <= 0) skuId = parseProductNumericId(item.id);
+  let productId = product?.productId && product.productId > 0 ? product.productId : parseProductNumericId(item.id);
+  if (productId <= 0) productId = skuId;
+  cartItem.skuId = skuId;
+  cartItem.productId = productId;
+  cartItem.productName = item.name;
+  cartItem.productImage = item.image_url || '';
+  cartItem.price = parseFloat(item.price.replace('¥', '').replace(',', ''));
+  cartItem.quantity = item.quantity;
+  cartItem.isSelected = true;
+  cartItem.specs = (item.selectedColor || '') + '/' + (item.selectedCapacity || '');
+  return cartItem;
+}
+
+function parseCartLines(responseData: string): CartItemInfo[] {
+  const items: CartItemInfo[] = [];
+  try {
+    const cart = JSON.parse(responseData) as Record<string, Object>;
+    const lines = cart['lines'] as Object[] | null;
+    if (lines && Array.isArray(lines)) {
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i] as Record<string, Object>;
+        const item = new CartItemInfo();
+        item.id = (line['skuId'] as number) || 0;
+        item.skuId = item.id;
+        item.productId = (line['productId'] as number) || 0;
+        item.quantity = (line['quantity'] as number) || 0;
+        items.push(item);
+      }
+    }
+  } catch (_) {}
+  return items;
+}
+
 export class OrderManager {
   private static readonly PREFERENCE_NAME = 'order_preferences';
+  public static lastError: string = '';
 
-  /**
-   * Initialize order manager with context
-   */
   static async init(context: Context): Promise<void> {
     try {
       orderPreferences = await preferences.getPreferences(context, OrderManager.PREFERENCE_NAME);
@@ -71,9 +130,6 @@ export class OrderManager {
     }
   }
 
-  /**
-   * Load orders for specific user
-   */
   static async loadUserOrders(username: string): Promise<void> {
     const session = ++orderSession;
     currentOrderUsername = username;
@@ -82,36 +138,38 @@ export class OrderManager {
       AppStorage.setOrCreate('orders_list', []);
       return;
     }
-    
     currentOrderUsername = username;
     const key = `orders_${username}`;
-    
     try {
-      // 优先从服务器获取
       if (SERVER_ENABLED) {
         try {
           const response = await OrderApi.getOrders('', 1, 50);
           if (session !== orderSession) return;
-          if (response.code === 200 && response.data && response.data.list.length > 0) {
-            cachedOrderList = [];
+          if (response.code === 200 && response.data) {
+            const nextList: IOrder[] = [];
             const serverOrders = response.data.list;
             for (let i = 0; i < serverOrders.length; i++) {
               const serverOrder = serverOrders[i];
               const localItems: IOrderItem[] = [];
               for (let j = 0; j < serverOrder.items.length; j++) {
                 const si = serverOrder.items[j];
-                const localItem: IOrderItem = {
-                  id: String(si.productId),
+                const specs = (si.specs || '').split('/');
+                const product = getCatalogueProduct('product_' + si.productId.toString());
+                const variant = product?.variants?.find(v => v.skuId === si.skuId);
+                localItems.push({
+                  id: 'product_' + si.productId.toString(),
+                  skuId: si.skuId,
+                  categoryId: product?.categoryId || 0,
                   name: si.productName,
                   price: '¥' + si.price,
                   quantity: si.quantity,
                   image_url: si.productImage,
-                  selectedColor: si.specs.split('/')[0] || '',
-                  selectedCapacity: si.specs.split('/')[1] || ''
-                };
-                localItems.push(localItem);
+                  selectedColor: variant ? variant.name : (specs[0] || '默认'),
+                  selectedCapacity: specs.length > 1 && specs[1].length > 0 ? specs[1] : '默认'
+                });
               }
-              const localOrder: IOrder = {
+              const cancelled = (serverOrder.status || '').toUpperCase().includes('CANCEL');
+              nextList.push({
                 orderId: serverOrder.id,
                 items: localItems,
                 baseTotal: serverOrder.totalAmount,
@@ -120,25 +178,24 @@ export class OrderManager {
                 finalTotal: serverOrder.paymentAmount,
                 paymentMethod: 'wechat',
                 createdAt: serverOrder.createdAt,
-                isCancelled: serverOrder.status === 'cancelled'
-              };
-              cachedOrderList.push(localOrder);
+                isCancelled: cancelled
+              });
             }
-            AppStorage.setOrCreate('orders_list', cachedOrderList);
-            console.info('OrderManager: Loaded orders from server');
+            cachedOrderList = nextList;
+            AppStorage.setOrCreate('orders_list', cachedOrderList.slice());
+            await orderPreferences.put(key, JSON.stringify(cachedOrderList));
+            await orderPreferences.flush();
+            console.info('OrderManager: Loaded orders from server, count=' + cachedOrderList.length);
             return;
           }
         } catch (err) {
           console.warn('OrderManager: Failed to load from server, fallback to local');
         }
       }
-      
       const ordersJson = await orderPreferences.get(key, '[]') as string;
       if (session !== orderSession) return;
-      cachedOrderList = JSON.parse(ordersJson);
-      // 同步到 AppStorage 供 UI 响应式更新
+      cachedOrderList = JSON.parse(ordersJson) as IOrder[];
       AppStorage.setOrCreate('orders_list', cachedOrderList);
-      console.info(`OrderManager: Loaded ${cachedOrderList.length} orders for user ${username}`);
     } catch (err) {
       console.error('OrderManager: Failed to load orders', err);
       if (session !== orderSession) return;
@@ -147,15 +204,11 @@ export class OrderManager {
     }
   }
 
-  /**
-   * Save orders to persistent storage
-   */
   private static async saveOrders(next: IOrder[]): Promise<boolean> {
     if (orderSaveInProgress || !orderPreferences || !currentOrderUsername) return false;
     orderSaveInProgress = true;
     const session = orderSession;
     const previous = JSON.stringify(cachedOrderList);
-    
     const key = `orders_${currentOrderUsername}`;
     try {
       await orderPreferences.put(key, JSON.stringify(next));
@@ -187,82 +240,147 @@ export class OrderManager {
     AppStorage.setOrCreate('orders_list', []);
   }
 
+  private static newOperationId(prefix: string): string {
+    return prefix + '-' + Date.now().toString() + '-' + Math.floor(Math.random() * 1000000).toString();
+  }
+
   static async createOrder(params: ICreateOrderParams): Promise<IOrder | null> {
     if (!params.items?.length || !orderPreferences || !currentOrderUsername || orderSaveInProgress) return null;
+    OrderManager.lastError = '';
     const totals = checkoutTotals(params.items, params.couponUsed ? params.couponAmount : 0);
-    const finalTotal = totals.payable;
-    let id = Date.now();
-    while (cachedOrderList.some(item => item.orderId === id)) id += 1;
-    const order: IOrder = {
-      orderId: id,
+    const localOrder: IOrder = {
+      orderId: Date.now(),
       items: params.items || [],
       baseTotal: totals.subtotal,
       couponUsed: params.couponUsed,
       couponAmount: totals.couponDiscount,
       usedCouponId: params.usedCouponId,
-      finalTotal,
+      finalTotal: totals.payable,
       paymentMethod: params.paymentMethod,
       createdAt: new Date().toISOString(),
       isCancelled: false
     };
-    
-    // 强制服务器模式：必须服务器确认后才保存本地
+
     if (SERVER_ENABLED) {
+      let snapshot: CartItemInfo[] = [];
       try {
-        const request = new CreateOrderRequest();
+        const cartResp = await httpClient.get('/cart');
+        if (cartResp.code === 200) snapshot = parseCartLines(cartResp.data);
+      } catch (_) {}
+      let orderCreated = false;
+      try {
+        const desired: CartItemInfo[] = [];
         for (let i = 0; i < params.items.length; i++) {
-          const item = params.items[i];
-          const orderItem = new OrderItemInfo();
-          // 从 item.id 中提取数字（如 "product_003" -> 3）
-          let productIdNum = 0;
-          if (item.id) {
-            const numMatch = item.id.match(/\d+/);
-            if (numMatch) {
-              productIdNum = parseInt(numMatch[0]);
-            }
-          }
-          orderItem.productId = productIdNum;
-          orderItem.productName = item.name;
-          orderItem.productImage = item.image_url || '';
-          orderItem.price = parseFloat(item.price.replace('¥', '').replace(',', ''));
-          orderItem.quantity = item.quantity;
-          orderItem.specs = (item.selectedColor || '') + '/' + (item.selectedCapacity || '');
-          request.items.push(orderItem);
+          desired.push(orderItemToServer(params.items[i]));
         }
-        // 设置金额字段（服务器必需）
-        request.totalAmount = totals.subtotal;
-        request.paymentAmount = finalTotal;
-        request.discountAmount = totals.couponDiscount;
-        request.couponId = params.usedCouponId || 0;
-        
-        const response = await OrderApi.createOrder(request);
-        console.info('OrderManager: Server response code=' + response.code + ', message=' + response.message);
-        // 接受 200 或 201 作为成功响应
-        if ((response.code === 200 || response.code === 201) && response.data) {
-          order.orderId = response.data.id;
-        } else if (response.code === 200 || response.code === 201) {
-          // 服务器成功但没有返回 data，使用本地生成的 orderId
-          console.warn('OrderManager: Server returned success but no data');
-        } else {
-          console.error('OrderManager: Server rejected order creation, code=' + response.code);
+        const replaceResp = await CartApi.replaceCart(desired);
+        if (replaceResp.code !== 200) {
+          OrderManager.lastError = replaceResp.message || '购物车同步失败';
           return null;
         }
+        const cartResp = await httpClient.get('/cart');
+        if (cartResp.code !== 200) {
+          OrderManager.lastError = '读取购物车失败';
+          return null;
+        }
+        const cartData = JSON.parse(cartResp.data) as Record<string, Object>;
+        const cartVersion = (cartData['cartVersion'] as number) || 0;
+        const couponIds: number[] = [];
+        if (params.couponUsed && params.usedCouponId !== undefined && params.usedCouponId > 0) {
+          couponIds.push(params.usedCouponId);
+        }
+        const previewPayload: CheckoutPreviewPayload = {
+          cartVersion: cartVersion,
+          couponIds: couponIds
+        };
+        const previewResp = await httpClient.post('/checkout/preview', JSON.stringify(previewPayload));
+        if (previewResp.code !== 200) {
+          OrderManager.lastError = OrderManager.errorMessage(previewResp.data, '结算预览失败');
+          return null;
+        }
+        const preview = JSON.parse(previewResp.data) as Record<string, Object>;
+        const previewId = (preview['previewId'] as number) || 0;
+        const previewHash = (preview['hash'] as string) || '';
+        const payableCents = (preview['payableCents'] as number) || 0;
+        const discountCents = (preview['discountCents'] as number) || 0;
+        const confirmPayload: CheckoutConfirmPayload = {
+          previewId: previewId,
+          previewHash: previewHash,
+          operationId: OrderManager.newOperationId('app-order')
+        };
+        const confirmResp = await httpClient.post('/checkout/confirm', JSON.stringify(confirmPayload));
+        if (confirmResp.code !== 200 && confirmResp.code !== 201) {
+          OrderManager.lastError = OrderManager.errorMessage(confirmResp.data, '提交订单失败');
+          return null;
+        }
+        const confirmed = JSON.parse(confirmResp.data) as Record<string, Object>;
+        const orderId = (confirmed['orderId'] as number) || 0;
+        const quoteVersion = (confirmed['quoteVersion'] as number) || 0;
+        const serverStatus = (confirmed['status'] as string) || '';
+        localOrder.orderId = orderId;
+        localOrder.couponAmount = discountCents / 100;
+        localOrder.couponUsed = discountCents > 0;
+        localOrder.finalTotal = payableCents / 100;
+        localOrder.createdAt = new Date().toISOString();
+        localOrder.isCancelled = serverStatus.toUpperCase().includes('CANCEL');
+        orderCreated = true;
+        // Complete the mock payment through trade-service so the order becomes paid.
+        try {
+          const beginPayload: PaymentBeginPayload = {
+            amountCents: payableCents,
+            quoteVersion: quoteVersion,
+            operationId: OrderManager.newOperationId('app-pay')
+          };
+          const beginResp = await httpClient.post('/payments/checkouts/' + orderId.toString() + '/begin',
+            JSON.stringify(beginPayload));
+          if (beginResp.code === 200) {
+            const beginData = JSON.parse(beginResp.data) as Record<string, Object>;
+            const tradeId = (beginData['tradeId'] as number) || 0;
+            if (tradeId > 0) {
+              await httpClient.post('/payments/mock/' + tradeId.toString() + '/complete', '{}');
+            }
+          } else {
+            console.warn('OrderManager: Payment begin failed HTTP ' + beginResp.code);
+          }
+        } catch (payErr) {
+          console.warn('OrderManager: Payment completion failed ' + JSON.stringify(payErr));
+        }
+        return (await OrderManager.addOrder(localOrder)) ? localOrder : null;
       } catch (err) {
         console.error('OrderManager: Failed to create order on server', err);
+        OrderManager.lastError = '订单创建失败，请重试';
         return null;
+      } finally {
+        if (!orderCreated || params.fromCart !== true) {
+          try {
+            if (snapshot.length > 0) {
+              await CartApi.replaceCart(snapshot);
+            } else {
+              await CartApi.replaceCart([]);
+            }
+          } catch (_) {}
+        }
       }
     }
-    
-    return await OrderManager.addOrder(order) ? order : null;
+    return await OrderManager.addOrder(localOrder) ? localOrder : null;
   }
 
-  // 取消订单
+  private static errorMessage(body: string, fallback: string): string {
+    try {
+      const data = JSON.parse(body) as Record<string, Object>;
+      const error = data['error'] as Record<string, Object> | null;
+      if (error && typeof error === 'object') {
+        const msg = error['message'] as string;
+        if (msg) return msg;
+      }
+    } catch (_) {}
+    return fallback;
+  }
+
   static async cancelOrder(orderId: number): Promise<boolean> {
     if (orderSaveInProgress) return false;
     const idx = cachedOrderList.findIndex(o => o.orderId === orderId);
     if (idx === -1) return false;
-    
-    // 强制服务器模式：必须服务器确认后才更新本地
     if (SERVER_ENABLED) {
       try {
         const response = await OrderApi.cancelOrder(orderId);
@@ -275,17 +393,12 @@ export class OrderManager {
         return false;
       }
     }
-    
     const next: IOrder[] = JSON.parse(JSON.stringify(cachedOrderList)) as IOrder[];
     next[idx].isCancelled = true;
     return OrderManager.saveOrders(next);
   }
 
-  /**
-   * Get current username
-   */
   static getCurrentUsername(): string {
     return currentOrderUsername;
   }
 }
-

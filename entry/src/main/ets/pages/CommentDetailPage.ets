@@ -59,6 +59,7 @@ struct CommentDetailPage {
   @State currentUserAvatar: string = '';
   @State replyInput: string = '';
   @State replyingToUsername: string = '';
+  @State replyingToReplyId: string = '';
   @State refreshCounter: number = 0;
   @StorageLink('topRectHeight') topRectHeight: number = 0;
 
@@ -119,9 +120,11 @@ struct CommentDetailPage {
 
     const replyContent = this.replyInput;
     const replyingTo = this.replyingToUsername;
+    const replyingToReplyId = this.replyingToReplyId;
     
     this.replyInput = '';
     this.replyingToUsername = '';
+    this.replyingToReplyId = '';
     inputMethod.getController().stopInputSession();
 
     const success = await CommentManager.addReply(
@@ -129,7 +132,8 @@ struct CommentDetailPage {
       this.currentUsername,
       replyContent,
       this.currentUserAvatar,
-      replyingTo || undefined
+      replyingTo || undefined,
+      replyingToReplyId.length > 0 ? replyingToReplyId : undefined
     );
 
     if (success) {
@@ -138,12 +142,14 @@ struct CommentDetailPage {
     } else {
       this.replyInput = replyContent;
       this.replyingToUsername = replyingTo;
-      promptAction.showToast({ message: '回复失败，请重试' });
+      this.replyingToReplyId = replyingToReplyId;
+      promptAction.showToast({ message: CommentManager.lastError && CommentManager.lastError.length > 0
+        ? CommentManager.lastError : '回复失败，请重试' });
     }
   }
 
   async handleLikeReply(replyId: string): Promise<void> {
-    const success = await CommentManager.toggleLike(replyId, this.currentUsername);
+    const success = await CommentManager.toggleReplyLike(this.comment ? this.comment.id : '', replyId, this.currentUsername);
     if (success) {
       await this.reloadComment();
     } else {
@@ -152,7 +158,7 @@ struct CommentDetailPage {
   }
 
   async handleDislikeReply(replyId: string): Promise<void> {
-    const success = await CommentManager.toggleDislike(replyId, this.currentUsername);
+    const success = await CommentManager.toggleReplyDislike(this.comment ? this.comment.id : '', replyId, this.currentUsername);
     if (success) {
       await this.reloadComment();
     } else {
@@ -161,7 +167,7 @@ struct CommentDetailPage {
   }
 
   async handleDeleteReply(replyId: string): Promise<void> {
-    const success = await CommentManager.deleteComment(replyId);
+    const success = await CommentManager.deleteReply(this.comment ? this.comment.id : '', replyId);
     if (success) {
       await this.reloadComment();
       promptAction.showToast({ message: '删除成功' });
@@ -403,7 +409,8 @@ struct CommentDetailPage {
                         .backgroundColor('#FFE7F1')
                         .margin({ left: 6 })
                         .onClick(() => {
-                          this.replyingToUsername = reply.username;
+                          this.replyingToUsername = reply.nickname || reply.username;
+                          this.replyingToReplyId = reply.id.toString();
                         })
 
                       Blank()

@@ -81,7 +81,10 @@ export class FavoritesManager {
               const productId = `product_${String(item.productId).padStart(3, '0')}`;
               if (FavoritesManager.currentCacheUser === username) FavoritesManager.favoriteProductIds.add(productId);
             }
+            FavoritesManager.cacheLoaded = true;
+            FavoritesManager.notify();
             console.log('FavoritesManager: Loaded', FavoritesManager.favoriteProductIds.size, 'favorites from server');
+            return;
           }
         } catch (err) {
           console.warn('FavoritesManager: Failed to load from server, fallback to local');
@@ -323,7 +326,7 @@ export class FavoritesManager {
       if (SERVER_ENABLED) {
         try {
           const response = await FavoriteApi.getFavorites(1, 100);
-          if (response.code === 200 && response.data && response.data.list.length > 0) {
+          if (response.code === 200 && response.data && response.data.list) {
             const serverFavorites: IFavorite[] = [];
             for (let i = 0; i < response.data.list.length; i++) {
               const item = response.data.list[i];

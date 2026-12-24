@@ -6,6 +6,7 @@ import { CommonConstants as Const } from '../common/constants/CommonConstants';
 import { IOrder, IOrderItem, OrderManager } from '../common/utils/OrderManager';
 import { CartManager } from '../common/utils/CartManager';
 import { IProductItem } from '../viewmodel/ProductItem';
+import { parseProductNumericId } from '../common/utils/CatalogManager';
 import { restoreCoupon } from '../common/utils/CouponManager';
 import { filterProfileOrders, normalizeOrderFilter } from '../viewmodel/ProfileDashboardModel';
 
@@ -98,8 +99,13 @@ struct OrderListPage {
     try {
       for (let i = 0; i < order.items.length; i++) {
         const item: IOrderItem = order.items[i];
+        const color = item.selectedColor || '默认';
+        const capacity = item.selectedCapacity || '默认';
+        const qty = item.quantity > 0 ? item.quantity : 1;
         const product: IProductItem = {
           id: item.id,
+          skuId: item.skuId,
+          productId: parseProductNumericId(item.id),
           name: item.name,
           price: item.price,
           image_url: this.resolveImage(item),
@@ -108,12 +114,9 @@ struct OrderListPage {
           bonus_points: '',
           categoryId: item.categoryId || 0,
           description: '',
-          colors: [],
+          colors: [color],
           capacities: []
         };
-        const color = item.selectedColor || '默认';
-        const capacity = item.selectedCapacity || '默认';
-        const qty = item.quantity > 0 ? item.quantity : 1;
         if (await CartManager.addToCart(product, qty, color, capacity)) added += 1;
       }
 

@@ -15,7 +15,7 @@ import { Theme as T } from '../common/constants/Theme';
  */
 
 
-import { ChatMessage, AIService } from '../viewmodel/AIChatModel';
+import { ChatMessage, AIService, PendingActionCard } from '../viewmodel/AIChatModel';
 import ProductItem, { IProductItem } from '../viewmodel/ProductItem';
 import router from '@ohos.router';
 import { CartManager } from '../common/utils/CartManager';
@@ -27,10 +27,11 @@ export default struct AIChatDialog {
   @StorageProp('careMode') careMode: boolean = false;
   controller: CustomDialogController;
   @State messages: ChatMessage[] = [
-    { content: '您好！我是您的智能导购助手。想买点什么？\n试试输入：“推荐手机” 或 “电脑”', isUser: false }
+    { content: '您好！我是好物商城智能导购。想买点什么？\n可以让我推荐商品，确认后加入购物车。', isUser: false }
   ];
   @State inputText: string = '';
   @State isThinking: boolean = false;
+  @State resolvingActionId: string = '';
   scroller: Scroller = new Scroller();
 
   aboutToAppear() {
@@ -64,6 +65,38 @@ export default struct AIChatDialog {
         this.messages.push(errorMsg);
         this.isThinking = false;
         this.scroller.scrollEdge(Edge.Bottom);
+    });
+  }
+
+  handlePendingAction(messageIndex: number, action: PendingActionCard, decision: string): void {
+    if (this.resolvingActionId.length > 0) return;
+    const message = this.messages[messageIndex];
+    if (!message) return;
+    this.resolvingActionId = action.actionId;
+    const sessionId = message.pendingSessionId || '';
+    AIService.resolveAction(sessionId, action.actionId, decision).then(async (reply: string) => {
+      const updated: ChatMessage = {
+        content: message.content,
+        isUser: false,
+        recommendations: message.recommendations,
+        pendingActions: [],
+        pendingSessionId: message.pendingSessionId
+      };
+      this.messages.splice(messageIndex, 1, updated);
+      this.messages.push({ content: reply, isUser: false });
+      if (decision === 'confirm') {
+        if (action.tool.indexOf('cart') >= 0 || action.tool.indexOf('after_sale') < 0) {
+          await CartManager.loadFromServer();
+        }
+        promptAction.showToast({ message: action.tool.indexOf('cart') >= 0 ? '已加入购物车' : '操作已完成' });
+      } else {
+        promptAction.showToast({ message: '已取消' });
+      }
+      this.resolvingActionId = '';
+      this.scroller.scrollEdge(Edge.Bottom);
+    }).catch(() => {
+      this.resolvingActionId = '';
+      promptAction.showToast({ message: '操作失败，请重试' });
     });
   }
 
@@ -128,7 +161,7 @@ export default struct AIChatDialog {
 
         // Chat List
         List({ scroller: this.scroller }) {
-          ForEach(this.messages, (msg: ChatMessage) => {
+          ForEach(this.messages, (msg: ChatMessage, messageIndex: number) => {
             ListItem() {
               Column() {
                 if (msg.isUser) {
@@ -163,6 +196,52 @@ export default struct AIChatDialog {
                     }
                     .width('100%')
                     .alignItems(VerticalAlign.Top)
+
+                    // Pending write-action confirmation card
+                    if (msg.pendingActions && msg.pendingActions.length > 0) {
+                      Column({ space: 10 }) {
+                        ForEach(msg.pendingActions, (action: PendingActionCard) => {
+                          Column({ space: 8 }) {
+                            Text(action.displayName || '待确认操作')
+                              .fontSize(T.font(14, this.careMode))
+                              .fontWeight(FontWeight.Bold)
+                              .fontColor(T.text)
+                              .width('100%')
+                            Text(action.preview)
+                              .fontSize(T.font(13, this.careMode))
+                              .fontColor(T.muted)
+                              .width('100%')
+                            Row({ space: 10 }) {
+                              Button('取消')
+                                .layoutWeight(1)
+                                .height(38)
+                                .fontSize(T.font(13, this.careMode))
+                                .fontColor(T.text)
+                                .backgroundColor(T.background)
+                                .borderRadius(19)
+                                .enabled(this.resolvingActionId.length === 0)
+                                .onClick(() => { this.handlePendingAction(messageIndex, action, 'cancel'); })
+                              Button(this.resolvingActionId === action.actionId ? '处理中…' : '确认')
+                                .layoutWeight(1)
+                                .height(38)
+                                .fontSize(T.font(13, this.careMode))
+                                .fontColor(Color.White)
+                                .backgroundColor(T.accent)
+                                .borderRadius(19)
+                                .enabled(this.resolvingActionId.length === 0)
+                                .onClick(() => { this.handlePendingAction(messageIndex, action, 'confirm'); })
+                            }.width('100%')
+                          }
+                          .width('100%')
+                          .padding(12)
+                          .backgroundColor(Color.White)
+                          .borderRadius(12)
+                          .border({ width: 1, color: T.accentSoft })
+                        }, (action: PendingActionCard) => action.actionId)
+                      }
+                      .width('85%')
+                      .margin({ left: 40, top: 8 })
+                    }
 
                     // Recommendations (Bubble Style)
                     if (msg.recommendations && msg.recommendations.length > 0) {

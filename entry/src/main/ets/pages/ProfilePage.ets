@@ -13,6 +13,12 @@ import AIChatDialog from '../view/AIChatDialog';
 import ActionIcon from '../view/ActionIcon';
 import PromotionStrip from '../view/PromotionStrip';
 
+interface ProfileMetricParam {
+  value: number;
+  label: string;
+  action: () => void;
+}
+
 @Component
 export struct ProfileView {
   @StorageProp('careMode') careMode: boolean = false;
@@ -108,16 +114,16 @@ export struct ProfileView {
   }
 
   @Builder
-  private metric(value: number, label: string, action: () => void) {
+  private metric($$: ProfileMetricParam) {
     Button({ type: ButtonType.Normal }) {
       Column({ space: 4 }) {
-        Text(this.count(value)).fontSize(this.careMode ? 27 : 23).lineHeight(this.careMode ? 34 : 29)
+        Text(this.count($$.value)).fontSize(this.careMode ? 27 : 23).lineHeight(this.careMode ? 34 : 29)
           .fontWeight(FontWeight.Bold).fontColor(T.text).width('100%').textAlign(TextAlign.Center)
-        Text(label).fontSize(this.careMode ? 18 : 12).lineHeight(this.careMode ? 25 : 18)
+        Text($$.label).fontSize(this.careMode ? 18 : 12).lineHeight(this.careMode ? 25 : 18)
           .fontColor(T.muted).width('100%').textAlign(TextAlign.Center).maxLines(1)
       }.height('100%').width('100%').justifyContent(FlexAlign.Center).alignItems(HorizontalAlign.Center)
     }.layoutWeight(1).height(this.careMode ? 80 : 62).padding(0).backgroundColor(Color.Transparent).borderRadius(12)
-      .accessibilityText(label + '，' + this.count(value)).onClick(action)
+      .accessibilityText($$.label + '，' + this.count($$.value)).onClick($$.action)
   }
 
   @Builder
@@ -142,10 +148,10 @@ export struct ProfileView {
         .backgroundColor(Color.Transparent).padding(0).borderRadius(12)
         .accessibilityText('编辑账户资料，' + this.nickname).onClick(() => this.openPage('pages/AccountSettingsPage'))
       Row() {
-        this.metric(this.couponCount, '优惠券', () => this.openPage('pages/CouponListPage'))
-        this.metric(this.favoriteCount, '收藏', () => this.openPage('pages/FavoritesPage'))
-        this.metric(this.footprintCount, '足迹', () => this.openPage('pages/FootprintPage'))
-        this.metric(this.followCount, '关注', () => this.openPage('pages/FollowListPage'))
+        this.metric({ value: this.couponCount, label: '优惠券', action: () => this.openPage('pages/CouponListPage') })
+        this.metric({ value: this.favoriteCount, label: '收藏', action: () => this.openPage('pages/FavoritesPage') })
+        this.metric({ value: this.footprintCount, label: '足迹', action: () => this.openPage('pages/FootprintPage') })
+        this.metric({ value: this.followCount, label: '关注', action: () => this.openPage('pages/FollowListPage') })
       }.width('100%')
     }.width('100%').padding(this.careMode ? 16 : 14).backgroundColor(T.white).borderRadius(18)
   }

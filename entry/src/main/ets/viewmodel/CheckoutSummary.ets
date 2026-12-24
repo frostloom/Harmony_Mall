@@ -3,6 +3,7 @@ import { categoryNames, marketCategories } from './CategoryItem';
 
 export interface CheckoutItem {
   id?: string;
+  skuId?: number;
   name: string;
   price: string;
   quantity: number;

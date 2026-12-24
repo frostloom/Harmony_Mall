@@ -29,6 +29,7 @@ import { BusinessError } from '@kit.BasicServicesKit';
 import AIFloatingButton from '../view/AIFloatingButton';
 import AIChatDialog from '../view/AIChatDialog';
 import { CartManager } from '../common/utils/CartManager';
+import { CatalogManager, formatYuan, parseProductNumericId } from '../common/utils/CatalogManager';
 import { FavoritesManager } from '../common/utils/FavoritesManager';
 import { FootprintManager } from '../common/utils/FootprintManager';
 import CouponDialog from '../view/CouponDialog';
@@ -68,6 +69,7 @@ struct ProductDetailPage {
   // Reply states
   @State replyingToCommentId: string = '';
   @State replyingToUsername: string = '';
+  @State replyingToReplyId: string = '';
   @State replyInput: string = '';
   @State showReplyInput: boolean = false;
   @StorageLink('topRectHeight') topRectHeight: number = 0;
@@ -175,6 +177,14 @@ struct ProductDetailPage {
     finally { this.actionBusy = false; }
   }
 
+  private displayPrice(): string {
+    if (!this.product) return '';
+    const variant = CatalogManager.variantFor(this.product,
+      this.product.colors?.[this.selectedColorIndex] || '默认', '默认');
+    if (variant && variant.priceCents > 0) return formatYuan(variant.priceCents);
+    return this.product.price;
+  }
+
   private async purchase(buyNow: boolean): Promise<void> {
     if (this.actionBusy || !this.product) return;
     if (!this.currentUsername) { promptAction.showToast({ message: '登录后可购买好物' }); return; }
@@ -190,8 +200,9 @@ struct ProductDetailPage {
         const saved = await CartManager.addToCart(product, this.buyQuantity, color, capacity);
         promptAction.showToast({ message: saved ? '已加入购物车' : '加入失败，请确认数量后重试' });
       } else {
-        const item: IOrderItem = { id: product.id, categoryId: product.categoryId, name: product.name, price: product.price,
-          quantity: this.buyQuantity, selectedColor: color, selectedCapacity: capacity };
+        const skuId = CatalogManager.skuIdFor(product, color, capacity);
+        const item: IOrderItem = { id: product.id, skuId: skuId, categoryId: product.categoryId, name: product.name,
+          price: this.displayPrice(), quantity: this.buyQuantity, selectedColor: color, selectedCapacity: capacity };
         const params: IPaymentPageParams = { items: [item], baseTotal: checkoutTotals([item]).subtotal,
           appliedDiscount: 0, fromCart: false, paymentMethod: 'wechat' };
         await router.pushUrl({ url: 'pages/PaymentPage', params: params });
@@ -253,8 +264,9 @@ struct ProductDetailPage {
       // 评论失败，恢复输入内容
       this.commentInput = commentContent;
       promptAction.showToast({
-        message: '❌ 评论失败，请重试',
-        duration: 2000
+        message: CommentManager.lastError && CommentManager.lastError.length > 0
+          ? CommentManager.lastError : '❌ 评论失败，请重试',
+        duration: 2500
       });
     }
   }
@@ -317,6 +329,7 @@ struct ProductDetailPage {
   handleReplyToComment(commentId: string, username: string): void {
     this.replyingToCommentId = commentId;
     this.replyingToUsername = username;
+    this.replyingToReplyId = '';
     this.showReplyInput = true;
     this.replyInput = '';
   }
@@ -331,12 +344,14 @@ struct ProductDetailPage {
     const replyContent = this.replyInput;
     const replyingToCommentId = this.replyingToCommentId;
     const replyingToUsername = this.replyingToUsername;
+    const replyingToReplyId = this.replyingToReplyId;
 
     // 清空状态
     this.replyInput = '';
     this.showReplyInput = false;
     this.replyingToCommentId = '';
     this.replyingToUsername = '';
+    this.replyingToReplyId = '';
     
     // 立即隐藏软键盘
     inputMethod.getController().stopInputSession();
@@ -347,7 +362,8 @@ struct ProductDetailPage {
       this.currentUsername,
       replyContent,
       this.currentUserAvatar,
-      replyingToUsername
+      replyingToUsername,
+      replyingToReplyId.length > 0 ? replyingToReplyId : undefined
     );
 
     if (success) {
@@ -359,8 +375,10 @@ struct ProductDetailPage {
       this.replyInput = replyContent;
       this.replyingToCommentId = replyingToCommentId;
       this.replyingToUsername = replyingToUsername;
+      this.replyingToReplyId = replyingToReplyId;
       this.showReplyInput = true;
-      promptAction.showToast({ message: '回复失败，请重试' });
+      promptAction.showToast({ message: CommentManager.lastError && CommentManager.lastError.length > 0
+        ? CommentManager.lastError : '回复失败，请重试' });
     }
   }
 
@@ -368,14 +386,14 @@ struct ProductDetailPage {
     this.showReplyInput = false;
     this.replyingToCommentId = '';
     this.replyingToUsername = '';
+    this.replyingToReplyId = '';
     this.replyInput = '';
     // 隐藏软键盘
     inputMethod.getController().stopInputSession();
   }
 
   async handleDeleteReply(commentId: string, replyId: string): Promise<void> {
-    // 回复也是评论，用评论的删除 API
-    const success = await CommentManager.deleteComment(replyId);
+    const success = await CommentManager.deleteReply(commentId, replyId);
 
     if (success) {
       // 服务器删除成功后，重新加载评论
@@ -389,8 +407,7 @@ struct ProductDetailPage {
   async handleLikeReply(commentId: string, replyId: string): Promise<void> {
     console.log('handleLikeReply called for comment:', commentId, 'reply:', replyId);
 
-    // 回复也是评论，用评论的点赞 API
-    const success = await CommentManager.toggleLike(replyId, this.currentUsername);
+    const success = await CommentManager.toggleReplyLike(commentId, replyId, this.currentUsername);
     if (!success) {
       promptAction.showToast({ message: '操作失败，请重试' });
       return;
@@ -403,8 +420,7 @@ struct ProductDetailPage {
   async handleDislikeReply(commentId: string, replyId: string): Promise<void> {
     console.log('handleDislikeReply called for comment:', commentId, 'reply:', replyId);
 
-    // 回复也是评论，用评论的踩 API
-    const success = await CommentManager.toggleDislike(replyId, this.currentUsername);
+    const success = await CommentManager.toggleReplyDislike(commentId, replyId, this.currentUsername);
     if (!success) {
       promptAction.showToast({ message: '操作失败，请重试' });
       return;
@@ -414,9 +430,10 @@ struct ProductDetailPage {
     await this.loadComments();
   }
 
-  handleReplyToReply(commentId: string, replyUsername: string): void {
+  handleReplyToReply(commentId: string, replyUsername: string, replyId?: string): void {
     this.replyingToCommentId = commentId;
     this.replyingToUsername = replyUsername;
+    this.replyingToReplyId = replyId || '';
     this.showReplyInput = true;
     this.replyInput = '';
   }
@@ -556,7 +573,7 @@ struct ProductDetailPage {
               .shadow({ color: T.shadow, radius: 12, offsetY: 6 })
   
               Column() {
-                Text(this.product.price).fontSize(T.font(28, this.careMode)).fontColor(T.accent)
+                Text(this.displayPrice()).fontSize(T.font(28, this.careMode)).fontColor(T.accent)
                   .fontWeight(FontWeight.Bold).margin({ top: 16 })
                 if (this.hasCoupon || this.isCouponClaimed) {
                   Button(this.isCouponClaimed ? '已领满3000减200券 · 查看' : '可领满3000减200券', { type: ButtonType.Normal })
@@ -853,7 +870,7 @@ struct ProductDetailPage {
                               .backgroundColor(T.accentSoft)
                               .margin({ left: 8 })
                               .onClick(() => {
-                                this.handleReplyToComment(comment.id, comment.username);
+                                this.handleReplyToComment(comment.id, comment.nickname || comment.username);
                               })
 
                             Blank()
@@ -996,7 +1013,7 @@ struct ProductDetailPage {
                                     .backgroundColor(T.accentSoft)
                                     .margin({ left: 6 })
                                     .onClick(() => {
-                                      this.handleReplyToReply(comment.id, reply.username);
+                                      this.handleReplyToReply(comment.id, reply.nickname || reply.username, reply.id);
                                     })
 
                                   Blank()
