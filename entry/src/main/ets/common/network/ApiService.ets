@@ -441,6 +441,8 @@ export class OrderApi {
         const orderProduct = new OrderItemInfo();
         orderProduct.productId = productId;
         orderProduct.skuId = skuId;
+        orderProduct.lineId = (line['lineId'] as number) || 0;
+        orderProduct.fulfilmentState = (line['fulfilmentState'] as string) || '';
         orderProduct.productName = (line['productName'] as string) || product?.name || '';
         orderProduct.productImage = 'product_' + productId.toString();
         orderProduct.price = ((line['unitPriceCents'] as number) || 0) / 100;

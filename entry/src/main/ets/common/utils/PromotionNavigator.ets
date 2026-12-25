@@ -8,7 +8,10 @@ export async function openPromotion(id: string): Promise<void> {
   openingPromotion = true;
   try {
     const promotion = promotionById(id);
-    await router.pushUrl({ url: promotion.page, params: { keyword: '', sort: promotion.sort } });
+    await router.pushUrl({
+      url: promotion.page,
+      params: { keyword: '', sort: promotion.sort, tab: promotion.tab === 1 ? 1 : 0 }
+    });
   } finally { openingPromotion = false; }
 }
 

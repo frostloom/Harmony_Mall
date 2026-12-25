@@ -99,7 +99,10 @@ export interface IProductItem {
   productId?: number;
   availableStock?: number;
   shopName?: string;
+  shopId?: number;
   rawPriceCents?: number;
+  /** my-market entitlement kind: NONE (physical), CREDIT (AI balance) or SUBSCRIPTION (AI plan). */
+  entitlementKind?: string;
 }
 
 /**
@@ -125,7 +128,9 @@ export default class ProductItem implements IProductItem {
   productId?: number;
   availableStock?: number;
   shopName?: string;
+  shopId?: number;
   rawPriceCents?: number;
+  entitlementKind?: string;
 
   constructor(props: IProductItem) {
     this.id = props.id;
@@ -147,6 +152,8 @@ export default class ProductItem implements IProductItem {
     this.productId = props.productId;
     this.availableStock = props.availableStock;
     this.shopName = props.shopName;
+    this.shopId = props.shopId;
     this.rawPriceCents = props.rawPriceCents;
+    this.entitlementKind = props.entitlementKind;
   }
 }

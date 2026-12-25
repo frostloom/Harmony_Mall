@@ -11,6 +11,7 @@ import { OidcAuth } from '../common/utils/OidcAuth';
 import { UserManager } from '../common/utils/UserManager';
 import { CatalogManager } from '../common/utils/CatalogManager';
 import { loadUserData } from '../entryability/EntryAbility';
+import { AccountModeManager } from '../common/utils/AccountModeManager';
 import Logger from '../common/utils/Logger';
 
 @Entry
@@ -23,12 +24,14 @@ struct OidcAuthPage {
   @State exchanging: boolean = false;
   @State error: string = '';
   private registerMode: boolean = false;
+  private signupRole: string = 'customer';
   private handling: boolean = false;
   private controller: webview.WebviewController = new webview.WebviewController();
 
   aboutToAppear(): void {
     const params = router.getParams() as Record<string, Object>;
     this.registerMode = params !== undefined && params['register'] === true;
+    this.signupRole = params !== undefined && params['role'] === 'seller' ? 'seller' : 'customer';
     this.prepare();
   }
 
@@ -54,6 +57,9 @@ struct OidcAuthPage {
       if (!user) throw new Error('无法读取登录用户');
       await CatalogManager.syncCatalog();
       await loadUserData(user.username);
+      const seller = this.signupRole === 'seller';
+      await AccountModeManager.setMode(seller ? AccountModeManager.SELLER : AccountModeManager.CUSTOMER);
+      AppStorage.setOrCreate('sessionExpiredNotice', false);
       this.exchanging = false;
       await router.replaceUrl({ url: 'pages/MainPage' });
     } catch (err) {
@@ -71,7 +77,8 @@ struct OidcAuthPage {
         Button('‹', { type: ButtonType.Normal }).width(44).height(44).padding(0).fontSize(32)
           .fontColor(T.text).backgroundColor(Color.Transparent).accessibilityText('返回')
           .onClick(() => router.back())
-        Text(this.registerMode ? '注册好物商城账号' : '统一账号登录')
+        Text(this.registerMode ? (this.signupRole === 'seller' ? '注册商家账号' : '注册买家账号')
+          : (this.signupRole === 'seller' ? '商家账号登录' : '买家账号登录'))
           .fontSize(T.font(18, this.careMode)).fontWeight(FontWeight.Bold).fontColor(T.text).layoutWeight(1)
       }.width('100%').padding({
         left: 8, right: 16, top: this.getUIContext().px2vp(this.topRectHeight) + 4, bottom: 8

@@ -5,7 +5,6 @@ import SearchComponent from '../view/SearchComponent';
 import ClassifyComponent from '../view/ClassifyComponent';
 import CategoryGridComponent from '../view/CategoryGridComponent';
 import WaterFlowComponent from '../view/WaterFlowComponent';
-import AIChatDialog from '../view/AIChatDialog';
 import HomePromotionBlock from '../view/HomePromotionBlock';
 import PromotionStrip from '../view/PromotionStrip';
 
@@ -13,6 +12,7 @@ import PromotionStrip from '../view/PromotionStrip';
 export struct HomeView {
   @StorageLink('topRectHeight') topRectHeight: number = 0;
   @StorageProp('careMode') careMode: boolean = false;
+  @StorageProp('accountMode') accountMode: string = 'customer';
   @State searchKeyword: string = '';
   @State emptyKeyword: string = '';
   @State titleIndex: number = 0;
@@ -21,13 +21,15 @@ export struct HomeView {
   @State sortOrder: string = '';
   @State refreshRequest: number = 0;
   private waterFlowScroller: Scroller = new Scroller();
-  private dialogController: CustomDialogController = new CustomDialogController({
-    builder: AIChatDialog(), alignment: DialogAlignment.Center, customStyle: true, autoCancel: true
-  });
+
+  private openAiAssistant(): void {
+    AppStorage.setOrCreate('aiAssistantOpen', true);
+  }
 
   private selectCategory(category: CategoryItem): void {
-    if (category.id === -1) router.pushUrl({ url: 'pages/CouponListPage' });
+    if (category.id === -1) router.pushUrl({ url: 'pages/BenefitsPage', params: { tab: 1 } });
     else if (category.id === -2) router.pushUrl({ url: 'pages/FavoritesPage' });
+    else if (category.id === -3) router.pushUrl({ url: 'pages/AiProductsPage' });
     else router.pushUrl({ url: 'pages/SearchResultPage', params: { keyword: '', categoryIndex: category.id } });
   }
 
@@ -48,11 +50,17 @@ export struct HomeView {
       Row({ space: 7 }) {
         Image($r('app.media.haowu_brand_mark')).width(27).height(27).objectFit(ImageFit.Contain)
         Text('好物商城').fontSize(this.careMode ? 24 : 21).fontWeight(FontWeight.Bold).fontColor(T.text)
-          .layoutWeight(1).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+          .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+        if (this.accountMode === 'seller') {
+          Text('商家版').fontSize(this.careMode ? 14 : 10).fontColor(T.accent)
+            .padding({ left: 7, right: 7, top: 3, bottom: 3 }).backgroundColor(T.accentSoft).borderRadius(8)
+            .margin({ right: 4 })
+        }
+        Blank()
         if (!this.careMode) {
           Button('购物帮助', { type: ButtonType.Normal }).height(44).fontSize(13)
             .padding({ left: 8, right: 8 })
-            .fontColor(T.muted).backgroundColor(Color.Transparent).borderRadius(12).onClick(() => this.dialogController.open())
+            .fontColor(T.muted).backgroundColor(Color.Transparent).borderRadius(12).onClick(() => this.openAiAssistant())
         }
         Button(this.careMode ? '大字版 · 设置' : '偏好', { type: ButtonType.Normal })
           .padding({ left: 8, right: 8 })
@@ -87,6 +95,7 @@ export struct HomeView {
         } else {
           Column() { CategoryGridComponent({ onSelect: (category: CategoryItem) => this.selectCategory(category) }) }
             .width('100%').padding({ top: 4, bottom: 4 }).backgroundColor(T.white).borderRadius(18)
+          this.featureStrip()
           HomePromotionBlock()
         }
       }
@@ -95,17 +104,67 @@ export struct HomeView {
   }
 
   @Builder
+  private featureCard(label: string, hint: string, url: string, highlight: boolean = false) {
+    Button({ type: ButtonType.Normal }) {
+      Column({ space: 4 }) {
+        Text(label).fontSize(this.careMode ? 20 : 15).fontWeight(FontWeight.Bold)
+          .fontColor(highlight ? T.white : T.text).maxLines(1)
+        Text(hint).fontSize(this.careMode ? 15 : 10).fontColor(highlight ? '#FFE8DB' : T.muted)
+          .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+      }.width('100%').height('100%').justifyContent(FlexAlign.Center).alignItems(HorizontalAlign.Start)
+        .padding({ left: 12, right: 8 })
+    }.layoutWeight(1).height(this.careMode ? 76 : 62).padding(0)
+      .backgroundColor(highlight ? T.accent : T.white).borderRadius(14)
+      .border(highlight ? { width: 0 } : { width: 0.5, color: T.border })
+      .onClick(() => router.pushUrl({ url: url }))
+  }
+
+  @Builder
+  private featureStrip() {
+    Column({ space: 8 }) {
+      Row() {
+        Text('精选服务').fontSize(this.careMode ? 21 : 15).fontWeight(FontWeight.Bold).fontColor(T.text)
+        Blank()
+        Text('更多商城能力').fontSize(this.careMode ? 15 : 11).fontColor(T.subtle)
+      }.width('100%').alignItems(VerticalAlign.Center)
+      Row({ space: 8 }) {
+        this.featureCard('福利', '秒杀 · 优惠券', 'pages/BenefitsPage', this.accountMode !== 'seller')
+        this.featureCard('AI 权益', 'Token 充值 / 月卡', 'pages/AiProductsPage')
+      }.width('100%')
+      Row({ space: 8 }) {
+        this.featureCard('AI 服务', '余额 · 套餐 · 密钥', 'pages/AiTokenPage')
+        this.featureCard('商家中心', '开店与订单履约', 'pages/SellerCenterPage', this.accountMode === 'seller')
+      }.width('100%')
+    }.width('100%').padding(12).backgroundColor(T.white).borderRadius(18)
+  }
+
+  @Builder
   private careShortcuts() {
-    Row({ space: 10 }) {
-      Button('分类', { type: ButtonType.Normal }).layoutWeight(1).height(58).fontSize(20).padding({ left: 6, right: 6 })
-        .accessibilityText('全部商品分类')
-        .fontColor(T.text).backgroundColor(T.white).borderRadius(14).onClick(() => AppStorage.setOrCreate('switchToTab', 1))
-      Button('收藏', { type: ButtonType.Normal }).layoutWeight(1).height(58).fontSize(20).padding({ left: 6, right: 6 })
-        .accessibilityText('我的收藏')
-        .fontColor(T.text).backgroundColor(T.white).borderRadius(14).onClick(() => router.pushUrl({ url: 'pages/FavoritesPage' }))
-      Button('帮助', { type: ButtonType.Normal }).layoutWeight(1).height(58).fontSize(20).padding({ left: 6, right: 6 })
-        .accessibilityText('购物帮助')
-        .fontColor(T.accent).backgroundColor(T.accentSoft).borderRadius(14).onClick(() => this.dialogController.open())
+    Column({ space: 10 }) {
+      Row({ space: 10 }) {
+        Button('分类', { type: ButtonType.Normal }).layoutWeight(1).height(58).fontSize(20).padding({ left: 6, right: 6 })
+          .accessibilityText('全部商品分类')
+          .fontColor(T.text).backgroundColor(T.white).borderRadius(14).onClick(() => AppStorage.setOrCreate('switchToTab', 1))
+        Button('收藏', { type: ButtonType.Normal }).layoutWeight(1).height(58).fontSize(20).padding({ left: 6, right: 6 })
+          .accessibilityText('我的收藏')
+          .fontColor(T.text).backgroundColor(T.white).borderRadius(14).onClick(() => router.pushUrl({ url: 'pages/FavoritesPage' }))
+        Button('小奶客服', { type: ButtonType.Normal }).layoutWeight(1).height(58).fontSize(20).padding({ left: 6, right: 6 })
+          .accessibilityText('小奶客服')
+          .fontColor(T.accent).backgroundColor(T.accentSoft).borderRadius(14).onClick(() => this.openAiAssistant())
+      }.width('100%')
+      Row({ space: 10 }) {
+        Button('福利', { type: ButtonType.Normal }).layoutWeight(1).height(58).fontSize(20).padding({ left: 6, right: 6 })
+          .fontColor(T.white).backgroundColor(T.accent).borderRadius(14)
+          .onClick(() => router.pushUrl({ url: 'pages/BenefitsPage' }))
+        Button('AI 权益', { type: ButtonType.Normal }).layoutWeight(1).height(58).fontSize(20).padding({ left: 6, right: 6 })
+          .fontColor(T.text).backgroundColor(T.white).borderRadius(14)
+          .onClick(() => router.pushUrl({ url: 'pages/AiProductsPage' }))
+        Button('AI 服务', { type: ButtonType.Normal }).layoutWeight(1).height(58).fontSize(20).padding({ left: 6, right: 6 })
+          .fontColor(T.text).backgroundColor(T.white).borderRadius(14)
+          .onClick(() => router.pushUrl({ url: 'pages/AiTokenPage' }))
+      }.width('100%')
+      Button('商家中心', { type: ButtonType.Normal }).width('100%').height(58).fontSize(20)
+        .fontColor(T.text).backgroundColor(T.white).borderRadius(14).onClick(() => router.pushUrl({ url: 'pages/SellerCenterPage' }))
     }.width('100%')
   }
 

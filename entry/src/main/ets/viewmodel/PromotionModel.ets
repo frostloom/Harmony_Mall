@@ -9,6 +9,7 @@ export interface MallPromotion {
   productId: string;
   page: string;
   sort: string;
+  tab?: number;
 }
 
 export const mallPromotions: MallPromotion[] = [
@@ -16,8 +17,8 @@ export const mallPromotions: MallPromotion[] = [
     productId: 'orange_backpack', page: 'pages/SearchResultPage', sort: 'new' },
   { id: 'good-price', title: '日常好物，轻松挑', subtitle: '好价专区 · 按价格挑好物', action: '去看看',
     productId: 'orange_apple', page: 'pages/SearchResultPage', sort: 'asc' },
-  { id: 'coupons', title: '领券中心', subtitle: '先看看好券，再挑喜欢的', action: '看好券',
-    productId: 'orange_sneaker', page: 'pages/CouponListPage', sort: '' }
+  { id: 'coupons', title: '福利中心', subtitle: '限时秒杀与好券，先看看再挑喜欢的', action: '看福利',
+    productId: 'orange_sneaker', page: 'pages/BenefitsPage', sort: '', tab: 1 }
 ];
 
 export function promotionById(id: string): MallPromotion {

@@ -18,6 +18,7 @@ import { Theme as T } from '../common/constants/Theme';
 import router from '@ohos.router';
 import { CommonConstants as Const } from '../common/constants/CommonConstants';
 import { UserManager } from '../common/utils/UserManager';
+import { AccountModeManager } from '../common/utils/AccountModeManager';
 import promptAction from '@ohos.promptAction';
 import { BusinessError } from '@kit.BasicServicesKit';
 
@@ -147,6 +148,8 @@ export struct AccountSettingsView {
   performLogout(): void {
     UserManager.logout().then(() => {
       clearUserData();
+      AccountModeManager.setMode(AccountModeManager.CUSTOMER);
+      AppStorage.setOrCreate('sessionExpiredNotice', false);
       router.clear();
       router.replaceUrl({
         url: 'pages/LoginPage'

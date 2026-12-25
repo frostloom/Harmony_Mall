@@ -21,6 +21,7 @@ export function parseProductNumericId(productId: string | undefined): number {
 
 function categoryIdFor(name: string, spec: string): number {
   const text = (name + ' ' + spec).toLowerCase();
+  if (text.includes('ai token') || text.includes('ai 月卡') || text.includes('token 充值')) return 2;
   if (text.includes('鞋') || text.includes('sneaker')) return 8;
   if (text.includes('服饰') || text.includes('卫衣') || text.includes('t恤') || text.includes('外套') || text.includes('包')) return 4;
   if (text.includes('美妆') || text.includes('护手') || text.includes('香水') || text.includes('护肤')) return 7;
@@ -32,8 +33,7 @@ function categoryIdFor(name: string, spec: string): number {
   return 0;
 }
 
-function imageFor(productName: string, category: string): Resource {
-  const text = (productName + ' ' + category);
+function defaultImageFor(text: string): Resource {
   if (text.includes('手表') || text.includes('穿戴')) return $r('app.media.orange_watch');
   if (text.includes('耳机') || text.includes('headphone')) return $r('app.media.orange_headphones');
   if (text.includes('音箱') || text.includes('充电') || text.includes('手机') || text.includes('数码')) return $r('app.media.orange_speaker');
@@ -44,6 +44,26 @@ function imageFor(productName: string, category: string): Resource {
   if (text.includes('美妆') || text.includes('护手') || text.includes('香水')) return $r('app.media.orange_perfume');
   if (text.includes('食品') || text.includes('坚果') || text.includes('水果') || text.includes('苹果')) return $r('app.media.orange_apple');
   return $r('app.media.orange_ball');
+}
+
+function coverStyleOf(rawAttributes: Object | undefined): string {
+  if (!rawAttributes || typeof rawAttributes !== 'object') return '';
+  const attrs = rawAttributes as Record<string, Object>;
+  const cover = attrs['封面风格'];
+  return typeof cover === 'string' ? cover : '';
+}
+
+function imageFor(productName: string, category: string, rawAttributes?: Object): Resource {
+  const text = (productName + ' ' + category);
+  if (text.includes('AI Token') || text.includes('AI 月卡') || text.includes('AI 权益') || category.includes('AI 服务')) {
+    return $r('app.media.haowu_brand_mark');
+  }
+  const cover = coverStyleOf(rawAttributes);
+  if (cover === '清新') return $r('app.media.orange_plant');
+  if (cover === '深蓝') return $r('app.media.orange_speaker');
+  if (cover === '黑白') return $r('app.media.orange_headphones');
+  if (cover === '自然') return $r('app.media.orange_apple');
+  return defaultImageFor(text);
 }
 
 function descriptionFor(data: Record<string, Object>, spec: string): string {
@@ -104,7 +124,7 @@ function mapProduct(data: Record<string, Object>): IProductItem {
     id: 'product_' + productId.toString(),
     productId: productId,
     skuId: first.skuId,
-    image_url: imageFor(name, category),
+    image_url: imageFor(name, category, data['attributes']),
     name: name,
     discount: spec,
     price: formatYuan(listingPriceCents),
@@ -117,7 +137,9 @@ function mapProduct(data: Record<string, Object>): IProductItem {
     variants: variants,
     availableStock: (data['availableStock'] as number) || 0,
     shopName: (data['shopName'] as string) || '',
-    rawPriceCents: listingPriceCents
+    shopId: (data['shopId'] as number) || 0,
+    rawPriceCents: listingPriceCents,
+    entitlementKind: (data['entitlementKind'] as string) || 'NONE'
   };
   return item;
 }

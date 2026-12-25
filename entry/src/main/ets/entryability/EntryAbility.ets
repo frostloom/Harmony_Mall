@@ -14,7 +14,7 @@
  */
 
 import { UIAbility } from '@kit.AbilityKit';
-import { window } from '@kit.ArkUI';
+import { window, ComponentContent } from '@kit.ArkUI';
 import { BusinessError } from '@kit.BasicServicesKit';
 import Logger from '../common/utils/Logger';
 import { UserManager } from '../common/utils/UserManager';
@@ -27,9 +27,14 @@ import { FollowManager } from '../common/utils/FollowManager';
 import { CartManager } from '../common/utils/CartManager';
 import { OrderManager } from '../common/utils/OrderManager';
 import { CatalogManager } from '../common/utils/CatalogManager';
+import { OidcAuth } from '../common/utils/OidcAuth';
+import { httpClient } from '../common/network/HttpClient';
+import router from '@ohos.router';
 import { SERVER_ENABLED } from '../common/constants/ServerConfig';
 import { ExperienceManager } from '../common/utils/ExperienceManager';
+import { AccountModeManager } from '../common/utils/AccountModeManager';
 import { initialLaunchPage } from '../viewmodel/ExperienceSettings';
+import { globalAiAssistantOverlay } from '../view/GlobalAiAssistant';
 
 /**
  * 加载用户相关数据（登录成功后调用）
@@ -91,9 +96,28 @@ export default class EntryAbility extends UIAbility {
     // Store context globally for pages to use
     globalThis.abilityContext = this.context;
     await ExperienceManager.init(this.context);
+    await AccountModeManager.init(this.context);
 
     // Initialize UserManager, CommentManager, FavoritesManager, CouponManager, MessageManager, FootprintManager, and FollowManager
     await UserManager.init(this.context);
+    let sessionExpiredHandling = false;
+    httpClient.setUnauthorizedHandler(async (): Promise<void> => {
+      if (sessionExpiredHandling) return;
+      if (!OidcAuth.isAuthenticated()) return;
+      sessionExpiredHandling = true;
+      try {
+        await OidcAuth.clear();
+        await UserManager.logout();
+        clearUserData();
+        AppStorage.setOrCreate('sessionExpiredNotice', true);
+        router.clear();
+        router.replaceUrl({ url: 'pages/LoginPage' });
+      } catch (err) {
+        Logger.warn('EntryAbility', `Session expiry handling failed: ${JSON.stringify(err)}`);
+      } finally {
+        setTimeout(() => { sessionExpiredHandling = false; }, 2000);
+      }
+    });
     // 恢复服务器会话（从保存的 token）
     await UserManager.restoreServerSession();
     
@@ -150,6 +174,20 @@ export default class EntryAbility extends UIAbility {
 
         // Initialize refresh flags
         AppStorage.setOrCreate('followCountRefresh', 0);
+        AppStorage.setOrCreate('keyboardHeight', 0);
+
+        windowClass.on('keyboardHeightChange', (height: number) => {
+          AppStorage.setOrCreate('keyboardHeight', height);
+        });
+
+        // Mount the global AI customer service floating entry on the window overlay.
+        try {
+          const uiContext = windowClass.getUIContext();
+          const aiOverlay = new ComponentContent(uiContext, globalAiAssistantOverlay);
+          uiContext.getOverlayManager().addComponentContent(aiOverlay);
+        } catch (overlayErr) {
+          Logger.warn('EntryAbility', `AI overlay init failed: ${JSON.stringify(overlayErr)}`);
+        }
       } catch (error) {
         // Cast error to BusinessError to access code and message
         const err = error as BusinessError;

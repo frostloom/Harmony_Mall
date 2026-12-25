@@ -261,8 +261,26 @@ struct OrderListPage {
                             .fontSize(T.font(13, this.careMode))
                             .fontColor(T.muted)
                             .margin({ left: 10 })
+                          Blank()
+                          if (!order.isCancelled && (item.lineId || 0) > 0) {
+                            Button('申请售后', { type: ButtonType.Normal }).height(32)
+                              .fontSize(T.font(12, this.careMode)).fontColor(T.accent)
+                              .backgroundColor(T.accentSoft).borderRadius(8)
+                              .padding({ left: 10, right: 10 })
+                              .onClick(() => {
+                                router.pushUrl({
+                                  url: 'pages/AfterSalesPage',
+                                  params: {
+                                    lineId: item.lineId || 0,
+                                    productName: item.name,
+                                    quantity: item.quantity
+                                  }
+                                });
+                              })
+                          }
                         }
                         .width('100%')
+                        .alignItems(VerticalAlign.Center)
                         .margin({ top: 6 })
                       }
                       .layoutWeight(1)

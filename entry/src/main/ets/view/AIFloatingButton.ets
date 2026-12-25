@@ -61,7 +61,7 @@ export default struct AIFloatingButton {
         return $r('app.media.ic_dog_dock_right');
       }
     }
-    return $r('app.media.ic_ai_assistant');
+    return $r('app.media.haowu_brand_mark');
   }
   
   // Props

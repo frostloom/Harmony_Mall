@@ -180,7 +180,7 @@ export default struct AIChatDialog {
                   // AI Message (Left)
                   Column() {
                     Row() {
-                      Image($r('app.media.ic_ai_assistant'))
+                      Image($r('app.media.haowu_brand_mark'))
                         .width(32)
                         .height(32)
                         .borderRadius(16)
@@ -337,7 +337,7 @@ export default struct AIChatDialog {
           if (this.isThinking) {
              ListItem() {
                Row() {
-                 Image($r('app.media.ic_ai_assistant'))
+                 Image($r('app.media.haowu_brand_mark'))
                    .width(32)
                    .height(32)
                    .borderRadius(16)

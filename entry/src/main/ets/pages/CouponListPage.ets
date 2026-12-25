@@ -19,10 +19,10 @@ import { getAllCoupons } from '../common/utils/CouponManager';
 import { CouponGroup, CouponState, groupCoupons, couponCategoryLabel, couponExpiryLabel } from '../viewmodel/CouponPresentation';
 import { categoryNames } from '../viewmodel/CategoryItem';
 
-@Entry
 @Component
-struct CouponListPage {
+export struct CouponListView {
   @StorageProp('careMode') careMode: boolean = false;
+  @Prop embedded: boolean = false;
   @StorageProp('topRectHeight') topInset: number = 0;
   @StorageProp('bottomRectHeight') bottomInset: number = 0;
   @State groups: CouponGroup[] = [];
@@ -32,6 +32,7 @@ struct CouponListPage {
   @State error: string = '';
   private request: number = 0;
 
+  aboutToAppear(): void { this.load(); }
   onPageShow(): void { this.load(); }
   aboutToDisappear(): void { this.request += 1; }
 
@@ -118,12 +119,14 @@ struct CouponListPage {
 
   build() {
     Column() {
-      Row({ space: 8 }) {
-        Button('‹', { type: ButtonType.Normal }).width(44).height(48).padding(0).fontSize(32)
-          .fontColor(T.text).backgroundColor(Color.Transparent).accessibilityText('返回').onClick(() => router.back())
-        Text('我的优惠券').fontSize(this.careMode ? 25 : 22).fontWeight(FontWeight.Bold).fontColor(T.text).layoutWeight(1)
-      }.width('100%').padding({ left: 8, right: 16, top: this.getUIContext().px2vp(this.topInset) + 4, bottom: 8 })
-        .backgroundColor(T.header)
+      if (!this.embedded) {
+        Row({ space: 8 }) {
+          Button('‹', { type: ButtonType.Normal }).width(44).height(48).padding(0).fontSize(32)
+            .fontColor(T.text).backgroundColor(Color.Transparent).accessibilityText('返回').onClick(() => router.back())
+          Text('我的优惠券').fontSize(this.careMode ? 25 : 22).fontWeight(FontWeight.Bold).fontColor(T.text).layoutWeight(1)
+        }.width('100%').padding({ left: 8, right: 16, top: this.getUIContext().px2vp(this.topInset) + 4, bottom: 8 })
+          .backgroundColor(T.header)
+      }
       Row({ space: 8 }) {
         this.filterButton('可使用', 'available')
         this.filterButton('已使用', 'used')
@@ -155,6 +158,12 @@ struct CouponListPage {
         }.width('100%').layoutWeight(1).padding({ left: 16, right: 16, top: 8, bottom: 16 }).scrollBar(BarState.Off)
       }
     }.width('100%').height('100%').backgroundColor(T.background)
-      .padding({ bottom: this.getUIContext().px2vp(this.bottomInset) })
+      .padding({ bottom: this.embedded ? 0 : this.getUIContext().px2vp(this.bottomInset) })
   }
+}
+
+@Entry
+@Component
+struct CouponListPage {
+  build() { Column() { CouponListView() }.width('100%').height('100%') }
 }

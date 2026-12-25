@@ -3,6 +3,7 @@ import { SERVER_ENABLED } from '../constants/ServerConfig';
 import { CartApi, OrderApi } from '../network/ApiService';
 import { CartItemInfo } from '../network/ApiModels';
 import { httpClient } from '../network/HttpClient';
+import { AiApi } from '../network/AiApi';
 import { CheckoutItem, checkoutTotals } from '../../viewmodel/CheckoutSummary';
 import { CatalogManager, parseProductNumericId } from './CatalogManager';
 import { getCatalogueProduct } from './ProductResources';
@@ -10,6 +11,8 @@ import { getCatalogueProduct } from './ProductResources';
 export interface IOrderItem extends CheckoutItem {
   id?: string;
   categoryId?: number;
+  lineId?: number;
+  fulfilmentState?: string;
   name: string;
   price: string;
   quantity: number;
@@ -36,6 +39,7 @@ export interface IOrder {
 interface CheckoutPreviewPayload {
   cartVersion: number;
   couponIds: number[];
+  beneficiaryWorkspaceId?: number;
 }
 
 interface CheckoutConfirmPayload {
@@ -159,6 +163,8 @@ export class OrderManager {
                 localItems.push({
                   id: 'product_' + si.productId.toString(),
                   skuId: si.skuId,
+                  lineId: si.lineId,
+                  fulfilmentState: si.fulfilmentState,
                   categoryId: product?.categoryId || 0,
                   name: si.productName,
                   price: '¥' + si.price,
@@ -244,6 +250,47 @@ export class OrderManager {
     return prefix + '-' + Date.now().toString() + '-' + Math.floor(Math.random() * 1000000).toString();
   }
 
+  private static isAiEntitlementItem(item: CheckoutItem): boolean {
+    const product = getCatalogueProduct(item.id);
+    if (product && product.entitlementKind && product.entitlementKind !== 'NONE') return true;
+    const numericId = parseProductNumericId(item.id);
+    if (numericId > 0) {
+      const byNumeric = getCatalogueProduct('product_' + numericId.toString());
+      if (byNumeric && byNumeric.entitlementKind && byNumeric.entitlementKind !== 'NONE') return true;
+    }
+    return false;
+  }
+
+  /** AI token/month-card products fulfil into the buyer's personal AI workspace. */
+  private static async resolveBeneficiaryWorkspace(items: CheckoutItem[]): Promise<number> {
+    let workspaceId = AppStorage.get<number>('checkoutWorkspaceId') || 0;
+    if (workspaceId > 0) return workspaceId;
+    let hasAiEntitlement = false;
+    for (let i = 0; i < items.length; i++) {
+      if (OrderManager.isAiEntitlementItem(items[i])) {
+        hasAiEntitlement = true;
+        break;
+      }
+    }
+    if (!hasAiEntitlement) return 0;
+    try {
+      const workspaces = await AiApi.workspaces();
+      if (workspaces.length === 0) return 0;
+      let chosen = workspaces[0];
+      for (let i = 0; i < workspaces.length; i++) {
+        if (workspaces[i].kind === 'PERSONAL') {
+          chosen = workspaces[i];
+          break;
+        }
+      }
+      workspaceId = chosen.workspaceId;
+      if (workspaceId > 0) AppStorage.setOrCreate('checkoutWorkspaceId', workspaceId);
+      return workspaceId;
+    } catch (_) {
+      return 0;
+    }
+  }
+
   static async createOrder(params: ICreateOrderParams): Promise<IOrder | null> {
     if (!params.items?.length || !orderPreferences || !currentOrderUsername || orderSaveInProgress) return null;
     OrderManager.lastError = '';
@@ -293,6 +340,8 @@ export class OrderManager {
           cartVersion: cartVersion,
           couponIds: couponIds
         };
+        const workspaceId = await OrderManager.resolveBeneficiaryWorkspace(params.items);
+        if (workspaceId > 0) previewPayload.beneficiaryWorkspaceId = workspaceId;
         const previewResp = await httpClient.post('/checkout/preview', JSON.stringify(previewPayload));
         if (previewResp.code !== 200) {
           OrderManager.lastError = OrderManager.errorMessage(previewResp.data, '结算预览失败');
@@ -324,6 +373,7 @@ export class OrderManager {
         localOrder.createdAt = new Date().toISOString();
         localOrder.isCancelled = serverStatus.toUpperCase().includes('CANCEL');
         orderCreated = true;
+        AppStorage.setOrCreate('checkoutWorkspaceId', 0);
         // Complete the mock payment through trade-service so the order becomes paid.
         try {
           const beginPayload: PaymentBeginPayload = {

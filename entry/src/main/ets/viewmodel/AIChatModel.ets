@@ -150,7 +150,7 @@ export class AIService {
       if (response.code !== 200 || data === null) {
         chatMessage.content = response.code === 401
           ? '登录状态已失效，请重新登录。'
-          : errorMessage(response.data, 'AI 客服暂时不可用，请稍后再试。');
+          : errorMessage(response.data, '小奶客服暂时不可用，请稍后再试。');
         return chatMessage;
       }
       const sessionId = (data['session_id'] as string) || AIService.sessionId;

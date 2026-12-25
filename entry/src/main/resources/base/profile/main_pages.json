@@ -23,6 +23,16 @@
     "pages/ChatPage",
     "pages/SearchResultPage",
     "pages/PaymentPage",
-    "pages/OrderListPage"
+    "pages/OrderListPage",
+    "pages/SeckillPage",
+    "pages/BenefitsPage",
+    "pages/AiProductsPage",
+    "pages/SellerCenterPage",
+    "pages/AiServicePage",
+    "pages/AiTokenPage",
+    "pages/AddressListPage",
+    "pages/AfterSalesPage",
+    "pages/ConversationListPage",
+    "pages/ConversationChatPage"
   ]
 }

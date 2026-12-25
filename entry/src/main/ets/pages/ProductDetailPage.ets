@@ -26,10 +26,9 @@ import { UserManager } from '../common/utils/UserManager';
 import Comment, { IComment, IReply, copyComment, copyReply } from '../common/bean/Comment';
 import promptAction from '@ohos.promptAction';
 import { BusinessError } from '@kit.BasicServicesKit';
-import AIFloatingButton from '../view/AIFloatingButton';
-import AIChatDialog from '../view/AIChatDialog';
 import { CartManager } from '../common/utils/CartManager';
 import { CatalogManager, formatYuan, parseProductNumericId } from '../common/utils/CatalogManager';
+import { CustomerExtrasApi } from '../common/network/MarketApi';
 import { FavoritesManager } from '../common/utils/FavoritesManager';
 import { FootprintManager } from '../common/utils/FootprintManager';
 import CouponDialog from '../view/CouponDialog';
@@ -124,7 +123,6 @@ struct ProductDetailPage {
   onPageHide(): void {
     this.pageActive = false;
     this.couponDialogController.close();
-    this.dialogController.close();
   }
 
   async checkCoupon(): Promise<void> {
@@ -183,6 +181,36 @@ struct ProductDetailPage {
       this.product.colors?.[this.selectedColorIndex] || '默认', '默认');
     if (variant && variant.priceCents > 0) return formatYuan(variant.priceCents);
     return this.product.price;
+  }
+
+  private async openSellerChat(): Promise<void> {
+    if (this.actionBusy || !this.product) return;
+    if (!this.currentUsername) { promptAction.showToast({ message: '登录后可咨询商家' }); return; }
+    const shopId = this.product.shopId || 0;
+    const productId = this.product.productId || parseProductNumericId(this.product.id);
+    if (shopId <= 0 || productId <= 0) {
+      promptAction.showToast({ message: '该商品暂不支持在线咨询商家' });
+      return;
+    }
+    this.actionBusy = true;
+    try {
+      const created = await CustomerExtrasApi.createConversation('PRODUCT', productId, shopId);
+      let conversationId = created.conversationId;
+      let version = created.version;
+      if (created.status === 'DRAFT') {
+        const opened = await CustomerExtrasApi.openConversation(conversationId, version);
+        conversationId = opened.conversationId || conversationId;
+        version = opened.version || version;
+      }
+      await router.pushUrl({
+        url: 'pages/ConversationChatPage',
+        params: { conversationId: conversationId, productName: this.product.name, shopName: this.product.shopName || '' }
+      });
+    } catch (err) {
+      promptAction.showToast({ message: (err as Error).message || '会话暂未打开，请重试' });
+    } finally {
+      this.actionBusy = false;
+    }
   }
 
   private async purchase(buyNow: boolean): Promise<void> {
@@ -458,15 +486,6 @@ struct ProductDetailPage {
     return this.getUIContext().px2vp(this.topRectHeight || 0);
   }
 
-  // AI Dialog Controller
-  dialogController: CustomDialogController = new CustomDialogController({
-    builder: AIChatDialog(),
-    alignment: DialogAlignment.Bottom,
-    offset: { dx: 0, dy: -20 },
-    customStyle: true,
-    autoCancel: true
-  });
-
   @Builder
   private shortcut(label: string, icon: Resource, action: () => void) {
     Button({ type: ButtonType.Normal }) {
@@ -499,6 +518,7 @@ struct ProductDetailPage {
           this.shortcut('购物车', $r('app.media.orange_nav_cart'), () => this.openPage('pages/CartPage'))
           this.shortcut(this.isFavorite ? '已收藏' : '收藏', this.isFavorite ? $r('app.media.orange_heart_filled') :
             $r('app.media.orange_heart_outline'), () => this.toggleFavorite())
+          this.shortcut('问商家', $r('app.media.orange_ui_message'), () => this.openSellerChat())
         }.width('100%').justifyContent(FlexAlign.SpaceEvenly)
         Row() { this.purchaseButtons() }.width('100%').height(52)
       } else {
@@ -506,6 +526,7 @@ struct ProductDetailPage {
           this.shortcut('购物车', $r('app.media.orange_nav_cart'), () => this.openPage('pages/CartPage'))
           this.shortcut(this.isFavorite ? '已收藏' : '收藏', this.isFavorite ? $r('app.media.orange_heart_filled') :
             $r('app.media.orange_heart_outline'), () => this.toggleFavorite())
+          this.shortcut('问商家', $r('app.media.orange_ui_message'), () => this.openSellerChat())
           this.purchaseButtons()
         }.width('100%').height(52)
       }
@@ -580,7 +601,7 @@ struct ProductDetailPage {
                     .height(this.careMode ? 52 : 44).fontSize(this.careMode ? 18 : 14).padding({ left: 12, right: 12 })
                     .fontColor(T.accent).backgroundColor(T.accentSoft).borderRadius(12).margin({ top: 10 })
                     .enabled(!this.actionBusy && !this.claiming)
-                    .onClick(() => { if (this.isCouponClaimed) this.openPage('pages/CouponListPage'); else this.couponDialogController.open(); })
+                    .onClick(() => { if (this.isCouponClaimed) this.openPage('pages/BenefitsPage'); else this.couponDialogController.open(); })
                   Text('手机、数码商品满足门槛后，结算时用券抵扣').fontSize(this.careMode ? 17 : 12).fontColor(T.muted).margin({ top: 6 })
                 }
 
@@ -591,6 +612,15 @@ struct ProductDetailPage {
                   .maxLines(2)
                   .textOverflow({ overflow: TextOverflow.Ellipsis })
                   .margin({ top: 8 })
+
+                if (this.product.entitlementKind && this.product.entitlementKind !== 'NONE') {
+                  Row({ space: 8 }) {
+                    Text(this.product.entitlementKind === 'SUBSCRIPTION' ? 'AI 月卡订阅' : 'AI Token 充值')
+                      .fontSize(this.careMode ? 15 : 11).fontColor(T.white).padding({ left: 8, right: 8, top: 3, bottom: 3 })
+                      .backgroundColor(T.accent).borderRadius(8)
+                    Text('购买后自动发放到 AI 个人空间').fontSize(this.careMode ? 15 : 11).fontColor(T.muted)
+                  }.margin({ top: 8 }).alignItems(VerticalAlign.Center)
+                }
   
                 // Description
                 if (this.product.description) {
@@ -1169,46 +1199,6 @@ struct ProductDetailPage {
       .padding({ bottom: (this.careMode ? 132 : 72) + this.getUIContext().px2vp(this.bottomInset) })
 
       this.purchaseBar()
-
-      // AI Floating Panel
-      if (this.pageActive && this.product) {
-      AIFloatingButton({
-        reservedBottom: this.careMode ? 132 : 72,
-        showSummarize: true,
-        hasCoupon: this.hasCoupon,
-        onCouponAction: () => {
-           this.couponDialogController.open();
-        },
-        onChatAction: () => {
-          this.dialogController.open();
-        },
-        onSummarizeAction: () => {
-          // Prepare Summary Prompt
-          let prompt = `请帮我总结一下商品"${this.product?.name}"的评论。`;
-          if (this.comments.length > 0) {
-            prompt += `\n精选评论内容如下：`;
-            // Limit to first 10 comments to avoid token limits
-            this.comments.slice(0, 10).forEach((c, index) => {
-               prompt += `\n${index + 1}. ${c.content}`;
-            });
-          } else {
-             prompt += `\n目前还没有评论，请根据商品名称简要介绍一下。`;
-          }
-          
-          // Store in AppStorage for Dialog to auto-send
-          AppStorage.SetOrCreate('ai_init_prompt', prompt);
-          this.dialogController.open();
-        },
-        onBackToTopAction: () => {
-          this.pageScroller.scrollTo({
-            xOffset: 0,
-            yOffset: 0,
-            animation: { duration: 500, curve: Curve.FastOutSlowIn }
-          });
-        }
-      })
-      }
-
     }
     .width(Const.FULL_WIDTH)
     .height(Const.FULL_HEIGHT)

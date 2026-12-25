@@ -1,6 +1,9 @@
 import router from '@ohos.router';
+import { clearUserData } from '../entryability/EntryAbility';
 import { Theme as T } from '../common/constants/Theme';
 import { ExperienceManager } from '../common/utils/ExperienceManager';
+import { AccountModeManager } from '../common/utils/AccountModeManager';
+import { UserManager } from '../common/utils/UserManager';
 import { ModeOptions, InterestOptions } from '../view/ExperienceOptions';
 import { ExperienceSettings, normalizeExperience, sameExperiencePreferences, mergeExperienceDraft } from '../viewmodel/ExperienceSettings';
 
@@ -59,6 +62,30 @@ struct ExperienceSettingsPage {
     } finally { this.saving = false; }
   }
 
+  private confirmLogout(): void {
+    if (this.saving || this.opening) return;
+    this.getUIContext().showAlertDialog({
+      title: '退出登录',
+      message: '退出后可在登录页选择买家或商家账号重新登录。',
+      primaryButton: { value: '取消', action: () => {} },
+      secondaryButton: { value: '退出登录', fontColor: T.accent, action: () => { this.logout(); } }
+    });
+  }
+
+  private async logout(): Promise<void> {
+    this.error = '';
+    try {
+      await UserManager.logout();
+      clearUserData();
+      await AccountModeManager.setMode(AccountModeManager.CUSTOMER);
+      AppStorage.setOrCreate('sessionExpiredNotice', false);
+      router.clear();
+      router.replaceUrl({ url: 'pages/LoginPage' });
+    } catch (_) {
+      this.error = '退出登录失败，请重试。';
+    }
+  }
+
   private leave(): void {
     if (this.saving || this.opening) return;
     if (sameExperiencePreferences(this.draft(), this.baseline)) { router.back(); return; }
@@ -82,7 +109,7 @@ struct ExperienceSettingsPage {
       Row() {
         Button('‹', { type: ButtonType.Normal }).width(48).height(48).padding(0).fontSize(32).fontColor(T.text)
           .backgroundColor(Color.Transparent).accessibilityText('返回').enabled(!this.saving && !this.opening).onClick(() => this.leave())
-        Text('我的浏览偏好').fontSize(this.careMode ? 24 : 20).fontWeight(FontWeight.Bold).fontColor(T.text)
+        Text('设置').fontSize(this.careMode ? 24 : 20).fontWeight(FontWeight.Bold).fontColor(T.text)
         Blank()
       }.width('100%').padding({ top: this.getUIContext().px2vp(this.topInset) })
       Scroll() {
@@ -136,6 +163,10 @@ struct ExperienceSettingsPage {
               .onChange((value: boolean) => this.personalized = value)
           }.width('100%').padding(16).backgroundColor(T.white).borderRadius(16)
           Text('偏好仅保存在本机，保存后生效。').fontSize(this.careMode ? 17 : 13).fontColor(T.muted).width('100%')
+          Button('退出登录').width('100%').height(50).margin({ top: 14 }).fontSize(this.careMode ? 19 : 15)
+            .fontWeight(FontWeight.Medium).fontColor(T.accent).backgroundColor(T.white).borderRadius(14)
+            .border({ width: 0.5, color: T.border }).enabled(!this.saving && !this.opening)
+            .accessibilityText('退出登录').onClick(() => this.confirmLogout())
         }.width('100%').padding({ left: 20, right: 20, top: 14, bottom: 24 })
       }.layoutWeight(1).width('100%').scrollBar(BarState.Off).enabled(!this.saving)
       if (this.error) { Text(this.error).fontSize(16).fontColor(T.accent).padding(12) }

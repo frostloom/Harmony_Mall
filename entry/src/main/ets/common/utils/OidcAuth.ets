@@ -196,6 +196,19 @@ export class OidcAuth {
         OIDC_ISSUER + '/protocol/openid-connect/token', form);
       if (response.code !== 200) {
         Logger.warn('OidcAuth', `Token refresh failed with HTTP ${response.code}`);
+        if (response.code === 400 || response.code === 401) {
+          OidcAuth.accessToken = '';
+          OidcAuth.refreshToken = '';
+          OidcAuth.idToken = '';
+          OidcAuth.claims = { sub: '', username: '', name: '', email: '', avatar: '', expiresAt: 0 };
+          httpClient.clearToken();
+          if (OidcAuth.prefs) {
+            await OidcAuth.prefs.delete('access_token');
+            await OidcAuth.prefs.delete('refresh_token');
+            await OidcAuth.prefs.delete('id_token');
+            await OidcAuth.prefs.flush();
+          }
+        }
         return false;
       }
       const data = JSON.parse(response.data) as Record<string, Object>;

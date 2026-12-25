@@ -9,7 +9,6 @@ import { getUnusedCouponCount } from '../common/utils/CouponManager';
 import { IOrder } from '../common/utils/OrderManager';
 import { filterProfileOrders, profileCount } from '../viewmodel/ProfileDashboardModel';
 import WaterFlowComponent from '../view/WaterFlowComponent';
-import AIChatDialog from '../view/AIChatDialog';
 import ActionIcon from '../view/ActionIcon';
 import PromotionStrip from '../view/PromotionStrip';
 
@@ -22,6 +21,7 @@ interface ProfileMetricParam {
 @Component
 export struct ProfileView {
   @StorageProp('careMode') careMode: boolean = false;
+  @StorageProp('accountMode') accountMode: string = 'customer';
   @StorageProp('topRectHeight') topInset: number = 0;
   @StorageProp('orders_list') orders: IOrder[] = [];
   @StorageProp('profilePageRefresh') @Watch('reload') refreshFlag: number = 0;
@@ -43,9 +43,6 @@ export struct ProfileView {
   @State refreshRequest: number = 0;
   private loadGeneration: number = 0;
   private scroller: Scroller = new Scroller();
-  private helpDialog: CustomDialogController = new CustomDialogController({
-    builder: AIChatDialog(), alignment: DialogAlignment.Center, customStyle: true, autoCancel: true
-  });
 
   aboutToAppear(): void { this.reload(); }
   aboutToDisappear(): void { this.loadGeneration += 1; }
@@ -85,6 +82,8 @@ export struct ProfileView {
   }
 
   private openPage(url: string): void { router.pushUrl({ url: url }); }
+  private openBenefits(tab: number = 0): void { router.pushUrl({ url: 'pages/BenefitsPage', params: { tab: tab } }); }
+  private openAiAssistant(): void { AppStorage.setOrCreate('aiAssistantOpen', true); }
   private openOrders(filter: string): void { router.pushUrl({ url: 'pages/OrderListPage', params: { filter: filter } }); }
   private count(value: number): string { return this.statsReady ? profileCount(value) : '—'; }
 
@@ -106,7 +105,7 @@ export struct ProfileView {
       Image($r('app.media.haowu_brand_mark')).width(this.careMode ? 30 : 27).height(this.careMode ? 30 : 27)
       Text('我的').fontSize(this.careMode ? 22 : 18).fontWeight(FontWeight.Bold).fontColor(T.text)
         .layoutWeight(1).maxLines(1)
-      this.toolbarAction('购物帮助', $r('app.media.orange_ui_headset'), (): void => { this.helpDialog.open(); })
+      this.toolbarAction('购物帮助', $r('app.media.orange_ui_headset'), (): void => { this.openAiAssistant(); })
       this.toolbarAction('消息', $r('app.media.orange_ui_message'), () => this.openPage('pages/MessagePage'), this.unreadCount)
       this.toolbarAction('设置', $r('app.media.orange_ui_settings'), () => this.openPage('pages/ExperienceSettingsPage'))
     }.width('100%').padding({ left: 14, right: 8, top: this.getUIContext().px2vp(this.topInset) + 3, bottom: 4 })
@@ -139,6 +138,10 @@ export struct ProfileView {
             Flex({ wrap: FlexWrap.Wrap }) {
               Text('LV' + this.memberLevel + ' 会员').fontSize(this.careMode ? 16 : 11).fontColor(T.heroText)
                 .padding({ left: 8, right: 8, top: 4, bottom: 4 }).backgroundColor(T.hero).borderRadius(8).margin({ right: 8, bottom: 3 })
+              Text(this.accountMode === 'seller' ? '商家模式' : '买家模式').fontSize(this.careMode ? 16 : 11)
+                .fontColor(this.accountMode === 'seller' ? T.white : T.accent)
+                .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+                .backgroundColor(this.accountMode === 'seller' ? T.accent : T.accentSoft).borderRadius(8).margin({ right: 8, bottom: 3 })
               Text(this.points + ' 积分').fontSize(this.careMode ? 16 : 11).fontColor(T.muted).padding({ top: 4, bottom: 4 })
             }.width('100%')
           }.layoutWeight(1).alignItems(HorizontalAlign.Start)
@@ -148,7 +151,7 @@ export struct ProfileView {
         .backgroundColor(Color.Transparent).padding(0).borderRadius(12)
         .accessibilityText('编辑账户资料，' + this.nickname).onClick(() => this.openPage('pages/AccountSettingsPage'))
       Row() {
-        this.metric({ value: this.couponCount, label: '优惠券', action: () => this.openPage('pages/CouponListPage') })
+        this.metric({ value: this.couponCount, label: '福利', action: () => this.openBenefits(1) })
         this.metric({ value: this.favoriteCount, label: '收藏', action: () => this.openPage('pages/FavoritesPage') })
         this.metric({ value: this.footprintCount, label: '足迹', action: () => this.openPage('pages/FootprintPage') })
         this.metric({ value: this.followCount, label: '关注', action: () => this.openPage('pages/FollowListPage') })
@@ -209,7 +212,7 @@ export struct ProfileView {
             .width('100%').textAlign(TextAlign.Center).maxLines(1)
         }.width('100%').height('100%').justifyContent(FlexAlign.Center).alignItems(HorizontalAlign.Center)
       }.width('100%').height(this.careMode ? 100 : 76).padding(0).backgroundColor(T.header).borderRadius(12).margin({ top: 6, bottom: 2 })
-        .onClick(() => this.openPage('pages/CouponListPage'))
+        .onClick(() => this.openBenefits(1))
       this.serviceLink('我的收藏', $r('app.media.orange_heart_outline'), () => this.openPage('pages/FavoritesPage'))
       this.serviceLink('浏览足迹', $r('app.media.orange_ui_history'), () => this.openPage('pages/FootprintPage'))
     }.width('100%').alignItems(HorizontalAlign.Start)
@@ -226,9 +229,11 @@ export struct ProfileView {
             .width('100%').textAlign(TextAlign.Center).maxLines(1)
         }.width('100%').height('100%').justifyContent(FlexAlign.Center).alignItems(HorizontalAlign.Center)
       }.width('100%').height(this.careMode ? 100 : 76).padding(0).backgroundColor(T.background).borderRadius(12).margin({ top: 6, bottom: 2 })
-        .onClick(() => this.helpDialog.open())
-      this.serviceLink('我的消息', $r('app.media.orange_ui_message'), () => this.openPage('pages/MessagePage'))
+        .onClick(() => this.openAiAssistant())
+      this.serviceLink('我的消息', $r('app.media.orange_ui_message'), () => this.openPage('pages/ConversationListPage'))
       this.serviceLink('订单记录', $r('app.media.orange_ui_order'), () => this.openOrders('all'))
+      this.serviceLink('收货地址', $r('app.media.orange_ui_account'), () => this.openPage('pages/AddressListPage'))
+      this.serviceLink('售后服务', $r('app.media.orange_ui_package'), () => this.openPage('pages/AfterSalesPage'))
     }.width('100%').alignItems(HorizontalAlign.Start)
   }
 
@@ -276,10 +281,64 @@ export struct ProfileView {
   }
 
   @Builder
+  private featureLink(label: string, hint: string, url: string, highlight: boolean = false) {
+    Button({ type: ButtonType.Normal }) {
+      Column({ space: 4 }) {
+        Text(label).fontSize(this.careMode ? 20 : 15).fontWeight(FontWeight.Bold)
+          .fontColor(highlight ? T.white : T.text).maxLines(1)
+        Text(hint).fontSize(this.careMode ? 15 : 10).fontColor(highlight ? '#FFE8DB' : T.muted).maxLines(1)
+      }.width('100%').height('100%').justifyContent(FlexAlign.Center).alignItems(HorizontalAlign.Start)
+        .padding({ left: 12, right: 8 })
+    }.layoutWeight(1).height(this.careMode ? 76 : 62).padding(0)
+      .backgroundColor(highlight ? T.accent : T.background).borderRadius(14)
+      .onClick(() => this.openPage(url))
+  }
+
+  @Builder
+  private featureCard() {
+    Column({ space: 8 }) {
+      Row() {
+        Text('商城服务').fontSize(this.careMode ? 21 : 15).fontWeight(FontWeight.Bold).fontColor(T.text)
+        Blank()
+        Text('更多玩法').fontSize(this.careMode ? 15 : 11).fontColor(T.subtle)
+      }.width('100%').alignItems(VerticalAlign.Center)
+      Row({ space: 8 }) {
+        this.featureLink('福利', '秒杀 · 优惠券', 'pages/BenefitsPage', true)
+        this.featureLink('AI 权益', 'Token 充值 / 月卡', 'pages/AiProductsPage')
+      }.width('100%')
+      Row({ space: 8 }) {
+        this.featureLink('AI 服务', '余额 · 套餐 · 密钥', 'pages/AiTokenPage')
+        this.featureLink('商家中心', '开店经营', 'pages/SellerCenterPage')
+      }.width('100%')
+    }.width('100%').padding(12).backgroundColor(T.white).borderRadius(18)
+  }
+
+  @Builder
+  private sellerWorkbenchCard() {
+    Button({ type: ButtonType.Normal }) {
+      Row({ space: 12 }) {
+        Column({ space: 4 }) {
+          Text('商家工作台').fontSize(this.careMode ? 21 : 16).fontWeight(FontWeight.Bold).fontColor(T.white)
+          Text('店铺概览 · 订单发货 · 库存入库 · 售后处理').fontSize(this.careMode ? 15 : 11).fontColor('#FFE8DB')
+            .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+        }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+        Text('进入商家中心 ›').fontSize(this.careMode ? 17 : 13).fontWeight(FontWeight.Medium).fontColor(T.heroText)
+          .padding({ left: 10, right: 10, top: 6, bottom: 6 }).backgroundColor(T.white).borderRadius(10)
+      }.width('100%').padding(14).alignItems(VerticalAlign.Center)
+    }.width('100%').padding(0).borderRadius(18)
+      .linearGradient({ angle: 135, colors: [['#CF461C', 0], ['#E8732D', 1]] })
+      .onClick(() => this.openPage('pages/SellerCenterPage'))
+  }
+
+  @Builder
   private profileHeader() {
     Column({ space: 10 }) {
       this.identityCard()
+      if (this.accountMode === 'seller') {
+        this.sellerWorkbenchCard()
+      }
       this.orderCard()
+      this.featureCard()
       this.servicesCard()
       PromotionStrip({ promotionId: 'coupons', dismissKey: 'profilePromotionClosed', inset: false })
       Row({ space: 10 }) {

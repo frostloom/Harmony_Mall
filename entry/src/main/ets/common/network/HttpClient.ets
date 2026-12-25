@@ -46,6 +46,7 @@ export class HttpClient {
   private static instance: HttpClient | null = null;
   private authToken: string = '';
   private refresher: TokenRefresher | null = null;
+  private unauthorizedHandler: (() => Promise<void>) | null = null;
 
   private constructor() {}
 
@@ -70,6 +71,10 @@ export class HttpClient {
 
   setRefresher(refresher: TokenRefresher | null): void {
     this.refresher = refresher;
+  }
+
+  setUnauthorizedHandler(handler: (() => Promise<void>) | null): void {
+    this.unauthorizedHandler = handler;
   }
 
   private buildUrl(path: string): string {
@@ -142,6 +147,11 @@ export class HttpClient {
       if (refreshed) {
         response = await this.send(method, url, this.buildHeaders(contentType), body);
       }
+    }
+    if (response.code === 401 && this.unauthorizedHandler !== null) {
+      try {
+        await this.unauthorizedHandler();
+      } catch (_) {}
     }
     return response;
   }

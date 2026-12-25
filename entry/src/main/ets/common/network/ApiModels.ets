@@ -168,6 +168,8 @@ export class CartResponse extends ApiResponse {
 export class OrderItemInfo {
   productId: number = 0;
   skuId: number = 0;
+  lineId: number = 0;
+  fulfilmentState: string = '';
   productName: string = '';
   productImage: string = '';
   price: number = 0;
