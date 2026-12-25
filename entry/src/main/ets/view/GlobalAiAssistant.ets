@@ -11,6 +11,7 @@ import { AiChatPanel } from './AiChatPanel';
 @Component
 export struct GlobalAiAssistant {
   @StorageProp('currentUsername') @Watch('onUsernameChanged') currentUsername: string = '';
+  @StorageProp('accountMode') accountMode: string = 'customer';
   @StorageProp('careMode') careMode: boolean = false;
   @StorageProp('topRectHeight') topInset: number = 0;
   @StorageProp('bottomRectHeight') bottomInset: number = 0;
@@ -66,7 +67,7 @@ export struct GlobalAiAssistant {
   }
 
   build() {
-    if (this.currentUsername.length > 0) {
+    if (this.currentUsername.length > 0 && this.accountMode !== 'seller') {
       if (this.aiOpen) {
         Stack({ alignContent: Alignment.Top }) {
           Column().width('100%').height('100%').backgroundColor('#66000000')
