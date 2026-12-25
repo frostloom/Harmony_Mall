@@ -29,6 +29,24 @@ class SellerColors {
   static readonly amberSoft: string = '#FFF3DE';
 }
 
+class ProductFilterOption {
+  value: string;
+  label: string;
+
+  constructor(value: string, label: string) {
+    this.value = value;
+    this.label = label;
+  }
+}
+
+const PRODUCT_FILTERS: ProductFilterOption[] = [
+  new ProductFilterOption('ALL', '全部'),
+  new ProductFilterOption('PUBLISHED', '已发布'),
+  new ProductFilterOption('DRAFT', '草稿'),
+  new ProductFilterOption('PENDING_REVIEW', '审核中'),
+  new ProductFilterOption('DELISTED', '已下架')
+];
+
 const SELLER_STYLES: string[] = ['简约', '活力', '轻奢', '科技', '国潮'];
 const COVER_STYLES: string[] = ['暖橙', '清新', '深蓝', '黑白', '自然'];
 const SELLER_CATEGORIES: string[] = ['时尚服饰', '数码家电', '居家生活', '美妆护肤', '鞋靴运动', '生鲜果蔬', '烘焙零食', '玩具亲子'];
@@ -57,6 +75,8 @@ export struct SellerWorkspace {
   @State promotions: SellerSeckillPromotion[] = [];
   @State nowMs: number = Date.now();
   @State showPublish: boolean = false;
+  @State productQuery: string = '';
+  @State productFilter: string = 'ALL';
   @State pName: string = '';
   @State pSpec: string = '';
   @State pCategory: string = '时尚服饰';
@@ -630,7 +650,7 @@ export struct SellerWorkspace {
       .fontSize(this.careMode ? 17 : 12).fontWeight(selected ? FontWeight.Bold : FontWeight.Normal)
       .fontColor(selected ? T.white : SellerColors.text)
       .backgroundColor(selected ? SellerColors.primary : SellerColors.soft)
-      .borderRadius(10).padding({ left: 12, right: 12 })
+      .borderRadius(10).padding({ left: 9, right: 9 })
       .accessibilityText(label + (selected ? '，已选中' : ''))
       .onClick(action)
   }
@@ -678,6 +698,83 @@ export struct SellerWorkspace {
     return '店主';
   }
 
+  private pendingAfterSaleCount(): number {
+    return this.overview.pendingAfterSaleDecisionCount + this.overview.refundingAfterSaleCount;
+  }
+
+  private statusCount(status: string): number {
+    if (status === 'ALL') return this.products.length;
+    let count = 0;
+    for (let i = 0; i < this.products.length; i++) {
+      if (this.products[i].status === status) count += 1;
+    }
+    return count;
+  }
+
+  private pendingProductCount(): number {
+    return this.statusCount('DRAFT') + this.statusCount('PENDING_REVIEW');
+  }
+
+  private filteredProducts(): SellerProduct[] {
+    const query = this.productQuery.trim().toLowerCase();
+    const result: SellerProduct[] = [];
+    for (let i = 0; i < this.products.length; i++) {
+      const product = this.products[i];
+      if (this.productFilter !== 'ALL' && product.status !== this.productFilter) continue;
+      if (query.length > 0) {
+        const text = (product.name + ' ' + product.category + ' ' + product.spec + ' ' +
+          product.styleLabel() + ' ' + product.coverLabel()).toLowerCase();
+        if (text.indexOf(query) < 0) continue;
+      }
+      result.push(product);
+    }
+    return result;
+  }
+
+  private statusPercent(status: string): string {
+    if (this.products.length === 0) return '0%';
+    const percent = Math.round(this.statusCount(status) * 100 / this.products.length);
+    return percent.toString() + '%';
+  }
+
+  private statusBarColor(status: string): string {
+    if (status === 'PUBLISHED') return SellerColors.primary;
+    if (status === 'DRAFT') return SellerColors.amber;
+    if (status === 'PENDING_REVIEW') return SellerColors.subtle;
+    return '#D8D0C8';
+  }
+
+  private openPendingProducts(): void {
+    this.switchTab('products');
+    this.productFilter = this.statusCount('DRAFT') > 0 ? 'DRAFT' : 'PENDING_REVIEW';
+  }
+
+  @Builder
+  private todoTile(value: string, label: string, hint: string, active: boolean, action: () => void) {
+    Column({ space: 4 }) {
+      Text(value).fontSize(this.careMode ? 25 : 21).fontWeight(FontWeight.Bold)
+        .fontColor(active ? SellerColors.primary : SellerColors.text).width('100%')
+      Text(label).fontSize(this.careMode ? 15 : 11).fontColor(SellerColors.text).width('100%').maxLines(1)
+      Text(hint).fontSize(this.careMode ? 14 : 10).fontColor(active ? SellerColors.primary : SellerColors.subtle)
+        .width('100%').maxLines(1)
+    }.layoutWeight(1).padding(12).backgroundColor(SellerColors.bg).borderRadius(14)
+      .border({ width: 0.5, color: SellerColors.border }).alignItems(HorizontalAlign.Start)
+      .accessibilityText(label + ' ' + value + '，' + hint)
+      .onClick(action)
+  }
+
+  @Builder
+  private statusBar(label: string, status: string) {
+    Row({ space: 8 }) {
+      Text(label).fontSize(this.careMode ? 15 : 12).fontColor(SellerColors.muted).width(56)
+      Stack({ alignContent: Alignment.Start }) {
+        Row().height(8).width(this.statusPercent(status)).backgroundColor(this.statusBarColor(status)).borderRadius(4)
+      }.layoutWeight(1).height(8).backgroundColor('#F4EFE9').borderRadius(4)
+      Text(this.statusCount(status).toString()).fontSize(this.careMode ? 15 : 12).fontWeight(FontWeight.Medium)
+        .fontColor(SellerColors.text).width(28).textAlign(TextAlign.End)
+    }.width('100%').alignItems(VerticalAlign.Center)
+  }
+
   @Builder
   private dashboardTab() {
     Scroll() {
@@ -709,13 +806,26 @@ export struct SellerWorkspace {
                 }.alignItems(VerticalAlign.Center)
               }.layoutWeight(1).alignItems(HorizontalAlign.Start)
             }.width('100%').alignItems(VerticalAlign.Center)
+            Row({ space: 10 }) {
+              Column({ space: 4 }) {
+                Text('已支付销售额').fontSize(this.careMode ? 15 : 11).fontColor(SellerColors.muted).width('100%')
+                Text(formatYuan(this.overview.paidSalesCents)).fontSize(this.careMode ? 36 : 30)
+                  .fontWeight(FontWeight.Bold).fontColor(SellerColors.primary).width('100%').maxLines(1)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
+              }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+              Column({ space: 4 }) {
+                Text('已支付订单').fontSize(this.careMode ? 15 : 11).fontColor(SellerColors.muted).width('100%')
+                Text(this.overview.paidOrderCount.toString()).fontSize(this.careMode ? 34 : 28)
+                  .fontWeight(FontWeight.Bold).fontColor(T.text).width('100%')
+              }.width(this.careMode ? 130 : 104).alignItems(HorizontalAlign.End)
+            }.width('100%').alignItems(VerticalAlign.Bottom)
+            Row({ space: 8 }) {
+              this.metricTile(this.overview.pendingShipmentCount.toString(), '待发货')
+              this.metricTile(this.pendingAfterSaleCount().toString(), '待处理售后')
+            }.width('100%')
             Row({ space: 8 }) {
               this.metricTile(this.products.length.toString(), '全部商品')
               this.metricTile(this.liveActivityCount().toString(), '秒杀活动')
-            }.width('100%')
-            Row({ space: 8 }) {
-              this.metricTile(this.overview.pendingShipmentCount.toString(), '待发货')
-              this.metricTile(formatYuan(this.overview.paidSalesCents), '已支付销售额')
             }.width('100%')
           }.width('100%').padding(16).borderRadius(20)
             .linearGradient({ angle: 140, colors: [['#FFF3E6', 0], ['#FFFFFF', 1]] })
@@ -733,6 +843,45 @@ export struct SellerWorkspace {
             this.quickAction('样式工坊', '风格 · 封面', $r('app.media.orange_ic_fashion'), () => this.switchTab('style'))
             this.quickAction('店铺履约', '订单 · 库存', $r('app.media.orange_ui_order'), () => this.openPage('pages/SellerCenterPage'))
           }.width('100%')
+
+          Column({ space: 10 }) {
+            Row() {
+              Text('经营待办').fontSize(this.careMode ? 20 : 16).fontWeight(FontWeight.Bold).fontColor(SellerColors.text)
+              Blank()
+              Text(this.overview.pendingShipmentCount + this.pendingAfterSaleCount() + this.pendingProductCount() > 0
+                ? '有事项待处理' : '今日已清空')
+                .fontSize(this.careMode ? 14 : 11).fontColor(SellerColors.muted)
+            }.width('100%').alignItems(VerticalAlign.Center)
+            Row({ space: 8 }) {
+              this.todoTile(this.overview.pendingShipmentCount.toString(), '待发货', '去发货',
+                this.overview.pendingShipmentCount > 0, () => this.openPage('pages/SellerCenterPage'))
+              this.todoTile(this.pendingAfterSaleCount().toString(), '待处理售后', '去处理',
+                this.pendingAfterSaleCount() > 0, () => this.openPage('pages/SellerCenterPage'))
+              this.todoTile(this.pendingProductCount().toString(), '待上架商品', '去发布',
+                this.pendingProductCount() > 0, () => this.openPendingProducts())
+            }.width('100%')
+          }.width('100%').padding(14).backgroundColor(T.white).borderRadius(18)
+            .border({ width: 0.5, color: SellerColors.border })
+            .shadow({ color: '#08000000', radius: 10, offsetY: 3 })
+
+          Column({ space: 10 }) {
+            Row() {
+              Text('商品状态分布').fontSize(this.careMode ? 20 : 16).fontWeight(FontWeight.Bold).fontColor(SellerColors.text)
+              Blank()
+              Text('共 ' + this.products.length.toString() + ' 件').fontSize(this.careMode ? 14 : 11)
+                .fontColor(SellerColors.muted)
+            }.width('100%').alignItems(VerticalAlign.Center)
+            if (this.products.length === 0) {
+              Text('发布商品后展示状态分布').fontSize(this.careMode ? 16 : 13).fontColor(SellerColors.muted).width('100%')
+            } else {
+              this.statusBar('已发布', 'PUBLISHED')
+              this.statusBar('草稿', 'DRAFT')
+              this.statusBar('审核中', 'PENDING_REVIEW')
+              this.statusBar('已下架', 'DELISTED')
+            }
+          }.width('100%').padding(14).backgroundColor(T.white).borderRadius(18)
+            .border({ width: 0.5, color: SellerColors.border })
+            .shadow({ color: '#08000000', radius: 10, offsetY: 3 })
 
           Column({ space: 10 }) {
             Row() {
@@ -900,12 +1049,39 @@ export struct SellerWorkspace {
             .fontColor(SellerColors.muted).layoutWeight(1)
           Button(this.showPublish ? '收起发布' : '发布新商品', { type: ButtonType.Normal })
             .height(40).fontSize(this.careMode ? 17 : 13).fontColor(T.white)
-            .backgroundColor(SellerColors.primary).borderRadius(12).padding({ left: 14, right: 14 })
+            .backgroundColor(SellerColors.primary).borderRadius(20).padding({ left: 14, right: 14 })
             .onClick(() => this.beginPublish())
         }.width('100%').alignItems(VerticalAlign.Center)
         if (this.showPublish) {
           this.publishForm()
         }
+        Row({ space: 8 }) {
+          TextInput({ placeholder: '搜索商品名称 / 分类 / 风格', text: this.productQuery })
+            .layoutWeight(1).height(this.careMode ? 50 : 42).fontSize(this.careMode ? 17 : 14)
+            .backgroundColor(T.white).borderRadius(14).padding({ left: 14, right: 14 })
+            .border({ width: 0.5, color: SellerColors.border })
+            .onChange((value: string) => { this.productQuery = value; })
+          if (this.productQuery.length > 0 || this.productFilter !== 'ALL') {
+            Button('重置', { type: ButtonType.Normal }).height(this.careMode ? 50 : 42)
+              .fontSize(this.careMode ? 16 : 13).fontColor(SellerColors.primary).backgroundColor(SellerColors.soft)
+              .borderRadius(14).padding({ left: 12, right: 12 }).onClick(() => {
+                this.productQuery = '';
+                this.productFilter = 'ALL';
+              })
+          }
+        }.width('100%').alignItems(VerticalAlign.Center)
+        Scroll() {
+          Row({ space: 6 }) {
+            ForEach(PRODUCT_FILTERS, (item: ProductFilterOption) => {
+              Row() {
+                this.chip(item.label + ' ' + this.statusCount(item.value).toString(),
+                  this.productFilter === item.value,
+                  () => { this.productFilter = item.value; })
+              }
+            }, (item: ProductFilterOption) => item.value + '-' + this.statusCount(item.value).toString() + '-' +
+              (this.productFilter === item.value ? '1' : '0'))
+          }.padding({ right: 4 })
+        }.width('100%').scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off)
         if (this.loading) {
           Column({ space: 10 }) {
             LoadingProgress().width(34).height(34).color(SellerColors.primary)
@@ -918,12 +1094,25 @@ export struct SellerWorkspace {
             Text('点击「发布新商品」填写名称、价格和风格，即可上架到商城。').fontSize(this.careMode ? 16 : 13)
               .fontColor(SellerColors.muted).textAlign(TextAlign.Center)
           }.width('100%').padding(30).backgroundColor(T.white).borderRadius(16)
+        } else if (this.filteredProducts().length === 0) {
+          Column({ space: 10 }) {
+            Image($r('app.media.orange_ui_package')).width(48).height(48).opacity(0.5)
+            Text('没有符合条件的商品').fontSize(this.careMode ? 18 : 15).fontWeight(FontWeight.Bold)
+              .fontColor(SellerColors.text)
+            Text('换个关键词或状态筛选试试').fontSize(this.careMode ? 15 : 12).fontColor(SellerColors.muted)
+            Button('查看全部商品', { type: ButtonType.Normal }).height(38).fontSize(this.careMode ? 16 : 13)
+              .fontColor(SellerColors.primary).backgroundColor(SellerColors.soft).borderRadius(19)
+              .padding({ left: 16, right: 16 }).onClick(() => {
+                this.productQuery = '';
+                this.productFilter = 'ALL';
+              })
+          }.width('100%').padding(26).backgroundColor(T.white).borderRadius(16)
         } else {
-          ForEach(this.products, (product: SellerProduct) => {
+          ForEach(this.filteredProducts(), (product: SellerProduct) => {
             this.productCard(product)
           }, (product: SellerProduct) => product.productId.toString() + product.version.toString() + product.status)
         }
-      }.width('100%').padding({ left: 14, right: 14, top: 12, bottom: 16 })
+      }.width('100%').padding({ left: 14, right: 14, top: 8, bottom: 16 })
     }.width('100%').layoutWeight(1).scrollBar(BarState.Off).align(Alignment.Top)
   }
 
