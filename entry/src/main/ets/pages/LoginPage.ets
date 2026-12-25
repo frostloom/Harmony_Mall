@@ -1,9 +1,16 @@
 import { Theme as T } from '../common/constants/Theme';
 import router from '@ohos.router';
 import { CommonConstants as Const } from '../common/constants/CommonConstants';
+import { OidcAuth } from '../common/utils/OidcAuth';
+import { UserManager } from '../common/utils/UserManager';
+import { CatalogManager } from '../common/utils/CatalogManager';
+import { AccountModeManager } from '../common/utils/AccountModeManager';
+import { loadUserData } from '../entryability/EntryAbility';
+import Logger from '../common/utils/Logger';
 
 /**
- * Entry to the shared my-market Keycloak account (used by both web and app).
+ * Native Harmony_Mall sign-in form backed by the shared my-market Keycloak account.
+ * Buyer or seller workspace is chosen from the account roles after login.
  */
 @Entry
 @Component
@@ -11,33 +18,51 @@ struct LoginPage {
   @StorageProp('careMode') careMode: boolean = false;
   @StorageProp('sessionExpiredNotice') sessionExpiredNotice: boolean = false;
   @StorageLink('topRectHeight') topRectHeight: number = 0;
-  @State role: string = 'customer';
+  @State username: string = '';
+  @State password: string = '';
+  @State otp: string = '';
+  @State needsOtp: boolean = false;
+  @State isLoading: boolean = false;
+  @State error: string = '';
 
   getSafeTop(): number {
     return this.getUIContext().px2vp(this.topRectHeight || 0);
   }
 
-  @Builder
-  private roleCard(value: string, title: string, hint: string) {
-    Button({ type: ButtonType.Normal }) {
-      Column({ space: 4 }) {
-        Row() {
-          Text(title).fontSize(this.careMode ? 19 : 16).fontWeight(FontWeight.Bold)
-            .fontColor(this.role === value ? T.accent : T.text)
-          Blank()
-          Text(this.role === value ? '已选择' : '选择').fontSize(this.careMode ? 14 : 11)
-            .fontColor(this.role === value ? T.white : T.accent)
-            .padding({ left: 8, right: 8, top: 3, bottom: 3 })
-            .backgroundColor(this.role === value ? T.accent : T.accentSoft).borderRadius(8)
-        }.width('100%').alignItems(VerticalAlign.Center)
-        Text(hint).fontSize(this.careMode ? 15 : 12).fontColor(T.muted).width('100%')
-          .textAlign(TextAlign.Start).lineHeight(this.careMode ? 22 : 18)
-      }.width('100%').padding(12).alignItems(HorizontalAlign.Start)
-    }.layoutWeight(1).height(this.careMode ? 104 : 88).padding(0)
-      .backgroundColor(this.role === value ? T.header : Color.White).borderRadius(16)
-      .border({ width: this.role === value ? 1.5 : 0.5, color: this.role === value ? T.accent : T.border })
-      .accessibilityText(title + (this.role === value ? '，已选中' : ''))
-      .onClick(() => { this.role = value; })
+  private async handleLogin(): Promise<void> {
+    if (this.isLoading) return;
+    const username = this.username.trim();
+    if (username.length === 0 || this.password.length === 0) {
+      this.error = '请输入账号和密码';
+      return;
+    }
+    this.isLoading = true;
+    this.error = '';
+    try {
+      const result = await OidcAuth.loginWithPassword(username, this.password, this.otp.trim());
+      if (!result.success) {
+        this.error = result.message;
+        if (result.needsOtp) this.needsOtp = true;
+        return;
+      }
+      const user = await UserManager.completeOidcLogin();
+      if (!user) throw new Error('无法读取登录用户');
+      await CatalogManager.syncCatalog();
+      await loadUserData(user.username);
+      const roles = OidcAuth.getClaims().roles;
+      const seller = roles.indexOf('merchant-user') >= 0
+        || roles.indexOf('platform-operator') >= 0
+        || roles.indexOf('admin') >= 0;
+      await AccountModeManager.setMode(seller ? AccountModeManager.SELLER : AccountModeManager.CUSTOMER);
+      AppStorage.setOrCreate('sessionExpiredNotice', false);
+      router.clear();
+      await router.replaceUrl({ url: 'pages/MainPage' });
+    } catch (err) {
+      Logger.error('LoginPage', `Login failed: ${JSON.stringify(err)}`);
+      this.error = (err as Error).message || '登录失败，请重试';
+    } finally {
+      this.isLoading = false;
+    }
   }
 
   build() {
@@ -55,46 +80,89 @@ struct LoginPage {
             .width(100).height(100).margin({ top: 40, bottom: 20 }).borderRadius(20)
           Text('好物商城')
             .fontSize(T.font(28, this.careMode)).fontWeight(FontWeight.Bold).fontColor(T.text).margin({ bottom: 10 })
-          Text('使用好物商城统一账号登录')
+          Text('欢迎使用')
             .fontSize(T.font(16, this.careMode)).fontColor(T.muted)
         }
 
-        Column({ space: 18 }) {
+        Column() {
           if (this.sessionExpiredNotice) {
             Text('登录已过期，请重新登录后继续使用商城服务')
               .fontSize(T.font(14, this.careMode)).fontColor(T.accent).width('100%')
-              .padding(12).backgroundColor(T.accentSoft).borderRadius(12)
+              .padding(12).backgroundColor(T.accentSoft).borderRadius(12).margin({ bottom: 16 })
           }
-          Column({ space: 8 }) {
-            Text('选择登录身份').fontSize(T.font(16, this.careMode)).fontWeight(FontWeight.Medium)
-              .fontColor(T.text).width('100%')
-            Text('买家账号进入好物商城，商家账号进入商家工作台；订单、购物车与评价在所有端同步。')
-              .fontSize(T.font(13, this.careMode)).fontColor(T.muted).width('100%').lineHeight(22)
-          }.width('100%').padding(16).backgroundColor(Color.White).borderRadius(14)
 
-          Row({ space: 10 }) {
-            this.roleCard('customer', '买家登录', '逛好物、领福利、下单与售后')
-            this.roleCard('seller', '商家登录', '发布商品、设置秒杀与样式')
-          }.width(Const.FULL_WIDTH)
-
-          Button(this.role === 'seller' ? '登录商家账号' : '登录买家账号')
-            .width(Const.FULL_WIDTH).height(this.careMode ? 58 : 52)
-            .fontSize(T.font(18, this.careMode)).fontColor(Color.White)
-            .backgroundColor(T.accent).borderRadius(26)
-            .onClick(() => {
-              AppStorage.setOrCreate('sessionExpiredNotice', false);
-              router.pushUrl({ url: 'pages/OidcAuthPage', params: { role: this.role } });
+          TextInput({ placeholder: '请输入账号 / 邮箱', text: this.username })
+            .width(Const.FULL_WIDTH).height(this.careMode ? 58 : 50)
+            .fontSize(T.font(16, this.careMode))
+            .backgroundColor(Color.White).borderRadius(8)
+            .padding({ left: 16, right: 16 })
+            .margin({ bottom: 16 })
+            .onChange((value: string) => {
+              this.username = value;
+              this.error = '';
             })
 
-          Button('注册新账号')
+          TextInput({ placeholder: '请输入密码', text: this.password })
             .width(Const.FULL_WIDTH).height(this.careMode ? 58 : 50)
-            .fontSize(T.font(16, this.careMode)).fontColor(T.accent)
-            .backgroundColor(T.accentSoft).borderRadius(25)
-            .onClick(() => router.pushUrl({ url: 'pages/RegisterPage' }))
+            .fontSize(T.font(16, this.careMode))
+            .type(InputType.Password)
+            .backgroundColor(Color.White).borderRadius(8)
+            .padding({ left: 16, right: 16 })
+            .margin({ bottom: this.needsOtp ? 16 : 32 })
+            .onChange((value: string) => {
+              this.password = value;
+              this.error = '';
+            })
 
-          Text('登录后在“我的”页面可查看订单、优惠券与浏览足迹。')
-            .fontSize(T.font(12, this.careMode)).fontColor(T.muted).margin({ top: 8 }).textAlign(TextAlign.Center)
-        }.width(Const.FULL_WIDTH).padding({ left: 32, right: 32 }).margin({ top: 40 })
+          if (this.needsOtp) {
+            TextInput({ placeholder: '动态验证码（6 位）', text: this.otp })
+              .width(Const.FULL_WIDTH).height(this.careMode ? 58 : 50)
+              .fontSize(T.font(16, this.careMode))
+              .type(InputType.Number).maxLength(6)
+              .backgroundColor(Color.White).borderRadius(8)
+              .padding({ left: 16, right: 16 })
+              .margin({ bottom: 32 })
+              .onChange((value: string) => {
+                this.otp = value;
+                this.error = '';
+              })
+          }
+
+          if (this.error.length > 0) {
+            Text(this.error)
+              .fontSize(T.font(13, this.careMode)).fontColor(T.accent).width('100%')
+              .padding({ left: 12, right: 12, top: 10, bottom: 10 })
+              .backgroundColor(T.accentSoft).borderRadius(10).margin({ bottom: 16 })
+          }
+
+          Button(this.isLoading ? '登录中...' : '登录')
+            .width(Const.FULL_WIDTH).height(this.careMode ? 58 : 50)
+            .fontSize(T.font(18, this.careMode)).fontColor(Color.White)
+            .backgroundColor(T.accent).borderRadius(25)
+            .enabled(!this.isLoading)
+            .opacity(this.isLoading ? 0.6 : 1)
+            .onClick(() => {
+              this.handleLogin();
+            })
+
+          Row() {
+            Text('还没有账号？')
+              .fontSize(T.font(14, this.careMode)).fontColor(T.subtle)
+            Text('立即注册')
+              .fontSize(T.font(14, this.careMode)).fontColor(T.accent).fontWeight(FontWeight.Medium)
+              .margin({ left: 4 })
+              .onClick(() => {
+                router.pushUrl({ url: 'pages/RegisterPage' });
+              })
+          }
+          .margin({ top: 24 })
+          .justifyContent(FlexAlign.Center)
+
+          Text('使用好物商城统一账号，买家与商家入口自动识别')
+            .fontSize(T.font(12, this.careMode)).fontColor(T.muted)
+            .margin({ top: 40 }).textAlign(TextAlign.Center)
+        }
+        .width(Const.FULL_WIDTH).padding({ left: 32, right: 32 }).margin({ top: 40 })
       }
       .width(Const.FULL_WIDTH).padding({ bottom: 32 }).backgroundColor(T.background)
     }.width('100%').height('100%').scrollBar(BarState.Off).backgroundColor(T.background)

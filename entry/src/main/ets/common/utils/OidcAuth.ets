@@ -21,6 +21,13 @@ export interface OidcClaims {
   email: string;
   avatar: string;
   expiresAt: number;
+  roles: string[];
+}
+
+export interface PasswordLoginResult {
+  success: boolean;
+  needsOtp: boolean;
+  message: string;
 }
 
 export class OidcAuth {
@@ -29,7 +36,7 @@ export class OidcAuth {
   private static accessToken: string = '';
   private static refreshToken: string = '';
   private static idToken: string = '';
-  private static claims: OidcClaims = { sub: '', username: '', name: '', email: '', avatar: '', expiresAt: 0 };
+  private static claims: OidcClaims = { sub: '', username: '', name: '', email: '', avatar: '', expiresAt: 0, roles: [] };
   private static pendingVerifier: string = '';
   private static pendingState: string = '';
 
@@ -79,7 +86,7 @@ export class OidcAuth {
   }
 
   private static decodeClaims(token: string): OidcClaims {
-    const fallback: OidcClaims = { sub: '', username: '', name: '', email: '', avatar: '', expiresAt: 0 };
+    const fallback: OidcClaims = { sub: '', username: '', name: '', email: '', avatar: '', expiresAt: 0, roles: [] };
     try {
       const parts = token.split('.');
       if (parts.length < 2) return fallback;
@@ -88,13 +95,24 @@ export class OidcAuth {
       const bytes = new util.Base64Helper().decodeSync(payload);
       const json = util.TextDecoder.create('utf-8').decodeToString(bytes);
       const data = JSON.parse(json) as Record<string, Object>;
+      const roles: string[] = [];
+      const realmAccess = data['realm_access'] as Record<string, Object>;
+      if (realmAccess) {
+        const rawRoles = realmAccess['roles'] as string[];
+        if (rawRoles) {
+          for (let i = 0; i < rawRoles.length; i++) {
+            if (typeof rawRoles[i] === 'string') roles.push(rawRoles[i]);
+          }
+        }
+      }
       const claims: OidcClaims = {
         sub: (data['sub'] as string) || '',
         username: (data['preferred_username'] as string) || (data['name'] as string) || (data['sub'] as string) || '',
         name: (data['name'] as string) || (data['preferred_username'] as string) || '',
         email: (data['email'] as string) || '',
         avatar: (data['picture'] as string) || '',
-        expiresAt: ((data['exp'] as number) || 0) * 1000
+        expiresAt: ((data['exp'] as number) || 0) * 1000,
+        roles: roles
       };
       return claims;
     } catch (err) {
@@ -177,6 +195,58 @@ export class OidcAuth {
     return true;
   }
 
+  /** Native username/password login through Keycloak Direct Access Grants. */
+  static async loginWithPassword(username: string, password: string,
+    otp: string = ''): Promise<PasswordLoginResult> {
+    if (username.length === 0 || password.length === 0) {
+      return { success: false, needsOtp: false, message: '请输入账号和密码' };
+    }
+    let form = 'grant_type=password'
+      + '&client_id=' + encodeURIComponent(OIDC_CLIENT_ID)
+      + '&username=' + encodeURIComponent(username)
+      + '&password=' + encodeURIComponent(password)
+      + '&scope=' + encodeURIComponent(OIDC_SCOPE);
+    if (otp.length > 0) {
+      form += '&otp=' + encodeURIComponent(otp);
+    }
+    try {
+      const response = await httpClient.postAbsoluteForm(
+        OIDC_ISSUER + '/protocol/openid-connect/token', form);
+      if (response.code !== 200) {
+        let errorCode = '';
+        try {
+          const errData = JSON.parse(response.data) as Record<string, Object>;
+          errorCode = (errData['error'] as string) || '';
+        } catch (_) {}
+        Logger.warn('OidcAuth', `Password login failed with HTTP ${response.code} ${errorCode}`);
+        if (errorCode === 'unauthorized_client') {
+          return { success: false, needsOtp: false, message: '当前账号暂不支持应用内登录，请联系管理员' };
+        }
+        if (response.code === 400 || response.code === 401) {
+          if (otp.length > 0) {
+            return { success: false, needsOtp: true, message: '动态验证码不正确，请重新输入' };
+          }
+          return { success: false, needsOtp: true, message: '账号或密码不正确；如账号已开启动态验证码，请填写后重试' };
+        }
+        return { success: false, needsOtp: false, message: '登录服务暂不可用，请稍后重试' };
+      }
+      const data = JSON.parse(response.data) as Record<string, Object>;
+      OidcAuth.accessToken = (data['access_token'] as string) || '';
+      OidcAuth.refreshToken = (data['refresh_token'] as string) || '';
+      OidcAuth.idToken = (data['id_token'] as string) || '';
+      if (OidcAuth.accessToken.length === 0) {
+        return { success: false, needsOtp: false, message: '登录响应缺少访问令牌' };
+      }
+      OidcAuth.claims = OidcAuth.decodeClaims(OidcAuth.accessToken);
+      await OidcAuth.persist();
+      httpClient.setToken(OidcAuth.accessToken);
+      return { success: true, needsOtp: false, message: '' };
+    } catch (err) {
+      Logger.error('OidcAuth', `Password login request failed: ${JSON.stringify(err)}`);
+      return { success: false, needsOtp: false, message: '无法连接登录服务，请稍后重试' };
+    }
+  }
+
   private static async persist(): Promise<void> {
     if (!OidcAuth.prefs) return;
     await OidcAuth.prefs.put('access_token', OidcAuth.accessToken);
@@ -200,7 +270,7 @@ export class OidcAuth {
           OidcAuth.accessToken = '';
           OidcAuth.refreshToken = '';
           OidcAuth.idToken = '';
-          OidcAuth.claims = { sub: '', username: '', name: '', email: '', avatar: '', expiresAt: 0 };
+          OidcAuth.claims = { sub: '', username: '', name: '', email: '', avatar: '', expiresAt: 0, roles: [] };
           httpClient.clearToken();
           if (OidcAuth.prefs) {
             await OidcAuth.prefs.delete('access_token');
@@ -250,7 +320,7 @@ export class OidcAuth {
     OidcAuth.accessToken = '';
     OidcAuth.refreshToken = '';
     OidcAuth.idToken = '';
-    OidcAuth.claims = { sub: '', username: '', name: '', email: '', avatar: '', expiresAt: 0 };
+    OidcAuth.claims = { sub: '', username: '', name: '', email: '', avatar: '', expiresAt: 0, roles: [] };
     httpClient.clearToken();
     if (OidcAuth.prefs) {
       await OidcAuth.prefs.delete('access_token');

@@ -96,7 +96,7 @@ struct RegisterPage {
             .width(Const.FULL_WIDTH).height(this.careMode ? 54 : 48)
             .fontSize(T.font(15, this.careMode)).fontColor(T.accent)
             .backgroundColor(T.accentSoft).borderRadius(24)
-            .onClick(() => router.replaceUrl({ url: 'pages/OidcAuthPage', params: { role: this.role } }))
+            .onClick(() => router.replaceUrl({ url: 'pages/LoginPage' }))
         }.width(Const.FULL_WIDTH).padding({ left: 24, right: 24, top: 32, bottom: 32 })
       }.layoutWeight(1).width('100%').scrollBar(BarState.Off)
     }.width(Const.FULL_WIDTH).height(Const.FULL_HEIGHT).backgroundColor(T.background)

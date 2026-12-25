@@ -568,7 +568,7 @@ export struct SellerWorkspace {
   private confirmLogout(): void {
     this.getUIContext().showAlertDialog({
       title: '退出登录',
-      message: '退出后可在登录页选择买家或商家账号重新登录。',
+      message: '退出后可在登录页重新登录买家或商家账号。',
       primaryButton: { value: '取消', action: () => {} },
       secondaryButton: { value: '退出登录', fontColor: SellerColors.primary, action: () => { this.logout(); } }
     });
