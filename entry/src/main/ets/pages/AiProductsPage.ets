@@ -147,14 +147,6 @@ struct AiProductsPage {
           .fontSize(this.careMode ? 15 : 11).fontColor(T.heroText).padding({ left: 10, right: 10, top: 5, bottom: 5 })
           .backgroundColor(T.white).borderRadius(10)
       }
-      Row({ space: 8 }) {
-        Button('管理 AI 服务', { type: ButtonType.Normal }).height(40).fontSize(this.careMode ? 17 : 13)
-          .fontColor(T.heroText).backgroundColor(T.white).borderRadius(12).padding({ left: 12, right: 12 })
-          .onClick(() => router.pushUrl({ url: 'pages/AiTokenPage' }))
-        Button('小奶客服', { type: ButtonType.Normal }).height(40).fontSize(this.careMode ? 17 : 13)
-          .fontColor(T.white).backgroundColor('#44FFFFFF').borderRadius(12).padding({ left: 12, right: 12 })
-          .onClick(() => { AppStorage.setOrCreate('aiAssistantOpen', true); })
-      }.width('100%')
     }.width('100%').padding(16).alignItems(HorizontalAlign.Start).borderRadius(18)
       .linearGradient({ angle: 135, colors: [['#CF461C', 0], ['#E8732D', 1]] })
       .shadow({ color: '#22000000', radius: 16, offsetY: 6 })

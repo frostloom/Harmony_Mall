@@ -764,13 +764,8 @@ export struct SellerWorkspace {
   @Builder
   private publishForm() {
     Column({ space: 10 }) {
-      Row() {
-        Text('发布新商品').fontSize(this.careMode ? 20 : 16).fontWeight(FontWeight.Bold).fontColor(SellerColors.text)
-        Blank()
-        Button('收起', { type: ButtonType.Normal }).height(32).fontSize(this.careMode ? 15 : 12)
-          .fontColor(SellerColors.muted).backgroundColor(SellerColors.bg).borderRadius(10)
-          .padding({ left: 10, right: 10 }).onClick(() => { this.showPublish = false; })
-      }.width('100%').alignItems(VerticalAlign.Center)
+      Text('发布新商品').fontSize(this.careMode ? 20 : 16).fontWeight(FontWeight.Bold).fontColor(SellerColors.text)
+        .width('100%')
       TextInput({ placeholder: '商品名称', text: this.pName }).height(44).fontSize(this.careMode ? 17 : 14)
         .backgroundColor(SellerColors.bg).borderRadius(10).padding({ left: 12, right: 12 })
         .onChange((value: string) => { this.pName = value; })
@@ -1180,9 +1175,8 @@ export struct SellerWorkspace {
           .linearGradient({ angle: 140, colors: [['#0F766E', 0], ['#0B3B36', 1]] })
 
         this.accountRow('店铺履约中心', '订单发货 · 库存入库 · 售后处理 · 评价回复', () => this.openPage('pages/SellerCenterPage'))
-        this.accountRow('账号与安全', '个人资料 · 地址 · 退出登录', () => this.openPage('pages/AccountSettingsPage'))
+        this.accountRow('账号与安全', '个人资料 · 地址', () => this.openPage('pages/AccountSettingsPage'))
         this.accountRow('体验设置', '长辈模式 · 开屏与欢迎页', () => this.openPage('pages/ExperienceSettingsPage'))
-        this.accountRow('小奶客服', '选品 · 订单 · 优惠 · 售后咨询', () => { AppStorage.setOrCreate('aiAssistantOpen', true); })
       }.width('100%').padding({ left: 14, right: 14, top: 12, bottom: 16 })
     }.width('100%').layoutWeight(1).scrollBar(BarState.Off)
   }

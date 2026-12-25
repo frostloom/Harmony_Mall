@@ -17,7 +17,7 @@ export default struct CategoryGridComponent {
               .width('100%').textAlign(TextAlign.Center)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
           }.width('100%').height('100%').justifyContent(FlexAlign.Center).alignItems(HorizontalAlign.Center)
-        }.width(this.careMode ? '33.33%' : '20%').height(this.careMode ? 90 : 70)
+        }.width(this.careMode ? '33.33%' : '25%').height(this.careMode ? 90 : 70)
           .backgroundColor(Color.Transparent).borderRadius(14).padding(0)
           .accessibilityText(category.name).onClick(() => this.onSelect(category))
       }, (category: CategoryItem) => category.name)

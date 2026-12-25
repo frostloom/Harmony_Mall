@@ -296,9 +296,6 @@ struct AiTokenPage {
           Text('Token 充值 · 月卡订阅 · API Key').fontSize(11).fontColor(T.muted)
         }
       }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-      Button('小奶客服', { type: ButtonType.Normal }).height(40).fontSize(this.careMode ? 17 : 13)
-        .fontColor(T.accent).backgroundColor(T.accentSoft).borderRadius(12).padding({ left: 12, right: 12 })
-        .onClick(() => router.pushUrl({ url: 'pages/AiServicePage' }))
     }.width('100%').padding({ left: 8, right: 16, top: this.getUIContext().px2vp(this.topInset) + 4, bottom: 8 })
       .backgroundColor(T.header)
   }
@@ -313,8 +310,10 @@ struct AiTokenPage {
             .textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%')
           Text(this.money(this.overview.balanceCent)).fontSize(this.careMode ? 38 : 34).fontWeight(FontWeight.Bold)
             .fontColor(Color.White)
-          Text('账本余额 ' + this.money(this.overview.ledgerBalanceCent)).fontSize(this.careMode ? 16 : 12)
-            .fontColor('#FFE8DB')
+          if (this.overview.ledgerBalanceCent !== this.overview.balanceCent) {
+            Text('账本余额 ' + this.money(this.overview.ledgerBalanceCent)).fontSize(this.careMode ? 16 : 12)
+              .fontColor('#FFE8DB')
+          }
         }.layoutWeight(1).alignItems(HorizontalAlign.Start)
         Text(this.access.role || 'MEMBER').fontSize(this.careMode ? 15 : 11).fontColor(Color.White)
           .padding({ left: 10, right: 10, top: 5, bottom: 5 }).backgroundColor('#33FFFFFF').borderRadius(10)
@@ -339,17 +338,6 @@ struct AiTokenPage {
           }
         }.width('100%').padding(12).backgroundColor('#1A000000').borderRadius(12)
       }
-      Row({ space: 8 }) {
-        Button(this.tab === 'recharge' ? '充值' : '去充值', { type: ButtonType.Normal }).height(38)
-          .fontSize(this.careMode ? 16 : 13).fontColor(T.accent).backgroundColor(Color.White).borderRadius(10)
-          .padding({ left: 14, right: 14 }).onClick(() => this.tab = 'recharge')
-        Button('套餐', { type: ButtonType.Normal }).height(38).fontSize(this.careMode ? 16 : 13)
-          .fontColor(Color.White).backgroundColor('#33FFFFFF').borderRadius(10).padding({ left: 14, right: 14 })
-          .onClick(() => this.tab = 'plans')
-        Button('密钥', { type: ButtonType.Normal }).height(38).fontSize(this.careMode ? 16 : 13)
-          .fontColor(Color.White).backgroundColor('#33FFFFFF').borderRadius(10).padding({ left: 14, right: 14 })
-          .onClick(() => this.tab = 'keys')
-      }.width('100%')
     }.width('100%').padding(16).borderRadius(20)
       .linearGradient({ angle: 135, colors: [['#CF461C', 0], ['#E8732D', 1]] })
       .shadow({ color: '#22000000', radius: 16, offsetY: 6 })
