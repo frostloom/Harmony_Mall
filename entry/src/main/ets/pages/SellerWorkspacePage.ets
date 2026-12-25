@@ -16,17 +16,17 @@ import { UserManager } from '../common/utils/UserManager';
 import { clearUserData } from '../entryability/EntryAbility';
 
 class SellerColors {
-  static readonly ink: string = '#3A1F12';
-  static readonly primary: string = '#CF461C';
-  static readonly primaryDark: string = '#A93612';
+  static readonly ink: string = '#3A1A0A';
+  static readonly primary: string = '#FF5000';
+  static readonly primaryDark: string = '#D93E00';
   static readonly soft: string = '#FFF1E8';
-  static readonly bg: string = '#FAFAF8';
-  static readonly text: string = '#292622';
-  static readonly muted: string = '#706B63';
-  static readonly subtle: string = '#8B847A';
-  static readonly border: string = '#EFEBE5';
-  static readonly amber: string = '#C2711A';
-  static readonly amberSoft: string = '#FFF3DE';
+  static readonly bg: string = '#F7F7F7';
+  static readonly text: string = '#222222';
+  static readonly muted: string = '#888888';
+  static readonly subtle: string = '#B0B0B0';
+  static readonly border: string = '#F0F0F0';
+  static readonly amber: string = '#FF8A00';
+  static readonly amberSoft: string = '#FFF4E0';
 }
 
 class ProductFilterOption {
@@ -616,20 +616,22 @@ export struct SellerWorkspace {
         .backgroundColor(T.white).borderRadius(18).padding(2)
       Column({ space: 2 }) {
         Row({ space: 6 }) {
-          Text(this.headerTitle).fontSize(this.careMode ? 25 : 21).fontWeight(FontWeight.Bold).fontColor(T.text)
-          Text('商家版').fontSize(this.careMode ? 14 : 10).fontColor(SellerColors.primary)
-            .padding({ left: 7, right: 7, top: 2, bottom: 2 }).backgroundColor(SellerColors.soft).borderRadius(8)
+          Text(this.headerTitle).fontSize(this.careMode ? 25 : 21).fontWeight(FontWeight.Bold).fontColor(T.white)
+          Text('商家版').fontSize(this.careMode ? 14 : 10).fontWeight(FontWeight.Medium).fontColor(SellerColors.primary)
+            .padding({ left: 7, right: 7, top: 2, bottom: 2 }).backgroundColor(T.white).borderRadius(9)
         }
-        Text(this.headerSubtitle).fontSize(this.careMode ? 15 : 11).fontColor(SellerColors.muted).maxLines(1)
+        Text(this.headerSubtitle).fontSize(this.careMode ? 15 : 11).fontColor('#FFE6D6').maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
       }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-      Button(this.busy || this.refreshing ? '刷新中' : '刷新', { type: ButtonType.Normal }).height(36)
-        .fontSize(this.careMode ? 16 : 12).fontColor(SellerColors.primary).backgroundColor(SellerColors.soft)
-        .borderRadius(18).padding({ left: 14, right: 14 }).onClick(() => { this.loadAll(); })
+      Button(this.busy || this.refreshing ? '刷新中' : '刷新', { type: ButtonType.Normal }).height(34)
+        .fontSize(this.careMode ? 16 : 12).fontWeight(FontWeight.Medium).fontColor(SellerColors.primary)
+        .backgroundColor(T.white).borderRadius(17).padding({ left: 14, right: 14 })
+        .onClick(() => { this.loadAll(); })
     }.width('100%').padding({
-      left: 16, right: 14, top: this.getUIContext().px2vp(this.topInset) + 8, bottom: 10
+      left: 16, right: 14, top: this.getUIContext().px2vp(this.topInset) + 8, bottom: 14
     }).alignItems(VerticalAlign.Center)
-      .linearGradient({ angle: 135, colors: [[T.header, 0], [T.header, 1]] })
+      .linearGradient({ angle: 180, colors: [['#FFA35C', 0], ['#FF6A00', 0.55], ['#FF4D00', 1]] })
+      .borderRadius({ bottomLeft: 22, bottomRight: 22 })
   }
 
   @Builder
@@ -664,15 +666,42 @@ export struct SellerWorkspace {
   }
 
   @Builder
-  private quickAction(label: string, icon: Resource, action: () => void) {
+  private quickAction(label: string, icon: Resource, tint: string, action: () => void) {
     Column({ space: 5 }) {
       Image(icon).width(this.careMode ? 42 : 38).height(this.careMode ? 42 : 38).objectFit(ImageFit.Contain)
-        .padding(this.careMode ? 10 : 9).backgroundColor(SellerColors.soft).borderRadius(19)
-      Text(label).fontSize(this.careMode ? 16 : 12).fontWeight(FontWeight.Medium).fontColor(SellerColors.text)
+        .padding(this.careMode ? 10 : 9).backgroundColor(tint).borderRadius(19)
+      Text(label).fontSize(this.careMode ? 16 : 12).fontWeight(FontWeight.Bold).fontColor(SellerColors.text)
         .maxLines(1)
-    }.layoutWeight(1).padding({ top: 10, bottom: 10 }).alignItems(HorizontalAlign.Center)
+    }.layoutWeight(1).padding({ top: 12, bottom: 12 }).alignItems(HorizontalAlign.Center)
       .accessibilityText(label)
       .onClick(action)
+  }
+
+  @Builder
+  private recentProductCard(product: SellerProduct) {
+    Column({ space: 6 }) {
+      Stack({ alignContent: Alignment.TopEnd }) {
+        Image(this.productImage(product)).width('100%').height(this.careMode ? 150 : 118)
+          .objectFit(ImageFit.Cover).borderRadius(12).backgroundColor(T.photo)
+        Text(this.statusLabel(product.status)).fontSize(this.careMode ? 14 : 10)
+          .fontColor(this.statusColor(product.status)).padding({ left: 7, right: 7, top: 3, bottom: 3 })
+          .backgroundColor(this.statusBg(product.status)).borderRadius(8).margin({ top: 6, right: 6 })
+      }.width('100%')
+      Text(product.name).fontSize(this.careMode ? 17 : 13).fontWeight(FontWeight.Medium).fontColor(SellerColors.text)
+        .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%')
+      Row({ space: 5 }) {
+        Text(formatYuan(product.priceCents)).fontSize(this.careMode ? 21 : 16).fontWeight(FontWeight.Bold)
+          .fontColor(SellerColors.primary)
+        Text(product.styleLabel() + ' · ' + product.coverLabel()).fontSize(this.careMode ? 14 : 10)
+          .fontColor(SellerColors.muted).layoutWeight(1).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+      }.width('100%').alignItems(VerticalAlign.Bottom)
+    }.width('48.3%').margin({ bottom: 10 }).padding(8).backgroundColor(T.white).borderRadius(14)
+      .border({ width: 0.5, color: SellerColors.border })
+      .accessibilityText(product.name + '，' + formatYuan(product.priceCents))
+      .onClick(() => {
+        this.applyStyleSelection(product);
+        this.switchTab('style');
+      })
   }
 
   private shopStatusLabel(status: string): string {
@@ -750,9 +779,9 @@ export struct SellerWorkspace {
           .textOverflow({ overflow: TextOverflow.Ellipsis })
       }.layoutWeight(1).alignItems(HorizontalAlign.Start)
       Text(value).fontSize(this.careMode ? 16 : 13).fontWeight(FontWeight.Bold)
-        .fontColor(active ? SellerColors.primary : SellerColors.muted)
+        .fontColor(active ? T.white : SellerColors.muted)
         .padding({ left: 9, right: 9, top: 3, bottom: 3 })
-        .backgroundColor(active ? SellerColors.soft : SellerColors.bg).borderRadius(10)
+        .backgroundColor(active ? SellerColors.primary : SellerColors.bg).borderRadius(10)
       Text('›').fontSize(20).fontColor(SellerColors.subtle)
     }.width('100%').padding({ top: 10, bottom: 10 }).alignItems(VerticalAlign.Center)
       .accessibilityText(label + ' ' + value + '，' + hint)
@@ -787,14 +816,17 @@ export struct SellerWorkspace {
           // 店铺经营总览
           Column({ space: 12 }) {
             Row({ space: 10 }) {
-              Column({ space: 6 }) {
-                Text((this.selectedShop()?.name) || '商家店铺').fontSize(this.careMode ? 24 : 20)
-                  .fontWeight(FontWeight.Bold).fontColor(T.text).maxLines(1)
+              Image($r('app.media.haowu_brand_mark')).width(46).height(46).objectFit(ImageFit.Contain)
+                .padding(4).backgroundColor(T.white).borderRadius(23)
+                .border({ width: 1, color: '#FFE3D1' })
+              Column({ space: 5 }) {
+                Text((this.selectedShop()?.name) || '商家店铺').fontSize(this.careMode ? 24 : 19)
+                  .fontWeight(FontWeight.Bold).fontColor(SellerColors.text).maxLines(1)
                   .textOverflow({ overflow: TextOverflow.Ellipsis })
                 Row({ space: 8 }) {
                   Text(this.shopStatusLabel((this.selectedShop()?.status) || 'ACTIVE'))
-                    .fontSize(this.careMode ? 14 : 10).fontColor('#0F766E')
-                    .padding({ left: 8, right: 8, top: 3, bottom: 3 }).backgroundColor('#E7F5EE').borderRadius(8)
+                    .fontSize(this.careMode ? 14 : 10).fontWeight(FontWeight.Medium).fontColor('#00A870')
+                    .padding({ left: 8, right: 8, top: 3, bottom: 3 }).backgroundColor('#E8FBF3').borderRadius(8)
                   Text('店铺 ID ' + this.shopId.toString() + ' · ' +
                     this.shopRoleLabel((this.selectedShop()?.role) || 'OWNER'))
                     .fontSize(this.careMode ? 15 : 11).fontColor(SellerColors.muted)
@@ -803,37 +835,41 @@ export struct SellerWorkspace {
             }.width('100%').alignItems(VerticalAlign.Center)
             Column({ space: 2 }) {
               Text('已支付销售额').fontSize(this.careMode ? 15 : 11).fontColor(SellerColors.muted).width('100%')
-              Text(formatYuan(this.overview.paidSalesCents)).fontSize(this.careMode ? 38 : 32)
-                .fontWeight(FontWeight.Bold).fontColor(SellerColors.primary).width('100%').maxLines(1)
-                .textOverflow({ overflow: TextOverflow.Ellipsis })
+              Row({ space: 6 }) {
+                Text(formatYuan(this.overview.paidSalesCents)).fontSize(this.careMode ? 38 : 32)
+                  .fontWeight(FontWeight.Bold).fontColor(SellerColors.primary).maxLines(1)
+                Text('累计经营').fontSize(this.careMode ? 14 : 10).fontColor(SellerColors.primary)
+                  .padding({ left: 7, right: 7, top: 2, bottom: 2 }).backgroundColor(SellerColors.soft).borderRadius(8)
+                  .margin({ bottom: 4 })
+              }.width('100%').alignItems(VerticalAlign.Bottom)
             }.width('100%').alignItems(HorizontalAlign.Start)
             Row({ space: 0 }) {
               this.heroStat(this.overview.paidOrderCount.toString(), '已支付订单')
-              Row().width(0.5).height(26).backgroundColor('#EAD9CB')
+              Row().width(0.5).height(26).backgroundColor('#F2DED2')
               this.heroStat(this.overview.pendingShipmentCount.toString(), '待发货')
-              Row().width(0.5).height(26).backgroundColor('#EAD9CB')
+              Row().width(0.5).height(26).backgroundColor('#F2DED2')
               this.heroStat(this.pendingAfterSaleCount().toString(), '待处理售后')
             }.width('100%').padding({ top: 10 })
           }.width('100%').padding(16).borderRadius(20)
-            .linearGradient({ angle: 140, colors: [['#FFF3E6', 0], ['#FFFFFF', 1]] })
-            .border({ width: 1, color: '#F6E0CE' })
-            .shadow({ color: '#12CF461C', radius: 16, offsetY: 6 })
+            .linearGradient({ angle: 140, colors: [['#FFF7F1', 0], ['#FFFFFF', 1]] })
+            .border({ width: 1, color: '#FFE3D1' })
+            .shadow({ color: '#16FF5000', radius: 16, offsetY: 6 })
 
           // 常用操作：一条工具栏，避免多张重复卡片
           Row({ space: 0 }) {
-            this.quickAction('发布商品', $r('app.media.orange_ui_package'), () => {
+            this.quickAction('发布商品', $r('app.media.orange_ui_package'), '#FFF1E8', () => {
               this.switchTab('products');
               this.showPublish = true;
             })
             Row().width(0.5).height(32).backgroundColor(SellerColors.border)
-            this.quickAction('设置秒杀', $r('app.media.orange_ic_coupon'), () => this.switchTab('seckill'))
+            this.quickAction('设置秒杀', $r('app.media.orange_ic_coupon'), '#FFECEF', () => this.switchTab('seckill'))
             Row().width(0.5).height(32).backgroundColor(SellerColors.border)
-            this.quickAction('样式工坊', $r('app.media.orange_ic_fashion'), () => this.switchTab('style'))
+            this.quickAction('样式工坊', $r('app.media.orange_ic_fashion'), '#EDF4FF', () => this.switchTab('style'))
             Row().width(0.5).height(32).backgroundColor(SellerColors.border)
-            this.quickAction('店铺履约', $r('app.media.orange_ui_order'), () => this.openPage('pages/SellerCenterPage'))
+            this.quickAction('店铺履约', $r('app.media.orange_ui_order'), '#EAFBF3', () => this.openPage('pages/SellerCenterPage'))
           }.width('100%').padding({ top: 4, bottom: 4 }).backgroundColor(T.white).borderRadius(18)
             .border({ width: 0.5, color: SellerColors.border })
-            .shadow({ color: '#08000000', radius: 10, offsetY: 3 })
+            .shadow({ color: '#0AFF5000', radius: 14, offsetY: 4 })
 
           // 经营中心：待办列表 + 商品状态堆叠条
           Column({ space: 0 }) {
@@ -871,7 +907,7 @@ export struct SellerWorkspace {
                 Row().width(this.statusPercent('PENDING_REVIEW')).height(10)
                   .backgroundColor(this.statusBarColor('PENDING_REVIEW'))
                 Row().width(this.statusPercent('DELISTED')).height(10).backgroundColor(this.statusBarColor('DELISTED'))
-              }.width('100%').height(10).borderRadius(5).clip(true).backgroundColor('#F4EFE9')
+              }.width('100%').height(10).borderRadius(5).clip(true).backgroundColor('#F2F2F2')
                 .margin({ top: 10 })
               Flex({ wrap: FlexWrap.Wrap }) {
                 this.statusLegend('已发布', 'PUBLISHED')
@@ -884,8 +920,8 @@ export struct SellerWorkspace {
             .border({ width: 0.5, color: SellerColors.border })
             .shadow({ color: '#08000000', radius: 10, offsetY: 3 })
 
-          // 最近商品：单卡分隔列表
-          Column({ space: 0 }) {
+          // 最近商品：双列卡片
+          Column({ space: 10 }) {
             Row() {
               Text('最近商品').fontSize(this.careMode ? 20 : 16).fontWeight(FontWeight.Bold).fontColor(SellerColors.text)
               Blank()
@@ -895,28 +931,13 @@ export struct SellerWorkspace {
             }.width('100%').alignItems(VerticalAlign.Center)
             if (this.products.length === 0) {
               Text('暂无商品，点击「发布商品」开始上架').fontSize(this.careMode ? 16 : 13).fontColor(SellerColors.muted)
-                .width('100%').padding({ top: 12 })
+                .width('100%')
             } else {
-              ForEach(this.products.slice(0, 4), (product: SellerProduct) => {
-                Row({ space: 10 }) {
-                  Image(this.productImage(product)).width(46).height(46).objectFit(ImageFit.Cover)
-                    .borderRadius(10).backgroundColor(T.photo)
-                  Column({ space: 2 }) {
-                    Text(product.name).fontSize(this.careMode ? 17 : 14).fontWeight(FontWeight.Medium)
-                      .fontColor(SellerColors.text).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%')
-                    Text(formatYuan(product.priceCents) + ' · ' + product.styleLabel() + ' / ' + product.coverLabel())
-                      .fontSize(this.careMode ? 15 : 11).fontColor(SellerColors.muted).width('100%')
-                  }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-                  Text(this.statusLabel(product.status)).fontSize(this.careMode ? 14 : 11)
-                    .fontColor(this.statusColor(product.status)).padding({ left: 8, right: 8, top: 3, bottom: 3 })
-                    .backgroundColor(this.statusBg(product.status)).borderRadius(8)
-                }.width('100%').padding({ top: 12, bottom: 12 }).alignItems(VerticalAlign.Center)
-                  .border({ width: { bottom: 0.5 }, color: SellerColors.border })
-                  .onClick(() => {
-                    this.applyStyleSelection(product);
-                    this.switchTab('style');
-                  })
-              }, (product: SellerProduct) => product.productId.toString() + product.version.toString())
+              Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
+                ForEach(this.products.slice(0, 4), (product: SellerProduct) => {
+                  this.recentProductCard(product)
+                }, (product: SellerProduct) => product.productId.toString() + product.version.toString())
+              }.width('100%')
             }
           }.width('100%').padding({ left: 14, right: 14, top: 14, bottom: 4 }).backgroundColor(T.white)
             .borderRadius(18).border({ width: 0.5, color: SellerColors.border })
@@ -928,14 +949,17 @@ export struct SellerWorkspace {
               Image($r('app.media.orange_ic_coupon')).width(38).height(38).objectFit(ImageFit.Contain)
                 .padding(9).backgroundColor(T.white).borderRadius(19)
               Column({ space: 2 }) {
-                Text('限时秒杀').fontSize(this.careMode ? 17 : 14).fontWeight(FontWeight.Bold).fontColor(SellerColors.text)
+                Text('限时秒杀').fontSize(this.careMode ? 17 : 14).fontWeight(FontWeight.Bold).fontColor(T.white)
                 Text('暂无活动，设置后展示在买家福利页')
-                  .fontSize(this.careMode ? 14 : 11).fontColor(SellerColors.muted).maxLines(1)
+                  .fontSize(this.careMode ? 14 : 11).fontColor('#FFE6D6').maxLines(1)
                   .textOverflow({ overflow: TextOverflow.Ellipsis })
               }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-              Text('去设置 ›').fontSize(this.careMode ? 15 : 12).fontWeight(FontWeight.Medium).fontColor(SellerColors.primary)
-            }.width('100%').padding(14).backgroundColor(SellerColors.soft).borderRadius(18)
-              .border({ width: 0.5, color: '#F6D9C8' }).alignItems(VerticalAlign.Center)
+              Button('去设置', { type: ButtonType.Normal }).height(30)
+                .fontSize(this.careMode ? 15 : 12).fontWeight(FontWeight.Bold).fontColor(SellerColors.primary)
+                .backgroundColor(T.white).borderRadius(15).padding({ left: 12, right: 12 })
+            }.width('100%').padding(14).borderRadius(18).alignItems(VerticalAlign.Center)
+              .linearGradient({ angle: 120, colors: [['#FF8A1F', 0], ['#FF3D00', 1]] })
+              .shadow({ color: '#22FF5000', radius: 14, offsetY: 4 })
               .onClick(() => this.switchTab('seckill'))
           } else {
             Column({ space: 0 }) {
@@ -1423,9 +1447,9 @@ export struct SellerWorkspace {
             .backgroundColor(T.white).borderRadius(23).shadow({ color: '#12000000', radius: 8, offsetY: 2 })
             .onClick(() => this.confirmLogout())
         }.width('100%').padding(16).borderRadius(20)
-          .linearGradient({ angle: 140, colors: [['#FFF3E6', 0], ['#FFFFFF', 1]] })
-          .border({ width: 1, color: '#F6E0CE' })
-          .shadow({ color: '#12CF461C', radius: 16, offsetY: 6 })
+          .linearGradient({ angle: 140, colors: [['#FFF7F1', 0], ['#FFFFFF', 1]] })
+          .border({ width: 1, color: '#FFE3D1' })
+          .shadow({ color: '#16FF5000', radius: 16, offsetY: 6 })
 
         this.accountRow('店铺履约中心', '订单发货 · 库存入库 · 售后处理 · 评价回复', () => this.openPage('pages/SellerCenterPage'))
         this.accountRow('账号与安全', '个人资料 · 地址', () => this.openPage('pages/AccountSettingsPage'))
